@@ -229,6 +229,37 @@ var (
 	historyNameStyle = s.Of(s.FontSize(13), s.FontWeight(s.Semibold), s.SingleLine(true))
 	historyURLStyle  = s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 
+	wsPageStyle          = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background))
+	wsConnectionBarStyle = s.Of(
+		s.Width(s.Fill), s.Padding(12, 16, 10, 16), s.Align(s.Center), s.Gap(8),
+	)
+	wsURLStyle            = s.Of(s.Grow(1), s.MinWidth(0))
+	wsConnectStyle        = s.Of(s.Height(32), s.Padding(6, 16), s.NoShrink(true))
+	wsSectionContentStyle = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Padding(14, 16))
+	wsMessagesStyle       = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Gap(8))
+	wsMessageStyle        = s.Of(
+		s.Width(s.Fill), s.Padding(10), s.Radius(8), s.Gap(6),
+		s.Background(s.Palette.Surface),
+	)
+	wsMessageMetaStyle = s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(8))
+	wsMessageCodeStyle = s.Of(
+		s.Width(s.Fill), s.Background(s.Palette.Background), s.Padding(8, 10), s.Radius(6),
+		s.Font("monospace"), s.FontSize(12), s.LineHeight(1.45),
+	)
+	wsComposerStyle = s.Of(
+		s.Width(s.Fill), s.Padding(12, 16), s.Gap(8),
+		s.Background(s.Palette.Background),
+		s.BorderWidth(1, 0, 0, 0), s.BorderColor(s.Palette.Border),
+	)
+	wsComposerToolbarStyle = s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(8))
+	wsComposeTypeStyle     = s.Of(s.Width(108), s.MinWidth(0), s.NoShrink(true))
+	wsComposeStyle         = s.Of(
+		s.Width(s.Fill), s.Height(78), s.MinHeight(78),
+		s.Font("monospace"), s.FontSize(12),
+	)
+	wsComposeHintStyle = s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+	wsHeaderPanelStyle = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Gap(10))
+
 	emptyBoxStyle = s.Of(
 		s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center),
 		s.Gap(8), s.Padding(24),

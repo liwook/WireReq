@@ -39,7 +39,7 @@ func TestInitialLayout(t *testing.T) {
 	}
 }
 
-func TestModeSwitchChangesWorkspace(t *testing.T) {
+func TestModeSwitchUsesIndependentWebSocketView(t *testing.T) {
 	app, tt := newTestApp(t)
 	if err := tt.Click("WS 模式"); err != nil {
 		t.Fatal(err)
@@ -50,9 +50,15 @@ func TestModeSwitchChangesWorkspace(t *testing.T) {
 	if got := app.treeSelected.Peek(); got != "req-ws-notify" {
 		t.Errorf("tree selection = %q, want req-ws-notify", got)
 	}
-	if !tt.HasText("WebSocket 工作区尚未接入") {
-		t.Error("missing WebSocket placeholder")
+	for _, want := range []string{"消息流", "示例会话", "WebSocket 连接"} {
+		if !tt.HasText(want) {
+			t.Errorf("missing %q in WebSocket mode", want)
+		}
 	}
+	if tt.HasText("状态变体") {
+		t.Error("HTTP status-variant panel is still visible in WebSocket mode")
+	}
+
 	if err := tt.Click("HTTP 模式"); err != nil {
 		t.Fatal(err)
 	}
@@ -61,6 +67,25 @@ func TestModeSwitchChangesWorkspace(t *testing.T) {
 	}
 	if !tt.HasText("状态变体") {
 		t.Error("HTTP status-variant panel did not come back")
+	}
+	if got := app.treeSelected.Peek(); got != "req-login" {
+		t.Errorf("tree selection = %q, want req-login", got)
+	}
+}
+
+func TestTreeWebSocketRequestSwitchesMode(t *testing.T) {
+	app, tt := newTestApp(t)
+	if err := tt.Click("WebSocket 连接"); err != nil {
+		t.Fatal(err)
+	}
+	if app.mode.Peek() != modeWS {
+		t.Fatalf("mode = %d, want WS", app.mode.Peek())
+	}
+	if got := app.wsActive.Peek(); got == nil || got.id != "req-ws-notify" {
+		t.Fatalf("active tab = %+v, want req-ws-notify", got)
+	}
+	if !tt.HasText("消息流") {
+		t.Error("WebSocket view is not shown after opening the tree request")
 	}
 }
 
@@ -173,6 +198,27 @@ func TestHistoryTabOpensRequest(t *testing.T) {
 	}
 }
 
+func TestCloseActiveTab(t *testing.T) {
+	app, tt := newTestApp(t)
+	tab, ok := tt.AccessByRole(ui.RoleTab, "登录")
+	if !ok {
+		t.Fatal("login tab not found")
+	}
+	tt.ClickAt(ui.Point{
+		X: tab.Bounds.X + tab.Bounds.W - 17,
+		Y: tab.Bounds.Y + tab.Bounds.H/2,
+	})
+	if got := len(app.httpTabs.Peek()); got != 2 {
+		t.Fatalf("open tabs = %d, want 2 after closing the active tab", got)
+	}
+	if got := app.httpActive.Peek(); got == nil || got.id != "req-captcha" {
+		t.Fatalf("active tab = %+v, want req-captcha", got)
+	}
+	if got := app.treeSelected.Peek(); got != "req-captcha" {
+		t.Errorf("tree selection = %q, want req-captcha", got)
+	}
+}
+
 func closeTabByButton(t *testing.T, tt *ui.Tester, name string) {
 	t.Helper()
 	tab, ok := tt.AccessByRole(ui.RoleTab, name)
@@ -183,6 +229,28 @@ func closeTabByButton(t *testing.T, tt *ui.Tester, name string) {
 		X: tab.Bounds.X + tab.Bounds.W - 17,
 		Y: tab.Bounds.Y + tab.Bounds.H/2,
 	})
+}
+
+func TestCloseAllTabsAndReopenFromTree(t *testing.T) {
+	app, tt := newTestApp(t)
+	for _, name := range []string{"登录", "获取验证码", "订单列表"} {
+		closeTabByButton(t, tt, name)
+	}
+	if got := app.httpActive.Peek(); got != nil {
+		t.Fatalf("active tab = %+v, want nil", got)
+	}
+	if !tt.HasText("还没有打开的请求") {
+		t.Error("empty workbench state is not shown")
+	}
+	if got := app.treeSelected.Peek(); got != "" {
+		t.Errorf("tree selection = %q, want cleared", got)
+	}
+	if err := tt.Click("登录"); err != nil {
+		t.Fatal(err)
+	}
+	if got := app.httpActive.Peek(); got == nil || got.id != "req-login" {
+		t.Fatalf("active tab = %+v, want reopened req-login", got)
+	}
 }
 
 func TestRequestSectionTabs(t *testing.T) {
@@ -208,6 +276,23 @@ func TestRequestSectionTabs(t *testing.T) {
 	}
 }
 
+func TestWebSocketHeadersTab(t *testing.T) {
+	app, tt := newTestApp(t)
+	if err := tt.Click("WS 模式"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click("Headers"); err != nil {
+		t.Fatal(err)
+	}
+	ws := app.requests["req-ws-notify"]
+	if got := ws.wsSection.Peek(); got != 1 {
+		t.Fatalf("ws section = %d, want headers", got)
+	}
+	if !tt.HasText("子协议") {
+		t.Error("WebSocket header panel is not shown")
+	}
+}
+
 func TestAddKVRow(t *testing.T) {
 	app, tt := newTestApp(t)
 	login := app.requests["req-login"]
@@ -217,41 +302,5 @@ func TestAddKVRow(t *testing.T) {
 	}
 	if got := len(login.params.rows.Peek()); got != before+1 {
 		t.Errorf("param rows = %d, want %d", got, before+1)
-	}
-}
-
-func TestCloseActiveTab(t *testing.T) {
-	app, tt := newTestApp(t)
-	closeTabByButton(t, tt, "登录")
-	if got := len(app.httpTabs.Peek()); got != 2 {
-		t.Fatalf("open tabs = %d, want 2 after closing the active tab", got)
-	}
-	if got := app.httpActive.Peek(); got == nil || got.id != "req-captcha" {
-		t.Fatalf("active tab = %+v, want req-captcha", got)
-	}
-	if got := app.treeSelected.Peek(); got != "req-captcha" {
-		t.Errorf("tree selection = %q, want req-captcha", got)
-	}
-}
-
-func TestCloseAllTabsAndReopenFromTree(t *testing.T) {
-	app, tt := newTestApp(t)
-	for _, name := range []string{"登录", "获取验证码", "订单列表"} {
-		closeTabByButton(t, tt, name)
-	}
-	if got := app.httpActive.Peek(); got != nil {
-		t.Fatalf("active tab = %+v, want nil", got)
-	}
-	if !tt.HasText("还没有打开的请求") {
-		t.Error("empty workbench state is not shown")
-	}
-	if got := app.treeSelected.Peek(); got != "" {
-		t.Errorf("tree selection = %q, want cleared", got)
-	}
-	if err := tt.Click("登录"); err != nil {
-		t.Fatal(err)
-	}
-	if got := app.httpActive.Peek(); got == nil || got.id != "req-login" {
-		t.Fatalf("active tab = %+v, want reopened req-login", got)
 	}
 }
