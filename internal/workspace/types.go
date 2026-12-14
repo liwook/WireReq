@@ -45,10 +45,11 @@ const (
 
 // Workspace is the whole user workspace.
 type Workspace struct {
-	SchemaVersion     int           `json:"schemaVersion"`
-	Collections       []Collection  `json:"collections"`
-	Environments      []Environment `json:"environments"`
-	ActiveEnvironment string        `json:"activeEnvironment,omitempty"`
+	SchemaVersion     int            `json:"schemaVersion"`
+	Collections       []Collection   `json:"collections"`
+	Environments      []Environment  `json:"environments"`
+	ActiveEnvironment string         `json:"activeEnvironment,omitempty"`
+	History           []HistoryEntry `json:"history,omitempty"`
 }
 
 // Collection is a top-level group of requests and folders.

@@ -2,6 +2,7 @@ package appui
 
 import (
 	"fmt"
+	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -113,26 +114,36 @@ func (a *App) historyPanel() {
 			ui.Show(func() bool { return len(a.filteredHistory.Get()) > 0 },
 				func() { a.historyList() },
 				func() {
-					emptyState("↺", "还没有历史记录", "发送请求后，这里会出现记录。")
+					ui.Show(func() bool { return strings.TrimSpace(a.query.Get()) == "" },
+						func() {
+							emptyState("↺", "还没有历史记录", "发送请求后，这里会出现记录。")
+						},
+						func() {
+							emptyState("⌕", "没有匹配的历史记录", "换一个关键词试试。")
+						})
 				})
 		})
 }
 
 func (a *App) historyList() {
 	ui.ScrollView().Style(historyListStyle).Children(func() {
-		ui.For(a.filteredHistory, func(entry *historyEntry) string { return entry.id }, func(entry *historyEntry) {
+		ui.For(a.filteredHistory, func(entry *historyEntry) string { return entry.ID }, func(entry *historyEntry) {
 			row := ui.ButtonBase().
-				Label(fmt.Sprintf("%s %s %d", entry.method, entry.name, entry.status)).
-				OnClick(func() { a.openRequest(entry.req) }).
+				Label(fmt.Sprintf("%s %s %d", entry.Method, entry.Name, entry.Status)).
+				OnClick(func() { a.openHistoryEntry(entry) }).
 				Style(historyCardStyle)
 			row.Children(func() {
 				ui.Row().Style(historyTopStyle).Children(func() {
-					methodBadge(func() string { return entry.method })
-					ui.Text(entry.name).Style(historyNameStyle, s.Grow(1), s.MinWidth(0))
-					statusBadge(entry.status)
+					methodBadge(func() string { return entry.Method })
+					ui.Text(entry.Name).Style(historyNameStyle, s.Grow(1), s.MinWidth(0))
+					statusBadge(entry.Status)
 				})
-				ui.Text(entry.url).Style(historyURLStyle)
-				ui.Text(entry.at).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+				ui.Text(entry.URL).Style(historyURLStyle)
+				ui.Row().Style(historyTopStyle).Children(func() {
+					ui.Text(formatHistoryTime(entry.At)).Style(historyMetaStyle)
+					ui.Spacer()
+					ui.Text(formatDuration(entry.DurationMS)).Style(historyMetaStyle)
+				})
 			})
 		})
 	})

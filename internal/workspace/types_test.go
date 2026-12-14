@@ -48,6 +48,10 @@ func TestWorkspaceJSONRoundTrip(t *testing.T) {
 			Variables: []Variable{{ID: "var_token", Name: "token", Secret: true, SecretRef: "env/env_dev/var_token"}},
 		}},
 		ActiveEnvironment: "env_dev",
+		History: []HistoryEntry{{
+			ID: "history_1", RequestID: "req_1", Name: "登录", Method: "POST",
+			URL: "https://api.example.com/v1/login", Status: 200, DurationMS: 42, At: savedAt,
+		}},
 	}
 
 	raw, err := json.Marshal(in)
@@ -70,6 +74,12 @@ func TestWorkspaceJSONRoundTrip(t *testing.T) {
 	}
 	if !strings.Contains(string(raw), `"secretRef":"auth/req_1/token"`) {
 		t.Errorf("secret reference missing from JSON: %s", raw)
+	}
+	if got := len(out.History); got != 1 {
+		t.Fatalf("history = %d, want 1", got)
+	}
+	if out.History[0].RequestID != "req_1" || out.History[0].Status != 200 || !out.History[0].At.Equal(savedAt) {
+		t.Errorf("history did not round-trip: %+v", out.History[0])
 	}
 }
 

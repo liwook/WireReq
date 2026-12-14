@@ -312,14 +312,14 @@ func TestFilterTree(t *testing.T) {
 
 func TestFilterHistory(t *testing.T) {
 	entries := []*historyEntry{
-		{id: "1", method: "GET", name: "获取用户", url: "https://api.example.com/users"},
-		{id: "2", method: "POST", name: "订单列表", url: "https://api.example.com/orders"},
+		{HistoryEntry: workspace.HistoryEntry{ID: "1", Method: "GET", Name: "获取用户", URL: "https://api.example.com/users"}},
+		{HistoryEntry: workspace.HistoryEntry{ID: "2", Method: "POST", Name: "订单列表", URL: "https://api.example.com/orders"}},
 	}
 	if got := len(filterHistory(entries, "")); got != 2 {
 		t.Fatalf("unfiltered history = %d, want 2", got)
 	}
 	filtered := filterHistory(entries, "GET")
-	if len(filtered) != 1 || filtered[0].id != "1" {
+	if len(filtered) != 1 || filtered[0].ID != "1" {
 		t.Fatalf("GET history = %+v", filtered)
 	}
 }

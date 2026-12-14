@@ -245,6 +245,7 @@ var (
 	historyTopStyle  = s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(7))
 	historyNameStyle = s.Of(s.FontSize(13), s.FontWeight(s.Semibold), s.SingleLine(true))
 	historyURLStyle  = s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
+	historyMetaStyle = s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 
 	wsPageStyle          = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background))
 	wsConnectionBarStyle = s.Of(

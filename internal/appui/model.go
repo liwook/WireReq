@@ -664,13 +664,8 @@ type wsMessage struct {
 }
 
 type historyEntry struct {
-	id     string
-	req    *request
-	method string
-	name   string
-	url    string
-	status int
-	at     string
+	workspace.HistoryEntry
+	req *request
 }
 
 type treeNode struct {
@@ -747,9 +742,9 @@ func filterHistory(entries []*historyEntry, query string) []*historyEntry {
 	}
 	out := make([]*historyEntry, 0, len(entries))
 	for _, entry := range entries {
-		if strings.Contains(strings.ToLower(entry.name), q) ||
-			strings.Contains(strings.ToLower(entry.method), q) ||
-			strings.Contains(strings.ToLower(entry.url), q) {
+		if strings.Contains(strings.ToLower(entry.Name), q) ||
+			strings.Contains(strings.ToLower(entry.Method), q) ||
+			strings.Contains(strings.ToLower(entry.URL), q) {
 			out = append(out, entry)
 		}
 	}

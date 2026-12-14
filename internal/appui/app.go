@@ -50,7 +50,7 @@ type App struct {
 	nodes        map[string]*treeNode
 	requests     map[string]*request
 	envs         *ui.Signal[[]*environment]
-	history      []*historyEntry
+	history      *ui.Signal[[]*historyEntry]
 	treeRev      *ui.Signal[int]
 	treeSelected *ui.Signal[string]
 	treeExpanded *ui.Set[string]
@@ -136,6 +136,7 @@ func New(opts Options) (*App, error) {
 
 	collections, requests, expanded := buildRuntimeWorkspace(ws.Collections)
 	environments := buildRuntimeEnvironments(ws.Environments)
+	history := buildRuntimeHistory(ws.History, requests)
 
 	a := &App{
 		store:           st,
@@ -153,6 +154,7 @@ func New(opts Options) (*App, error) {
 		nodes:           map[string]*treeNode{},
 		requests:        requests,
 		envs:            ui.NewSignalFunc(environments, nil),
+		history:         ui.NewSignalFunc(history, nil),
 		treeRev:         ui.NewSignal(0),
 		treeExpanded:    ui.NewSet(expanded...),
 		renameTarget:    ui.NewSignal[*treeNode](nil),
@@ -179,7 +181,7 @@ func New(opts Options) (*App, error) {
 		return filterTree(a.collections, a.query.Get())
 	}, nil)
 	a.filteredHistory = ui.NewMemoFunc(func() []*historyEntry {
-		return filterHistory(a.history, a.query.Get())
+		return filterHistory(a.history.Get(), a.query.Get())
 	}, nil)
 
 	a.loadAuthSecrets()

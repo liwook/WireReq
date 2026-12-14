@@ -1,0 +1,199 @@
+package appui
+
+import (
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+)
+
+func TestHistoryRecordsSentRequestsAndPersists(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		status := http.StatusAccepted
+		if strings.HasSuffix(r.URL.Path, "/second") {
+			status = http.StatusInternalServerError
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	t.Cleanup(server.Close)
+
+	app, tt := newTestAppWithSecrets(t, newMemorySecrets())
+	login := app.requests[testLoginID]
+	firstURL := server.URL + "/v1/login"
+	secondURL := server.URL + "/v1/second"
+	login.url.Set(firstURL)
+	tt.Frame()
+
+	if err := tt.Click("发送"); err != nil {
+		t.Fatal(err)
+	}
+	waitForUI(t, tt, "first history entry", func() bool {
+		return !login.sending.Peek() && login.live.Peek() != nil && len(app.history.Peek()) == 1
+	})
+	history := app.history.Peek()
+	first := history[0]
+	if first.RequestID != testLoginID || first.Name != "登录" || first.Method != "POST" || first.URL != firstURL {
+		t.Fatalf("first history entry = %+v", first.HistoryEntry)
+	}
+	if first.Status != http.StatusAccepted || first.DurationMS < 0 || first.At.IsZero() || first.req != login {
+		t.Fatalf("first history result = %+v", first)
+	}
+
+	login.url.Set(secondURL)
+	tt.Frame()
+	if err := tt.Click("发送"); err != nil {
+		t.Fatal(err)
+	}
+	waitForUI(t, tt, "second history entry", func() bool {
+		return !login.sending.Peek() && login.live.Peek() != nil && login.live.Peek().status == http.StatusInternalServerError && len(app.history.Peek()) == 2
+	})
+	history = app.history.Peek()
+	if history[0].URL != secondURL || history[0].Status != http.StatusInternalServerError {
+		t.Fatalf("newest history entry = %+v", history[0].HistoryEntry)
+	}
+	if history[1].URL != firstURL || history[1].Status != http.StatusAccepted {
+		t.Fatalf("older history entry = %+v", history[1].HistoryEntry)
+	}
+
+	if err := tt.Click("获取用户"); err != nil {
+		t.Fatal(err)
+	}
+	if got := app.httpActive.Peek(); got == nil || got.id != testUserID {
+		t.Fatalf("active request = %+v, want the user request", got)
+	}
+	if err := tt.Click("历史"); err != nil {
+		t.Fatal(err)
+	}
+	if app.sidebarTab.Peek() != sidebarHistory {
+		t.Fatal("history tab did not open")
+	}
+	if tt.HasText("还没有历史记录") {
+		t.Fatal("history still shows the empty state")
+	}
+	if _, ok := tt.AccessByRole(ui.RoleButton, "POST 登录 202"); !ok {
+		t.Fatal("history card is not shown")
+	}
+
+	if err := tt.Click("搜索"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("no-such-request")
+	tt.Frame()
+	if !tt.HasText("没有匹配的历史记录") {
+		t.Fatal("history filter empty state is not shown")
+	}
+	app.query.Set("")
+	tt.Frame()
+	if err := tt.Click("POST 登录 202"); err != nil {
+		t.Fatal(err)
+	}
+	if got := app.httpActive.Peek(); got == nil || got.id != testLoginID {
+		t.Fatalf("history click opened %+v, want the login request", got)
+	}
+	tt.Frame()
+
+	loaded, err := app.store.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(loaded.Workspace.History) != 2 {
+		t.Fatalf("persisted history = %+v", loaded.Workspace.History)
+	}
+	if loaded.Workspace.History[0].URL != secondURL || loaded.Workspace.History[1].URL != firstURL {
+		t.Fatalf("persisted history order = %+v", loaded.Workspace.History)
+	}
+	if loaded.Workspace.History[0].RequestID != testLoginID || loaded.Workspace.History[0].Status != http.StatusInternalServerError {
+		t.Fatalf("persisted history entry = %+v", loaded.Workspace.History[0])
+	}
+
+	reloaded, err := New(Options{DataDir: app.store.Dir(), Secrets: newMemorySecrets()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(reloaded.history.Peek()) != 2 {
+		t.Fatalf("reloaded history = %+v", reloaded.history.Peek())
+	}
+	reloadedLogin := reloaded.requests[testLoginID]
+	if reloadedLogin == nil || reloaded.history.Peek()[0].req != reloadedLogin || reloaded.history.Peek()[1].req != reloadedLogin {
+		t.Fatalf("reloaded history request links = %+v", reloaded.history.Peek())
+	}
+}
+
+func TestHistoryDoesNotPersistSecrets(t *testing.T) {
+	type sent struct {
+		apiKey       string
+		headerSecret string
+		body         string
+	}
+	requests := make(chan sent, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		requests <- sent{
+			apiKey:       r.URL.Query().Get("api_key"),
+			headerSecret: r.Header.Get("X-Header-Secret"),
+			body:         string(body),
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	t.Cleanup(server.Close)
+
+	app, tt := newTestAppWithSecrets(t, newMemorySecrets())
+	env := app.activeEnvironment()
+	base := addRuntimeEnvironmentVariable(env, "apiBase", server.URL)
+	base.secret.Set(true)
+	app.flushEnvSecrets(env)
+
+	login := app.requests[testLoginID]
+	login.url.Set("{{apiBase}}/v1/login")
+	login.authType.Set(authAPIKey)
+	login.authAPIKeyName.Set("api_key")
+	login.authAPIKeyValue.Set("history-api-key-secret")
+	login.authAPIKeyIn.Set(apiKeyQuery)
+	login.headers.add()
+	headerRow := login.headers.rows.Peek()[len(login.headers.rows.Peek())-1]
+	headerRow.key.Set("X-Header-Secret")
+	headerRow.value.Set("header-secret-value")
+	login.body.Buffer.Set(`{"secret":"body-secret-value"}`)
+	tt.Frame()
+
+	if err := tt.Click("发送"); err != nil {
+		t.Fatal(err)
+	}
+	waitForUI(t, tt, "history without secrets", func() bool {
+		return !login.sending.Peek() && login.live.Peek() != nil && len(app.history.Peek()) == 1
+	})
+	got := <-requests
+	if got.apiKey != "history-api-key-secret" || got.headerSecret != "header-secret-value" || !strings.Contains(got.body, "body-secret-value") {
+		t.Fatalf("server did not receive the send: %+v", got)
+	}
+
+	history := app.history.Peek()
+	if len(history) != 1 || history[0].URL != "{{apiBase}}/v1/login" {
+		t.Fatalf("history entry = %+v", history)
+	}
+	loaded, err := app.store.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rawHistory, err := json.Marshal(loaded.Workspace.History)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, secret := range []string{
+		"history-api-key-secret",
+		"header-secret-value",
+		"body-secret-value",
+		server.URL,
+	} {
+		if strings.Contains(string(rawHistory), secret) {
+			t.Fatalf("persisted history contains %q: %s", secret, rawHistory)
+		}
+	}
+}

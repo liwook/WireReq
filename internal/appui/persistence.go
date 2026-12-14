@@ -42,6 +42,9 @@ func (a *App) snapshotWorkspace() workspace.Workspace {
 	for _, env := range a.envs.Get() {
 		ws.Environments = append(ws.Environments, env.toWorkspace())
 	}
+	for _, entry := range a.history.Get() {
+		ws.History = append(ws.History, entry.HistoryEntry)
+	}
 	return ws
 }
 

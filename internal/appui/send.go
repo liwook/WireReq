@@ -98,6 +98,13 @@ func (a *App) sendRequest(req *request) {
 	req.sendErr.Set("")
 	req.live.Set(nil)
 	c := ui.Current()
+	snapshot := historySnapshot{
+		requestID: req.id,
+		name:      req.name.Peek(),
+		method:    spec.Method,
+		url:       req.url.Peek(),
+		at:        time.Now(),
+	}
 	go func() {
 		resp, err := a.httpClient.Do(ctx, spec)
 		cancel()
@@ -116,6 +123,7 @@ func (a *App) sendRequest(req *request) {
 			req.live.Set(newLiveResponse(resp, seq))
 			req.sendErr.Set("")
 			req.showLive.Set(true)
+			a.recordHistory(snapshot, resp)
 		})
 	}()
 }
