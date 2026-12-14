@@ -262,8 +262,15 @@ var (
 	wsConnectionBarStyle = s.Of(
 		s.Width(s.Fill), s.Padding(12, 16, 10, 16), s.Align(s.Center), s.Gap(8),
 	)
-	wsURLStyle            = s.Of(s.Grow(1), s.MinWidth(0))
-	wsConnectStyle        = s.Of(s.Height(32), s.Padding(6, 16), s.NoShrink(true))
+	wsURLStyle      = s.Of(s.Grow(1), s.MinWidth(0))
+	wsConnectStyle  = s.Of(s.Height(32), s.Padding(6, 16), s.NoShrink(true))
+	wsStatusStyle   = s.Of(s.FontSize(11), s.SingleLine(true), s.NoShrink(true))
+	wsErrorBarStyle = s.Of(
+		s.Width(s.Fill), s.Padding(8, 16),
+		s.Background(s.Palette.Danger.Alpha(0.1)),
+		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border),
+	)
+	wsErrorTextStyle      = s.Of(s.FontSize(12), s.TextColor(s.Palette.Danger))
 	wsSectionContentStyle = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Padding(14, 16))
 	wsMessagesStyle       = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Gap(8))
 	wsMessageStyle        = s.Of(
@@ -286,6 +293,7 @@ var (
 		s.Width(s.Fill), s.Height(78), s.MinHeight(78),
 		s.Font("monospace"), s.FontSize(12),
 	)
+	wsComposePathStyle = s.Of(s.Width(s.Fill), s.Height(32))
 	wsComposeHintStyle = s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 	wsHeaderPanelStyle = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Gap(10))
 

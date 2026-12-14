@@ -10,6 +10,7 @@ import (
 	"github.com/liwook/WireReq/internal/secrets"
 	"github.com/liwook/WireReq/internal/store"
 	"github.com/liwook/WireReq/internal/workspace"
+	"github.com/liwook/WireReq/internal/wsengine"
 )
 
 const (
@@ -40,6 +41,7 @@ type Options struct {
 type App struct {
 	store       *store.Store
 	httpClient  *httpengine.Client
+	wsClient    *wsengine.Client
 	secretStore secrets.Store
 	saveFile    func(suggestedName string, data []byte) (string, error)
 
@@ -147,6 +149,7 @@ func New(opts Options) (*App, error) {
 	a := &App{
 		store:           st,
 		httpClient:      httpengine.New(httpengine.Options{UserAgent: "WireReq"}),
+		wsClient:        wsengine.New(wsengine.Options{}),
 		secretStore:     secretStore,
 		saveFile:        opts.SaveFile,
 		mode:            ui.NewSignal(modeHTTP),
@@ -323,6 +326,7 @@ func (a *App) View() {
 	ui.OnCleanup(func() {
 		a.flushPendingAuthSecrets()
 		a.flushPendingEnvSecrets()
+		a.closeAllWebSockets()
 	})
 
 	ui.Column().Style(rootStyle).Children(func() {

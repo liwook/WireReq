@@ -10,11 +10,16 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 	"github.com/liwook/WireReq/internal/secrets"
 	"github.com/liwook/WireReq/internal/workspace"
+	"github.com/liwook/WireReq/internal/wsengine"
 )
 
 const (
 	modeHTTP = 0
 	modeWS   = 1
+
+	wsDisconnected = "disconnected"
+	wsConnecting   = "connecting"
+	wsConnected    = "connected"
 
 	bodyJSON      = "JSON"
 	bodyText      = "文本"
@@ -324,11 +329,21 @@ type request struct {
 	cancel      context.CancelFunc
 	sendSeq     int
 
-	wsSection   *ui.Signal[int]
-	subprotocol *ui.Signal[string]
-	messages    []*wsMessage
-	compose     *ui.Signal[string]
-	composeType *ui.Signal[string]
+	wsSection     *ui.Signal[int]
+	subprotocol   *ui.Signal[string]
+	messages      *ui.Signal[[]*wsMessage]
+	compose       *ui.Signal[string]
+	composeType   *ui.Signal[string]
+	wsBinaryPath  *ui.Signal[string]
+	wsState       *ui.Signal[string]
+	wsError       *ui.Signal[string]
+	wsCloseCode   *ui.Signal[int]
+	wsCloseReason *ui.Signal[string]
+	wsSending     *ui.Signal[bool]
+	wsConn        *wsengine.Conn
+	wsCtx         context.Context
+	wsCancel      context.CancelFunc
+	wsSeq         int
 }
 
 func requestFromModel(m workspace.Request) *request {
@@ -389,12 +404,18 @@ func requestFromModel(m workspace.Request) *request {
 		showLive:        ui.NewSignal(false),
 		wsSection:       ui.NewSignal(0),
 		subprotocol:     ui.NewSignal(m.Subprotocol),
+		messages:        ui.NewSignalFunc([]*wsMessage{}, nil),
 		compose:         ui.NewSignal(""),
 		composeType:     ui.NewSignal("文本"),
+		wsBinaryPath:    ui.NewSignal(""),
+		wsState:         ui.NewSignal(wsDisconnected),
+		wsError:         ui.NewSignal(""),
+		wsCloseCode:     ui.NewSignal(0),
+		wsCloseReason:   ui.NewSignal(""),
+		wsSending:       ui.NewSignal(false),
 	}
 	if kind == modeWS {
 		req.bodyMode.Set(bodyNone)
-		req.messages = nil
 	}
 	variants := make([]*responseVariant, 0, len(m.ResponseVariants))
 	for _, variant := range m.ResponseVariants {
@@ -668,6 +689,7 @@ type wsMessage struct {
 	id        string
 	direction wsDirection
 	kind      string
+	size      int
 	at        string
 	content   string
 }

@@ -200,6 +200,7 @@ func (a *App) deleteNode(node *treeNode) {
 	requestIDs := make(map[string]bool)
 	nodeIDs := make(map[string]bool)
 	collectSubtree(node, requestIDs, nodeIDs)
+	a.closeWebSocketsForIDs(requestIDs)
 	a.forgetRequestSecrets(requestIDs)
 
 	if parent := node.parent; parent != nil {
