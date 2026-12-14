@@ -26,7 +26,7 @@ func TestInitialLayout(t *testing.T) {
 	if got := app.treeSelected.Peek(); got != "req-login" {
 		t.Fatalf("tree selection = %q, want req-login", got)
 	}
-	for _, want := range []string{"WireReq", "登录", "HTTP 工作区尚未接入"} {
+	for _, want := range []string{"WireReq", "登录", "Params"} {
 		if !tt.HasText(want) {
 			t.Errorf("missing %q in initial view", want)
 		}
@@ -59,8 +59,8 @@ func TestModeSwitchChangesWorkspace(t *testing.T) {
 	if app.mode.Peek() != modeHTTP {
 		t.Fatalf("mode = %d, want HTTP", app.mode.Peek())
 	}
-	if !tt.HasText("HTTP 工作区尚未接入") {
-		t.Error("HTTP placeholder did not come back")
+	if !tt.HasText("Params") {
+		t.Error("HTTP request editor did not come back")
 	}
 }
 
@@ -160,6 +160,41 @@ func closeTabByButton(t *testing.T, tt *ui.Tester, name string) {
 		X: tab.Bounds.X + tab.Bounds.W - 17,
 		Y: tab.Bounds.Y + tab.Bounds.H/2,
 	})
+}
+
+func TestRequestSectionTabs(t *testing.T) {
+	app, tt := newTestApp(t)
+	login := app.requests["req-login"]
+	if err := tt.Click("Body"); err != nil {
+		t.Fatal(err)
+	}
+	if got := login.section.Peek(); got != 2 {
+		t.Fatalf("section = %d, want body", got)
+	}
+	if !tt.HasText("Body 类型") {
+		t.Error("body panel is not shown")
+	}
+	if err := tt.Click("Auth"); err != nil {
+		t.Fatal(err)
+	}
+	if got := login.authType.Peek(); got != authNone {
+		t.Errorf("auth type = %q, want %q", got, authNone)
+	}
+	if !tt.HasText("鉴权类型") {
+		t.Error("auth panel is not shown")
+	}
+}
+
+func TestAddKVRow(t *testing.T) {
+	app, tt := newTestApp(t)
+	login := app.requests["req-login"]
+	before := len(login.params.rows.Peek())
+	if err := tt.Click("添加一行"); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(login.params.rows.Peek()); got != before+1 {
+		t.Errorf("param rows = %d, want %d", got, before+1)
+	}
 }
 
 func TestCloseActiveTab(t *testing.T) {

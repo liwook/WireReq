@@ -98,6 +98,71 @@ var (
 
 	workbenchContentStyle = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0))
 
+	requestBarStyle    = s.Of(s.Width(s.Fill), s.Padding(12, 16, 10, 16), s.Align(s.Center), s.Gap(8))
+	requestMethodStyle = s.Of(s.Width(104), s.MinWidth(0), s.NoShrink(true))
+	requestURLStyle    = s.Of(s.Grow(1), s.MinWidth(0))
+	requestSendStyle   = s.Of(s.Height(32), s.Padding(6, 16), s.NoShrink(true))
+
+	optionTabsRowStyle = s.Of(
+		s.Width(s.Fill), s.Padding(0, 16), s.Align(s.Center),
+		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border),
+	)
+	requestContentStyle = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Padding(12, 16))
+	panelFillStyle      = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Gap(8))
+
+	kvTableStyle = s.Of(
+		s.Width(s.Fill), s.Grow(1), s.MinHeight(0),
+		s.Background(s.Palette.Background),
+		s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(8),
+		s.Overflow(s.Clip),
+	)
+	kvHeaderStyle = s.Of(
+		s.Width(s.Fill), s.Height(34), s.Align(s.Center),
+		s.Background(s.Palette.Surface),
+		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border),
+	)
+	kvRowStyle = s.Of(
+		s.Width(s.Fill), s.Height(36), s.Align(s.Center),
+		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border),
+	)
+	kvScrollStyle = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0))
+	kvInputStyle  = s.Of(
+		s.Height(36), s.MinHeight(36), s.MinWidth(0),
+		s.Background(s.Palette.Background), s.BorderWidth(0), s.Radius(0),
+		s.Padding(6, 8),
+		s.Focused(s.Background(s.Palette.Surface)),
+	)
+	kvHeaderTextStyle   = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.NoWrap(true))
+	kvCheckCellStyle    = s.Of(s.Width(32), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center))
+	kvActionCellStyle   = s.Of(s.Width(76), s.NoShrink(true), s.Align(s.Center), s.Justify(s.End), s.Padding(0, 6, 0, 0))
+	kvDeleteButtonStyle = s.Of(
+		s.Width(28), s.Height(28), s.Padding(0),
+		s.Background(s.Transparent), s.BorderWidth(0),
+		s.TextColor(s.Palette.TextMuted),
+		s.Hover(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Danger)),
+	)
+	kvAddButtonStyle = s.Of(
+		s.Padding(3, 7), s.Height(26), s.FontSize(12), s.NoShrink(true),
+		s.Background(s.Palette.Background), s.BorderWidth(0),
+		s.TextColor(s.Palette.Accent),
+		s.Hover(s.Background(s.Palette.SurfaceHover)),
+	)
+
+	bodyToolbarStyle    = s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(8))
+	bodyModeLabelStyle  = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+	bodyTypeSelectStyle = s.Of(s.Width(112), s.MinWidth(0), s.NoShrink(true))
+	editorFrameStyle    = s.Of(
+		s.Width(s.Fill), s.Grow(1), s.MinHeight(0),
+		s.Background(s.Palette.Background),
+		s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(8),
+		s.Overflow(s.Clip),
+	)
+	authRowStyle    = s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(8))
+	authTypeStyle   = s.Of(s.Width(176), s.MinWidth(0), s.NoShrink(true))
+	fieldStackStyle = s.Of(s.Width(s.Fill), s.Gap(6))
+	fieldLabelStyle = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+	tokenInputStyle = s.Of(s.Width(400), s.MaxWidth(s.Fill))
+
 	historyListStyle = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Gap(6))
 	historyCardStyle = s.Of(
 		s.Width(s.Fill), s.Direction(s.Vertical), s.Align(s.Start), s.Justify(s.Start),

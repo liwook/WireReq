@@ -1,0 +1,53 @@
+package appui
+
+import (
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+func kvPanel(list *kvList) ui.Element {
+	el := ui.Column().Style(panelFillStyle)
+	el.Children(func() {
+		ui.Box().Style(kvTableStyle).Children(func() {
+			ui.Row().Style(kvHeaderStyle).Children(func() {
+				ui.Box().Style(kvCheckCellStyle)
+				ui.Text("Key").Style(kvHeaderTextStyle).Style(s.Grow(1), s.MinWidth(0), s.Padding(0, 8))
+				ui.Text("Value").Style(kvHeaderTextStyle).Style(s.Grow(1.5), s.MinWidth(0), s.Padding(0, 8))
+				ui.Box().Style(kvActionCellStyle).Children(func() {
+					ui.Button("+ 添加").Label("添加一行").Tooltip("添加一行").
+						OnClick(list.add).Style(kvAddButtonStyle)
+				})
+			})
+			ui.ScrollView().Style(kvScrollStyle).Children(func() {
+				ui.For(list.rows, func(row *kvRow) string { return row.id }, func(row *kvRow) {
+					kvRowView(list, row)
+				})
+			})
+		})
+	})
+	return el
+}
+
+func kvRowView(list *kvList, row *kvRow) {
+	ui.Row().Style(kvRowStyle).
+		Style(s.Dynamic(func() s.Attr {
+			if row.enabled.Get() {
+				return s.Attr{}
+			}
+			return s.Opacity(0.45)
+		})).
+		Children(func() {
+			ui.Box().Style(kvCheckCellStyle).Children(func() {
+				ui.Checkbox(row.enabled, "").Label("启用这一行").Tooltip("启用或停用这一行").
+					Style(s.Gap(0), s.Width(18), s.Height(18), s.NoShrink(true))
+			})
+			ui.TextInput(row.key).Placeholder("Key").Label("Key").
+				Style(kvInputStyle, s.Grow(1))
+			ui.TextInput(row.value).Placeholder("Value").Label("Value").
+				Style(kvInputStyle, s.Grow(1.5))
+			ui.Box().Style(kvActionCellStyle).Children(func() {
+				ui.Button("×").Label("删除这一行").Tooltip("删除这一行").
+					OnClick(func() { list.remove(row.id) }).Style(kvDeleteButtonStyle)
+			})
+		})
+}
