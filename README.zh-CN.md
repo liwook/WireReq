@@ -4,7 +4,15 @@
 
 WireReq 是一个用 Go 编写、基于 [MyGo](https://github.com/egoist/mygo) 原生界面的桌面 API 客户端，面向 HTTP 和 WebSocket 调试。目标是启动快、界面直接，并让请求数据留在本机。
 
-> **当前状态：早期开发（M0）。** 仓库骨架已经建立，界面和请求引擎还不能使用。第一个版本计划为 v0.1.0。
+> **当前状态：早期开发（M1）。** 原生工作区布局已经完成，目前使用内存中的示例数据。发送、连接和导入按钮要等到 HTTP、WebSocket 和 OpenAPI 阶段才会启用，目前不会发出请求，也不会保存数据。第一个版本计划为 v0.1.0。
+
+## 界面预览
+
+M1 阶段的界面，当前使用示例数据：
+
+![WireReq HTTP 工作区](docs/screenshots/m1-http.png)
+
+![WireReq WebSocket 工作区](docs/screenshots/m1-ws.png)
 
 ## v0.1 规划
 

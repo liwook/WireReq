@@ -3,4 +3,5 @@
 /.cache/
 /WireReq
 /WireReq.exe
+/debug.log
 mygo_windows_*.syso

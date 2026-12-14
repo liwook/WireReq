@@ -1,0 +1,274 @@
+package appui
+
+import s "github.com/egoist/mygo/style"
+
+var (
+	purple = s.LightDark(s.Hex("#7c3aed"), s.Hex("#a78bfa"))
+	cyan   = s.LightDark(s.Hex("#0891b2"), s.Hex("#22d3ee"))
+
+	rootStyle = s.Of(
+		s.Width(s.Fill),
+		s.Height(s.Fill),
+		s.Background(s.Palette.Background),
+	)
+
+	sidebarStyle = s.Of(
+		s.Width(s.Fill),
+		s.Height(s.Fill),
+		s.Padding(14, 12, 10, 12),
+		s.Gap(10),
+		s.Background(s.Palette.Surface),
+	)
+
+	brandRowStyle  = s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(8))
+	brandMarkStyle = s.Of(
+		s.Width(26), s.Height(26), s.Radius(7),
+		s.Background(s.Palette.Accent), s.Align(s.Center), s.Justify(s.Center),
+		s.NoShrink(true),
+	)
+	brandNameStyle = s.Of(s.FontSize(17), s.FontWeight(s.Bold))
+	brandSubStyle  = s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+
+	sidebarTabsRowStyle = s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(4))
+	sidebarTabsStyle    = s.Of(s.Grow(1), s.NoShrink(false), s.Gap(2))
+	importButtonStyle   = s.Of(s.Padding(3, 9), s.Height(28), s.FontSize(12), s.NoShrink(true))
+	searchStyle         = s.Of(s.Width(s.Fill))
+
+	sidebarPanelStyle = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0))
+
+	treeStyle        = s.Of(s.Width(s.Fill), s.Grow(1), s.Height(0))
+	treeRowNameStyle = s.Of(s.FontSize(13))
+
+	envRowStyle = s.Of(
+		s.Width(s.Fill), s.Padding(10, 0, 0, 0),
+		s.BorderWidth(1, 0, 0, 0), s.BorderColor(s.Palette.Border),
+		s.Align(s.Center), s.Gap(8),
+	)
+	envLabelStyle  = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+	envSelectStyle = s.Of(
+		s.Grow(1), s.NoShrink(false), s.MinWidth(0), s.Width(0),
+		s.Padding(3, 8), s.Height(28), s.FontSize(12),
+	)
+
+	workbenchStyle = s.Of(
+		s.Width(s.Fill), s.Height(s.Fill),
+		s.Background(s.Palette.Background),
+	)
+	topBarStyle = s.Of(
+		s.Width(s.Fill), s.Height(48), s.Padding(0, 12), s.Align(s.Center), s.Gap(10),
+		s.Background(s.Palette.Background),
+		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border),
+	)
+	topTabsRegionStyle = s.Of(s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Align(s.Center))
+	tabStripStyle      = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Gap(6), s.MinWidth(0))
+	tabListStyle       = s.Of(
+		s.Direction(s.Horizontal), s.Align(s.Center), s.Height(s.Fill), s.Gap(4),
+		s.NoShrink(false), s.Shrink(1), s.MinWidth(0),
+		s.Overflow(s.ScrollX),
+	)
+	tabItemStyle = s.Of(
+		s.Height(32), s.Padding(0, 10), s.Gap(6), s.Radius(6),
+		s.Background(s.Palette.Background),
+		s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+		s.TextColor(s.Palette.TextMuted),
+		s.Hover(s.Background(s.Palette.SurfaceHover)),
+		s.Checked(
+			s.Background(s.Palette.Accent.Alpha(0.08)),
+			s.BorderColor(s.Palette.Accent),
+			s.TextColor(s.Palette.Text),
+			s.FontWeight(s.Semibold),
+		),
+		s.NoShrink(true),
+	)
+	tabTextStyle        = s.Of(s.FontSize(13), s.SingleLine(true), s.MaxWidth(170))
+	tabCloseButtonStyle = s.Of(
+		s.Width(18), s.Height(18), s.Radius(4), s.Align(s.Center), s.Justify(s.Center),
+		s.Background(s.Transparent), s.TextColor(s.Palette.TextMuted),
+		s.Hover(s.Background(s.Palette.Border.Alpha(0.5)), s.TextColor(s.Palette.Danger)),
+	)
+	tabCloseGlyphStyle = s.Of(s.FontSize(15), s.LineHeight(1))
+	newTabButtonStyle  = s.Of(
+		s.Width(32), s.Height(32), s.Padding(0), s.NoShrink(true),
+		s.Background(s.Palette.Background),
+		s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(6),
+		s.TextColor(s.Palette.TextMuted),
+		s.Hover(s.Background(s.Palette.SurfaceHover)),
+	)
+	modeSwitchStyle = s.Of(s.NoShrink(true), s.Height(32))
+
+	workbenchContentStyle = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0))
+	httpWorkspaceStyle    = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background))
+	httpMainStyle         = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background))
+
+	requestBarStyle    = s.Of(s.Width(s.Fill), s.Padding(12, 16, 10, 16), s.Align(s.Center), s.Gap(8))
+	requestMethodStyle = s.Of(s.Width(104), s.MinWidth(0), s.NoShrink(true))
+	requestURLStyle    = s.Of(s.Grow(1), s.MinWidth(0))
+	requestSendStyle   = s.Of(s.Height(32), s.Padding(6, 16), s.NoShrink(true))
+
+	optionTabsRowStyle = s.Of(
+		s.Width(s.Fill), s.Padding(0, 16), s.Align(s.Center),
+		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border),
+	)
+	requestContentStyle = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Padding(12, 16))
+	panelFillStyle      = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Gap(8))
+
+	kvTableStyle = s.Of(
+		s.Width(s.Fill), s.Grow(1), s.MinHeight(0),
+		s.Background(s.Palette.Background),
+		s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(8),
+		s.Overflow(s.Clip),
+	)
+	kvHeaderStyle = s.Of(
+		s.Width(s.Fill), s.Height(34), s.Align(s.Center),
+		s.Background(s.Palette.Surface),
+		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border),
+	)
+	kvRowStyle = s.Of(
+		s.Width(s.Fill), s.Height(36), s.Align(s.Center),
+		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border),
+	)
+	kvScrollStyle = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0))
+	kvInputStyle  = s.Of(
+		s.Height(36), s.MinHeight(36), s.MinWidth(0),
+		s.Background(s.Palette.Background), s.BorderWidth(0), s.Radius(0),
+		s.Padding(6, 8),
+		s.Focused(s.Background(s.Palette.Surface)),
+	)
+	kvHeaderTextStyle   = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.NoWrap(true))
+	kvCheckCellStyle    = s.Of(s.Width(32), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center))
+	kvActionCellStyle   = s.Of(s.Width(76), s.NoShrink(true), s.Align(s.Center), s.Justify(s.End), s.Padding(0, 6, 0, 0))
+	kvDeleteButtonStyle = s.Of(
+		s.Width(28), s.Height(28), s.Padding(0),
+		s.Background(s.Transparent), s.BorderWidth(0),
+		s.TextColor(s.Palette.TextMuted),
+		s.Hover(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Danger)),
+	)
+	kvAddButtonStyle = s.Of(
+		s.Padding(3, 7), s.Height(26), s.FontSize(12), s.NoShrink(true),
+		s.Background(s.Palette.Background), s.BorderWidth(0),
+		s.TextColor(s.Palette.Accent),
+		s.Hover(s.Background(s.Palette.SurfaceHover)),
+	)
+
+	bodyToolbarStyle    = s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(8))
+	bodyModeLabelStyle  = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+	bodyTypeSelectStyle = s.Of(s.Width(112), s.MinWidth(0), s.NoShrink(true))
+	editorFrameStyle    = s.Of(
+		s.Width(s.Fill), s.Grow(1), s.MinHeight(0),
+		s.Background(s.Palette.Background),
+		s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(8),
+		s.Overflow(s.Clip),
+	)
+	authRowStyle    = s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(8))
+	authTypeStyle   = s.Of(s.Width(176), s.MinWidth(0), s.NoShrink(true))
+	fieldStackStyle = s.Of(s.Width(s.Fill), s.Gap(6))
+	fieldLabelStyle = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+	tokenInputStyle = s.Of(s.Width(400), s.MaxWidth(s.Fill))
+
+	responseStyle          = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background))
+	responseStatusBarStyle = s.Of(
+		s.Width(s.Fill), s.Padding(10, 16), s.Align(s.Center), s.Gap(10),
+		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border),
+	)
+	statusTextStyle      = s.Of(s.FontSize(14), s.FontWeight(s.Semibold))
+	responseMetaStyle    = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+	responseTabsRowStyle = s.Of(
+		s.Width(s.Fill), s.Padding(0, 16), s.Align(s.Center),
+		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border),
+	)
+	responseContentStyle   = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Padding(12, 16))
+	responseBodyFrameStyle = s.Of(
+		s.Width(s.Fill), s.Grow(1), s.MinHeight(0),
+		s.Background(s.Palette.Background),
+		s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(8),
+		s.Overflow(s.Clip),
+	)
+	responseHeadersStyle = s.Of(
+		s.Width(s.Fill), s.Grow(1), s.MinHeight(0),
+		s.Background(s.Palette.Background),
+		s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(8),
+		s.Overflow(s.Clip),
+	)
+	headerRowStyle = s.Of(
+		s.Width(s.Fill), s.Padding(8, 10), s.Align(s.Center), s.Gap(12),
+		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border),
+	)
+	headerKeyStyle   = s.Of(s.Width(180), s.FontSize(12), s.NoShrink(true), s.TextColor(s.Palette.TextMuted))
+	headerValueStyle = s.Of(s.Grow(1), s.FontSize(12), s.Font("monospace"))
+
+	variantsPanelStyle = s.Of(
+		s.Width(s.Fill), s.Height(s.Fill), s.Padding(14), s.Gap(10),
+		s.Background(s.Palette.Surface),
+	)
+	variantsHeaderStyle = s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(8))
+	variantsTitleStyle  = s.Of(s.FontSize(15), s.FontWeight(s.Semibold))
+	variantsListStyle   = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Gap(8))
+	variantCardStyle    = s.Of(
+		s.Width(s.Fill), s.Direction(s.Vertical), s.Align(s.Start), s.Justify(s.Start),
+		s.Gap(6), s.Padding(10), s.Radius(8),
+		s.Background(s.Palette.Background),
+		s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+		s.Hover(s.Background(s.Palette.SurfaceHover)),
+	)
+	variantCardSelectedStyle = s.Of(
+		s.BorderColor(s.Palette.Accent),
+		s.Background(s.Palette.Accent.Alpha(0.08)),
+	)
+	variantCardRowStyle = s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(8))
+	variantNameStyle    = s.Of(s.FontSize(13), s.FontWeight(s.Semibold), s.SingleLine(true))
+	variantMetaStyle    = s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+
+	historyListStyle = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Gap(6))
+	historyCardStyle = s.Of(
+		s.Width(s.Fill), s.Direction(s.Vertical), s.Align(s.Start), s.Justify(s.Start),
+		s.Gap(5), s.Padding(9), s.Radius(8),
+		s.Background(s.Palette.Background),
+		s.Hover(s.Background(s.Palette.SurfaceHover)),
+	)
+	historyTopStyle  = s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(7))
+	historyNameStyle = s.Of(s.FontSize(13), s.FontWeight(s.Semibold), s.SingleLine(true))
+	historyURLStyle  = s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
+
+	wsPageStyle          = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background))
+	wsConnectionBarStyle = s.Of(
+		s.Width(s.Fill), s.Padding(12, 16, 10, 16), s.Align(s.Center), s.Gap(8),
+	)
+	wsURLStyle            = s.Of(s.Grow(1), s.MinWidth(0))
+	wsConnectStyle        = s.Of(s.Height(32), s.Padding(6, 16), s.NoShrink(true))
+	wsSectionContentStyle = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Padding(14, 16))
+	wsMessagesStyle       = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Gap(8))
+	wsMessageStyle        = s.Of(
+		s.Width(s.Fill), s.Padding(10), s.Radius(8), s.Gap(6),
+		s.Background(s.Palette.Surface),
+	)
+	wsMessageMetaStyle = s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(8))
+	wsMessageCodeStyle = s.Of(
+		s.Width(s.Fill), s.Background(s.Palette.Background), s.Padding(8, 10), s.Radius(6),
+		s.Font("monospace"), s.FontSize(12), s.LineHeight(1.45),
+	)
+	wsComposerStyle = s.Of(
+		s.Width(s.Fill), s.Padding(12, 16), s.Gap(8),
+		s.Background(s.Palette.Background),
+		s.BorderWidth(1, 0, 0, 0), s.BorderColor(s.Palette.Border),
+	)
+	wsComposerToolbarStyle = s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(8))
+	wsComposeTypeStyle     = s.Of(s.Width(108), s.MinWidth(0), s.NoShrink(true))
+	wsComposeStyle         = s.Of(
+		s.Width(s.Fill), s.Height(78), s.MinHeight(78),
+		s.Font("monospace"), s.FontSize(12),
+	)
+	wsComposeHintStyle = s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+	wsHeaderPanelStyle = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Gap(10))
+
+	emptyBoxStyle = s.Of(
+		s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center),
+		s.Gap(8), s.Padding(24),
+	)
+	emptyGlyphBoxStyle = s.Of(
+		s.Width(46), s.Height(46), s.Radius(12),
+		s.Background(s.Palette.Surface), s.Align(s.Center), s.Justify(s.Center),
+	)
+	emptyGlyphStyle = s.Of(s.FontSize(21), s.TextColor(s.Palette.TextMuted))
+	emptyTitleStyle = s.Of(s.FontSize(15), s.FontWeight(s.Semibold))
+	emptyTextStyle  = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.MaxWidth(420), s.TextAlign(s.Center))
+)
