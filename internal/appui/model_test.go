@@ -56,7 +56,7 @@ func TestRequestModelRoundTrip(t *testing.T) {
 	if req.name.Peek() != "登录" || req.method.Peek() != "POST" || req.url.Peek() != source.URL {
 		t.Errorf("runtime request = %s %s %s", req.name.Peek(), req.method.Peek(), req.url.Peek())
 	}
-	if len(req.variants) != 2 || req.selected.Peek() == nil || req.selected.Peek().status != 200 {
+	if len(req.variants.Peek()) != 2 || req.selected.Peek() == nil || req.selected.Peek().status != 200 {
 		t.Errorf("runtime variants were not loaded")
 	}
 	if got := req.body.Buffer.String(); got != source.Body.Text {
@@ -260,7 +260,7 @@ func TestNewEmptyRequest(t *testing.T) {
 	if http.kind != modeHTTP || http.name.Peek() != "未命名请求" || http.method.Peek() != "GET" {
 		t.Errorf("http defaults = %+v", http)
 	}
-	if len(http.variants) != 0 || http.selected.Peek() != nil {
+	if len(http.variants.Peek()) != 0 || http.selected.Peek() != nil {
 		t.Error("new HTTP request should not have saved response variants")
 	}
 	if http.live.Peek() != nil || http.sending.Peek() || http.sendErr.Peek() != "" || http.showLive.Peek() {

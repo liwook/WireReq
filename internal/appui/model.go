@@ -305,7 +305,7 @@ type request struct {
 	authError       *ui.Signal[string]
 	authTimer       func()
 
-	variants    []*responseVariant
+	variants    *ui.Signal[[]*responseVariant]
 	selected    *ui.Signal[*responseVariant]
 	responseTab *ui.Signal[int]
 	live        *ui.Signal[*responseVariant]
@@ -387,12 +387,14 @@ func requestFromModel(m workspace.Request) *request {
 		req.bodyMode.Set(bodyNone)
 		req.messages = nil
 	}
+	variants := make([]*responseVariant, 0, len(m.ResponseVariants))
 	for _, variant := range m.ResponseVariants {
-		req.variants = append(req.variants, newResponseVariant(variant))
+		variants = append(variants, newResponseVariant(variant))
 	}
+	req.variants = ui.NewSignalFunc(variants, nil)
 	req.selected = ui.NewSignal[*responseVariant](nil)
-	if len(req.variants) > 0 {
-		req.selected.Set(req.variants[0])
+	if len(variants) > 0 {
+		req.selected.Set(variants[0])
 	}
 	return req
 }
@@ -422,7 +424,7 @@ func (r *request) toWorkspace() workspace.Request {
 		Auth:        r.toWorkspaceAuth(),
 		Subprotocol: r.subprotocol.Get(),
 	}
-	for _, variant := range r.variants {
+	for _, variant := range r.variants.Get() {
 		out.ResponseVariants = append(out.ResponseVariants, variant.toWorkspace())
 	}
 	return out

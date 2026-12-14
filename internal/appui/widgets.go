@@ -140,10 +140,14 @@ func statusBadge(code int) ui.Element {
 }
 
 func tag(text string, color s.Color) ui.Element {
+	return tagValue(text, color)
+}
+
+func tagValue[V ui.StringValue](value V, color s.Color) ui.Element {
 	return ui.Box().Style(tagBase).
 		Style(s.Background(color.Alpha(0.12)), s.TextColor(color)).
 		Children(func() {
-			ui.Text(text).Style(tagText).Style(s.TextColor(color))
+			ui.Text(value).Style(tagText).Style(s.TextColor(color))
 		})
 }
 

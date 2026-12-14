@@ -423,20 +423,24 @@ func (a *App) httpVariants(req *request) {
 		ui.Row().Style(variantsHeaderStyle).Children(func() {
 			ui.Text("状态变体").Style(variantsTitleStyle)
 			ui.Spacer()
-			tag(fmt.Sprintf("%d", len(req.variants)), s.Palette.TextMuted)
+			tagValue(func() string { return fmt.Sprintf("%d", len(req.variants.Get())) }, s.Palette.TextMuted)
 		})
 		ui.Text("保存的响应示例").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 
 		ui.Box().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0)).Children(func() {
-			if len(req.variants) == 0 {
-				emptyState("◫", "还没有响应变体", "发送请求后，可将响应保存为变体。")
-				return
-			}
-			a.variantList(req)
+			ui.Show(func() bool { return len(req.variants.Get()) == 0 },
+				func() {
+					emptyState("◫", "还没有响应变体", "发送请求后，可将响应保存为变体。")
+				},
+				func() {
+					a.variantList(req)
+				})
 		})
 
-		ui.Button("保存当前响应").Label("保存当前响应").Disabled(true).
-			Tooltip("保存响应变体将在 M2.11 接入").
+		ui.Button("保存当前响应").Label("保存当前响应").
+			Disabled(func() bool { return responseState(req).view != responseLiveView }).
+			Tooltip(func() string { return variantSaveHint(req) }).
+			OnClick(func() { a.saveCurrentResponse(req) }).
 			Style(s.Width(s.Fill), s.NoShrink(false))
 	})
 }
