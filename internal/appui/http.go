@@ -106,14 +106,17 @@ func (a *App) httpAuthPanel(req *request) ui.Element {
 		ui.Row().Style(authRowStyle).Children(func() {
 			ui.Text("鉴权类型").Style(bodyModeLabelStyle)
 			ui.Select(req.authType, []string{authNone, authBearer}).
+				OnChange(func() { a.authTypeChanged(req) }).
 				Label("鉴权类型").Style(authTypeStyle)
 		})
 		ui.Show(func() bool { return req.authType.Get() == authBearer },
 			func() {
 				ui.Column().Style(fieldStackStyle).Children(func() {
 					ui.Text("Token").Style(fieldLabelStyle)
-					ui.TextInput(req.authValue).
-						Placeholder("输入 Token 或 {{token}}").
+					input := ui.TextInput(req.authValue)
+					input.OnChange(func() { a.authValueChanged(req) })
+					input.OnFocusLeave(func() { a.flushAuthSecret(req) })
+					input.Placeholder("输入 Token 或 {{token}}").
 						Password(true).
 						Label("Token").
 						Style(tokenInputStyle)
@@ -123,6 +126,8 @@ func (a *App) httpAuthPanel(req *request) ui.Element {
 			func() {
 				ui.Text("当前请求不使用鉴权。").Style(bodyModeLabelStyle)
 			})
+		ui.Text(req.authError).Style(fieldErrorStyle).
+			Hidden(func() bool { return req.authError.Get() == "" })
 	})
 	return panel
 }

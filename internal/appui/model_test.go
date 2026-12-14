@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/liwook/WireReq/internal/secrets"
 	"github.com/liwook/WireReq/internal/workspace"
 )
 
@@ -80,6 +81,34 @@ func TestRequestModelRoundTrip(t *testing.T) {
 	}
 	if len(got.ResponseVariants) != 2 || got.ResponseVariants[1].Status != 401 {
 		t.Errorf("variants = %+v", got.ResponseVariants)
+	}
+}
+
+func TestAuthModelMapping(t *testing.T) {
+	source := workspace.Request{
+		ID:     "req-auth",
+		Kind:   workspace.KindHTTP,
+		Name:   "Auth",
+		Method: "GET",
+		URL:    "https://example.com/",
+		Auth: workspace.Auth{
+			Type:  workspace.AuthBearer,
+			Token: workspace.SensitiveValue{Value: "{{token}}"},
+		},
+	}
+	req := requestFromModel(source)
+	if req.authType.Peek() != authBearer || req.authValue.Peek() != "{{token}}" {
+		t.Fatalf("runtime auth = %q %q", req.authType.Peek(), req.authValue.Peek())
+	}
+	out := req.toWorkspace()
+	if out.Auth.Type != workspace.AuthBearer || out.Auth.Token.Value != "{{token}}" || out.Auth.Token.SecretRef != "" {
+		t.Fatalf("template auth = %+v", out.Auth)
+	}
+
+	req.authValue.Set("literal-secret")
+	out = req.toWorkspace()
+	if out.Auth.Token.Value != "" || out.Auth.Token.SecretRef != secrets.AuthKey("req-auth", secrets.AuthTokenField) {
+		t.Fatalf("literal auth = %+v", out.Auth)
 	}
 }
 

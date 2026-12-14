@@ -1,9 +1,11 @@
 package appui
 
 import (
+	"sync"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/liwook/WireReq/internal/secrets"
 	"github.com/liwook/WireReq/internal/store"
 	"github.com/liwook/WireReq/internal/workspace"
 )
@@ -120,7 +122,12 @@ func openInitialTabs(app *App) {
 
 func newTestAppAt(t *testing.T, dir string, openTabs bool) (*App, *ui.Tester) {
 	t.Helper()
-	app, err := New(Options{DataDir: dir})
+	return newTestAppAtWithSecrets(t, dir, openTabs, newMemorySecrets())
+}
+
+func newTestAppAtWithSecrets(t *testing.T, dir string, openTabs bool, store secrets.Store) (*App, *ui.Tester) {
+	t.Helper()
+	app, err := New(Options{DataDir: dir, Secrets: store})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,6 +140,11 @@ func newTestAppAt(t *testing.T, dir string, openTabs bool) (*App, *ui.Tester) {
 	return app, tt
 }
 
+func newTestAppWithSecrets(t *testing.T, store secrets.Store) (*App, *ui.Tester) {
+	t.Helper()
+	return newTestAppAtWithSecrets(t, writeTestWorkspace(t, testWorkspaceData()), true, store)
+}
+
 func newTestApp(t *testing.T) (*App, *ui.Tester) {
 	t.Helper()
 	return newTestAppAt(t, writeTestWorkspace(t, testWorkspaceData()), true)
@@ -141,4 +153,69 @@ func newTestApp(t *testing.T) (*App, *ui.Tester) {
 func newEmptyTestApp(t *testing.T) (*App, *ui.Tester) {
 	t.Helper()
 	return newTestAppAt(t, t.TempDir(), false)
+}
+
+type memorySecrets struct {
+	mu        sync.Mutex
+	values    map[string]string
+	getErr    error
+	setErr    error
+	deleteErr error
+}
+
+func newMemorySecrets() *memorySecrets {
+	return &memorySecrets{values: make(map[string]string)}
+}
+
+func (m *memorySecrets) Get(key string) (string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.getErr != nil {
+		return "", m.getErr
+	}
+	value, ok := m.values[key]
+	if !ok {
+		return "", secrets.ErrNotFound
+	}
+	return value, nil
+}
+
+func (m *memorySecrets) Set(key, value string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.setErr != nil {
+		return m.setErr
+	}
+	m.values[key] = value
+	return nil
+}
+
+func (m *memorySecrets) Delete(key string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.deleteErr != nil {
+		return m.deleteErr
+	}
+	delete(m.values, key)
+	return nil
+}
+
+func workspaceRequest(ws *workspace.Workspace, id string) *workspace.Request {
+	for i := range ws.Collections {
+		collection := &ws.Collections[i]
+		for j := range collection.Requests {
+			if collection.Requests[j].ID == id {
+				return &collection.Requests[j]
+			}
+		}
+		for j := range collection.Folders {
+			folder := &collection.Folders[j]
+			for k := range folder.Requests {
+				if folder.Requests[k].ID == id {
+					return &folder.Requests[k]
+				}
+			}
+		}
+	}
+	return nil
 }

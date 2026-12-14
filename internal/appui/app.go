@@ -7,6 +7,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liwook/WireReq/internal/httpengine"
+	"github.com/liwook/WireReq/internal/secrets"
 	"github.com/liwook/WireReq/internal/store"
 	"github.com/liwook/WireReq/internal/workspace"
 )
@@ -24,15 +25,20 @@ const (
 // workspace and its backup live; main passes MyGo's PathUserData.
 type Options struct {
 	DataDir string
+	// Secrets is the credential store. Nil uses the operating system's
+	// credential store through MyGo. Tests pass a memory store.
+	Secrets secrets.Store
 }
 
 // App holds the persisted workspace state and the UI-only state of the
 // window.
 type App struct {
-	store      *store.Store
-	httpClient *httpengine.Client
+	store       *store.Store
+	httpClient  *httpengine.Client
+	secretStore secrets.Store
 
 	mode          *ui.Signal[int]
+	notice        *ui.Signal[string]
 	sidebarTab    *ui.Signal[int]
 	query         *ui.Signal[string]
 	env           *ui.Signal[string]
@@ -119,13 +125,20 @@ func New(opts Options) (*App, error) {
 		}
 	}
 
+	secretStore := opts.Secrets
+	if secretStore == nil {
+		secretStore = secrets.NewMyGo()
+	}
+
 	collections, requests, expanded := buildRuntimeWorkspace(ws.Collections)
 	environments := buildRuntimeEnvironments(ws.Environments)
 
 	a := &App{
 		store:         st,
 		httpClient:    httpengine.New(httpengine.Options{UserAgent: "WireReq"}),
+		secretStore:   secretStore,
 		mode:          ui.NewSignal(modeHTTP),
+		notice:        ui.NewSignal(""),
 		sidebarTab:    ui.NewSignal(sidebarCollections),
 		query:         ui.NewSignal(""),
 		env:           ui.NewSignal(activeEnv),
@@ -162,6 +175,7 @@ func New(opts Options) (*App, error) {
 		return filterHistory(a.history, a.query.Get())
 	}, nil)
 
+	a.loadAuthSecrets()
 	a.lastSaved = a.snapshotJSON()
 	return a, nil
 }
@@ -274,6 +288,8 @@ func activeTab(tabs *ui.Signal[[]*request], selected *ui.Signal[int]) *ui.Memo[*
 func (a *App) View() {
 	a.installWatchers()
 	a.installAutosave()
+	a.installSecretNotice()
+	ui.OnCleanup(a.flushPendingAuthSecrets)
 
 	ui.Column().Style(rootStyle).Children(func() {
 		ui.Split(a.sidebarWidth, a.sidebar, a.workbench).

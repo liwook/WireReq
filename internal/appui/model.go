@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
+	"github.com/liwook/WireReq/internal/secrets"
 	"github.com/liwook/WireReq/internal/workspace"
 )
 
@@ -190,6 +191,8 @@ type request struct {
 	body       *editor.State
 	authType   *ui.Signal[string]
 	authValue  *ui.Signal[string]
+	authError  *ui.Signal[string]
+	authTimer  func()
 
 	variants    []*responseVariant
 	selected    *ui.Signal[*responseVariant]
@@ -248,8 +251,9 @@ func requestFromModel(m workspace.Request) *request {
 		pathParams:  newKVList(m.ID+"-path", m.PathParams),
 		bodyMode:    ui.NewSignal(bodyMode),
 		body:        &editor.State{Buffer: bodyBuf, SoftWrap: true, Label: "请求正文"},
-		authType:    ui.NewSignal(authNone),
-		authValue:   ui.NewSignal(""),
+		authType:    ui.NewSignal(authTypeFromWorkspace(m.Auth.Type)),
+		authValue:   ui.NewSignal(m.Auth.Token.Value),
+		authError:   ui.NewSignal(""),
 		responseTab: ui.NewSignal(0),
 		live:        ui.NewSignal[*responseVariant](nil),
 		sending:     ui.NewSignal(false),
@@ -293,7 +297,16 @@ func (r *request) toWorkspace() workspace.Request {
 			Mode: bodyModeToWorkspace(r.bodyMode.Get()),
 			Text: r.body.Buffer.String(),
 		},
+		Auth:        workspace.Auth{Type: authTypeToWorkspace(r.authType.Get())},
 		Subprotocol: r.subprotocol.Get(),
+	}
+	if out.Auth.Type == workspace.AuthBearer {
+		value := r.authValue.Get()
+		if isSecretTemplate(value) {
+			out.Auth.Token.Value = value
+		} else {
+			out.Auth.Token.SecretRef = secrets.AuthKey(r.id, secrets.AuthTokenField)
+		}
 	}
 	for _, variant := range r.variants {
 		out.ResponseVariants = append(out.ResponseVariants, variant.toWorkspace())
@@ -314,6 +327,20 @@ func newEmptyRequest(kind int) *request {
 		model.Method = "WS"
 	}
 	return requestFromModel(model)
+}
+
+func authTypeFromWorkspace(kind workspace.AuthType) string {
+	if kind == workspace.AuthBearer {
+		return authBearer
+	}
+	return authNone
+}
+
+func authTypeToWorkspace(kind string) workspace.AuthType {
+	if kind == authBearer {
+		return workspace.AuthBearer
+	}
+	return workspace.AuthNone
 }
 
 func bodyModeFromWorkspace(mode workspace.BodyMode) string {

@@ -165,6 +165,7 @@ var (
 	authTypeStyle   = s.Of(s.Width(176), s.MinWidth(0), s.NoShrink(true))
 	fieldStackStyle = s.Of(s.Width(s.Fill), s.Gap(6))
 	fieldLabelStyle = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+	fieldErrorStyle = s.Of(s.FontSize(11), s.TextColor(s.Palette.Danger))
 	tokenInputStyle = s.Of(s.Width(400), s.MaxWidth(s.Fill))
 
 	responseStyle          = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background))
