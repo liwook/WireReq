@@ -200,7 +200,18 @@ var (
 		s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(8),
 		s.Overflow(s.Clip),
 	)
-	responseHeadersStyle = s.Of(
+	responseBodyBannerStyle = s.Of(
+		s.Width(s.Fill), s.Padding(7, 10),
+		s.Background(s.Palette.Warning.Alpha(0.12)),
+		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border),
+	)
+	responseBodyBannerTextStyle = s.Of(s.FontSize(12), s.TextColor(s.Palette.Warning))
+	responseBinaryStyle         = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Padding(14), s.Gap(8))
+	responseBinaryTitleStyle    = s.Of(s.FontSize(15), s.FontWeight(s.Semibold))
+	responseBinaryMetaStyle     = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+	responseBinaryHintStyle     = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+	responseHexStyle            = s.Of(s.Font("monospace"), s.FontSize(12), s.LineHeight(1.4))
+	responseHeadersStyle        = s.Of(
 		s.Width(s.Fill), s.Grow(1), s.MinHeight(0),
 		s.Background(s.Palette.Background),
 		s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(8),

@@ -28,6 +28,11 @@ type Options struct {
 	// Secrets is the credential store. Nil uses the operating system's
 	// credential store through MyGo. Tests pass a memory store.
 	Secrets secrets.Store
+	// SaveFile saves response bytes to a file the user chooses. It receives
+	// a suggested file name and returns the saved path, or "" when canceled.
+	// Nil disables saving responses to files. It may block and is called off
+	// the UI thread.
+	SaveFile func(suggestedName string, data []byte) (string, error)
 }
 
 // App holds the persisted workspace state and the UI-only state of the
@@ -36,6 +41,7 @@ type App struct {
 	store       *store.Store
 	httpClient  *httpengine.Client
 	secretStore secrets.Store
+	saveFile    func(suggestedName string, data []byte) (string, error)
 
 	mode          *ui.Signal[int]
 	notice        *ui.Signal[string]
@@ -142,6 +148,7 @@ func New(opts Options) (*App, error) {
 		store:           st,
 		httpClient:      httpengine.New(httpengine.Options{UserAgent: "WireReq"}),
 		secretStore:     secretStore,
+		saveFile:        opts.SaveFile,
 		mode:            ui.NewSignal(modeHTTP),
 		notice:          ui.NewSignal(""),
 		sidebarTab:      ui.NewSignal(sidebarCollections),

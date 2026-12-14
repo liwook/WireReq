@@ -191,6 +191,49 @@ func TestHostHeader(t *testing.T) {
 	}
 }
 
+func TestResponseLimit(t *testing.T) {
+	const payload = "0123456789abcdef0123456789abcdef"
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(payload))
+	}))
+	t.Cleanup(server.Close)
+
+	limited, err := New(Options{MaxResponseBytes: 16}).Do(context.Background(), httpRequest("GET", server.URL))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(limited.Body) != payload[:16] || limited.Size != 16 || !limited.Truncated {
+		t.Fatalf("limited response = body %q size %d truncated %v", limited.Body, limited.Size, limited.Truncated)
+	}
+	exact, err := New(Options{MaxResponseBytes: int64(len(payload))}).Do(context.Background(), httpRequest("GET", server.URL))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(exact.Body) != payload || exact.Truncated {
+		t.Fatalf("exact response = body %q truncated %v", exact.Body, exact.Truncated)
+	}
+	unlimited, err := New(Options{MaxResponseBytes: -1}).Do(context.Background(), httpRequest("GET", server.URL))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(unlimited.Body) != payload || unlimited.Truncated {
+		t.Fatalf("unlimited response = body %q truncated %v", unlimited.Body, unlimited.Truncated)
+	}
+}
+
+func TestBuildErrorRedactsCredentials(t *testing.T) {
+	spec := httpRequest("GET", "http://user:pass@example.test/%zz?token=supersecret")
+	_, err := New(Options{}).Do(context.Background(), spec)
+	if err == nil {
+		t.Fatal("invalid request URL succeeded")
+	}
+	for _, secret := range []string{"pass@", "supersecret"} {
+		if strings.Contains(err.Error(), secret) {
+			t.Fatalf("build error contains %q: %v", secret, err)
+		}
+	}
+}
+
 func TestAuthentication(t *testing.T) {
 	type capture struct {
 		header http.Header

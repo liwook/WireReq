@@ -52,7 +52,7 @@ func buildRequest(ctx context.Context, spec workspace.Request, userAgent string)
 	}
 	req, err := http.NewRequestWithContext(ctx, method, finalURL, reader)
 	if err != nil {
-		return nil, fmt.Errorf("httpengine: invalid request: %w", err)
+		return nil, fmt.Errorf("httpengine: invalid request: %w", sanitizeURLError(err))
 	}
 	for _, header := range spec.Headers {
 		if !header.Enabled || header.Key == "" {
@@ -141,7 +141,7 @@ func buildURL(raw string, pathParams, queryParams []workspace.KV) (string, error
 	}
 	u, err := url.Parse(raw)
 	if err != nil {
-		return "", fmt.Errorf("httpengine: invalid request URL: %w", err)
+		return "", fmt.Errorf("httpengine: invalid request URL: %w", sanitizeURLError(err))
 	}
 	if !strings.EqualFold(u.Scheme, "http") && !strings.EqualFold(u.Scheme, "https") {
 		return "", fmt.Errorf("httpengine: unsupported URL scheme %q", u.Scheme)

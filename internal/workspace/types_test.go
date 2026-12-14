@@ -38,7 +38,7 @@ func TestWorkspaceJSONRoundTrip(t *testing.T) {
 					},
 					ResponseVariants: []ResponseVariant{{
 						ID: "variant_1", Name: "成功", Status: 200, DurationMS: 42,
-						Size: 12, ContentType: "application/json", Body: `{"ok":true}`, SavedAt: savedAt,
+						Size: 12, Truncated: true, ContentType: "application/json", Body: `{"ok":true}`, SavedAt: savedAt,
 					}},
 				}},
 			}},
@@ -69,8 +69,8 @@ func TestWorkspaceJSONRoundTrip(t *testing.T) {
 	if req.ID != "req_1" || req.Auth.Type != AuthBearer || req.Auth.Token.SecretRef != "auth/req_1/token" {
 		t.Errorf("request did not round-trip: %+v", req)
 	}
-	if req.ResponseVariants[0].SavedAt != savedAt {
-		t.Errorf("savedAt = %v, want %v", req.ResponseVariants[0].SavedAt, savedAt)
+	if req.ResponseVariants[0].SavedAt != savedAt || !req.ResponseVariants[0].Truncated {
+		t.Errorf("response variant did not round-trip: %+v", req.ResponseVariants[0])
 	}
 	if !strings.Contains(string(raw), `"secretRef":"auth/req_1/token"`) {
 		t.Errorf("secret reference missing from JSON: %s", raw)

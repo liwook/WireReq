@@ -2,6 +2,7 @@ package main
 
 import (
 	"log"
+	"os"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -14,11 +15,28 @@ func main() {
 		if err != nil {
 			log.Fatal(err)
 		}
-		app, err := appui.New(appui.Options{DataDir: dir})
+		var window *mygo.Window
+		app, err := appui.New(appui.Options{
+			DataDir: dir,
+			SaveFile: func(suggestedName string, data []byte) (string, error) {
+				path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
+					Parent:      window,
+					Title:       "保存响应",
+					DefaultPath: suggestedName,
+				})
+				if err != nil || path == "" {
+					return path, err
+				}
+				if err := os.WriteFile(path, data, 0o600); err != nil {
+					return "", err
+				}
+				return path, nil
+			},
+		})
 		if err != nil {
 			log.Fatal(err)
 		}
-		mygo.NewWindow(mygo.WindowOptions{
+		window = mygo.NewWindow(mygo.WindowOptions{
 			Title:     "WireReq",
 			Width:     1440,
 			Height:    900,

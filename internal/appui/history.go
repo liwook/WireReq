@@ -7,6 +7,8 @@ import (
 	"github.com/liwook/WireReq/internal/workspace"
 )
 
+const maxHistoryEntries = 100
+
 type historySnapshot struct {
 	requestID string
 	name      string
@@ -16,6 +18,9 @@ type historySnapshot struct {
 }
 
 func buildRuntimeHistory(entries []workspace.HistoryEntry, requests map[string]*request) []*historyEntry {
+	if len(entries) > maxHistoryEntries {
+		entries = entries[:maxHistoryEntries]
+	}
 	out := make([]*historyEntry, 0, len(entries))
 	for _, entry := range entries {
 		if entry.ID == "" {
@@ -47,6 +52,9 @@ func (a *App) recordHistory(snapshot historySnapshot, resp *httpengine.Response)
 		req: a.requests[snapshot.requestID],
 	}
 	entries := append([]*historyEntry{entry}, a.history.Peek()...)
+	if len(entries) > maxHistoryEntries {
+		entries = entries[:maxHistoryEntries]
+	}
 	a.history.Set(entries)
 }
 

@@ -36,7 +36,9 @@ jobs:
         run: go test ./...
 
       - name: Vet
-        run: go tool mygo vet .
+        run: |
+          go vet ./...
+          go tool mygo vet .
 
       - name: Build
         run: go build ./...

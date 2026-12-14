@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"sort"
 	"strings"
 	"time"
@@ -161,6 +162,7 @@ func newLiveResponse(resp *httpengine.Response, seq int) *responseVariant {
 		Status:      resp.StatusCode,
 		DurationMS:  int(resp.Duration / time.Millisecond),
 		Size:        resp.Size,
+		Truncated:   resp.Truncated,
 		ContentType: resp.Headers.Get("Content-Type"),
 		Headers:     headers,
 		Body:        string(resp.Body),
@@ -181,11 +183,21 @@ func formatSendError(err error) string {
 			return "缺少路径参数：" + detail
 		}
 		return "缺少路径参数"
+	case errors.Is(err, httpengine.ErrIncompleteAuth):
+		return "鉴权信息不完整"
+	case errors.Is(err, httpengine.ErrUnresolvedSecret):
+		return "请求包含未解析的凭据，请重新发送"
 	case errors.Is(err, httpengine.ErrUnsupportedAuth):
 		return "暂不支持该鉴权方式"
 	case errors.Is(err, httpengine.ErrUnsupportedBody):
 		return "暂不支持该请求体类型"
+	case errors.Is(err, fs.ErrNotExist):
+		return "请求体文件不存在"
+	case strings.Contains(err.Error(), "has no file path"):
+		return "请选择请求体文件"
 	default:
-		return "请求失败：" + err.Error()
+		detail := strings.TrimPrefix(err.Error(), "httpengine: ")
+		detail = strings.TrimPrefix(detail, "send request: ")
+		return "请求失败：" + detail
 	}
 }

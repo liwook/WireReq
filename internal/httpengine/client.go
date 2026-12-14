@@ -22,6 +22,9 @@ import (
 // DefaultTimeout is used when Options.Timeout is zero.
 const DefaultTimeout = 30 * time.Second
 
+// DefaultMaxResponseBytes is used when Options.MaxResponseBytes is zero.
+const DefaultMaxResponseBytes = 10 << 20
+
 const maxRedirects = 10
 
 var (
@@ -53,14 +56,18 @@ type Options struct {
 	Transport http.RoundTripper
 	// UserAgent is sent when the request has no User-Agent header.
 	UserAgent string
+	// MaxResponseBytes limits how much of a response body is read. Zero uses
+	// DefaultMaxResponseBytes; a negative value reads the whole body.
+	MaxResponseBytes int64
 }
 
 // Client sends HTTP requests. It keeps cookies between requests.
 type Client struct {
-	transport http.RoundTripper
-	jar       http.CookieJar
-	timeout   time.Duration
-	userAgent string
+	transport        http.RoundTripper
+	jar              http.CookieJar
+	timeout          time.Duration
+	userAgent        string
+	maxResponseBytes int64
 }
 
 // New creates a client.
@@ -81,11 +88,16 @@ func New(opts Options) *Client {
 	if timeout == 0 {
 		timeout = DefaultTimeout
 	}
+	maxResponseBytes := opts.MaxResponseBytes
+	if maxResponseBytes == 0 {
+		maxResponseBytes = DefaultMaxResponseBytes
+	}
 	return &Client{
-		transport: transport,
-		jar:       jar,
-		timeout:   timeout,
-		userAgent: opts.UserAgent,
+		transport:        transport,
+		jar:              jar,
+		timeout:          timeout,
+		userAgent:        opts.UserAgent,
+		maxResponseBytes: maxResponseBytes,
 	}
 }
 
@@ -107,6 +119,8 @@ type Response struct {
 	Body       []byte
 	Size       int
 	Duration   time.Duration
+	// Truncated reports that Body stopped at the client's response limit.
+	Truncated bool
 	// FinalURL is the URL of the last request, after redirects.
 	FinalURL string
 	// Redirects holds each URL followed during redirects, in order.
@@ -149,11 +163,21 @@ func (c *Client) Do(ctx context.Context, spec workspace.Request) (*Response, err
 	started := time.Now()
 	resp, err := httpClient.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("httpengine: send request: %w", sanitizeTransportError(err))
+		return nil, fmt.Errorf("httpengine: send request: %w", sanitizeURLError(err))
 	}
 	defer resp.Body.Close()
 
-	body, err := io.ReadAll(resp.Body)
+	var body []byte
+	truncated := false
+	if c.maxResponseBytes > 0 {
+		body, err = io.ReadAll(io.LimitReader(resp.Body, c.maxResponseBytes+1))
+		if err == nil && int64(len(body)) > c.maxResponseBytes {
+			truncated = true
+			body = body[:c.maxResponseBytes]
+		}
+	} else {
+		body, err = io.ReadAll(resp.Body)
+	}
 	duration := time.Since(started)
 	if err != nil {
 		return nil, fmt.Errorf("httpengine: read response body: %w", err)
@@ -166,15 +190,16 @@ func (c *Client) Do(ctx context.Context, spec workspace.Request) (*Response, err
 		Body:       body,
 		Size:       len(body),
 		Duration:   duration,
+		Truncated:  truncated,
 		FinalURL:   resp.Request.URL.String(),
 		Redirects:  redirects,
 	}, nil
 }
 
-// sanitizeTransportError drops query strings and fragments from transport
-// errors, since an API key may be carried in the query. The error chain stays
+// sanitizeURLError drops query strings, fragments, and user information from
+// URL errors, since credentials may be carried there. The error chain stays
 // intact for errors.Is and errors.As.
-func sanitizeTransportError(err error) error {
+func sanitizeURLError(err error) error {
 	uerr, ok := err.(*url.Error)
 	if !ok {
 		return err
@@ -183,10 +208,11 @@ func sanitizeTransportError(err error) error {
 	if parsed, parseErr := url.Parse(uerr.URL); parseErr == nil {
 		parsed.RawQuery = ""
 		parsed.Fragment = ""
+		parsed.User = nil
 		clean.URL = parsed.String()
 	} else {
 		clean.URL = ""
 	}
-	clean.Err = sanitizeTransportError(uerr.Err)
+	clean.Err = sanitizeURLError(uerr.Err)
 	return &clean
 }

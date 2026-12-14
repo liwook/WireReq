@@ -7,10 +7,18 @@ import (
 	"github.com/liwook/WireReq/internal/workspace"
 )
 
+func canSaveCurrentResponse(req *request) bool {
+	state := responseState(req)
+	return state.view == responseLiveView && state.live != nil && !state.live.binary
+}
+
 func variantSaveHint(req *request) string {
 	state := responseState(req)
 	switch state.view {
 	case responseLiveView:
+		if state.live != nil && state.live.binary {
+			return "二进制响应暂不支持保存为变体"
+		}
 		return "将当前实时响应保存为变体"
 	case responseLoadingView:
 		return "请求完成后可保存响应"
@@ -49,7 +57,7 @@ func (a *App) saveCurrentResponse(req *request) {
 		return
 	}
 	live := req.live.Peek()
-	if live == nil {
+	if live == nil || live.binary {
 		return
 	}
 	model := live.toWorkspace()

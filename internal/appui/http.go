@@ -338,6 +338,14 @@ func (a *App) responseView(req *request, variant *responseVariant, canShowLive b
 		responseStatusBar(req, variant, canShowLive)
 		ui.Row().Style(responseTabsRowStyle).Children(func() {
 			ui.Tabs(req.responseTab, "Body", "Headers").Label("响应内容")
+			ui.Spacer()
+			ui.Button("复制").Label("复制响应正文").Tooltip("复制响应正文").
+				OnClick(func() { a.copyResponseBody(variant) }).
+				Style(responseLiveButtonStyle)
+			ui.Button("保存文件").Label("保存响应正文").Tooltip("保存响应正文").
+				Disabled(func() bool { return a.saveFile == nil }).
+				OnClick(func() { a.saveResponseBody(variant) }).
+				Style(responseLiveButtonStyle)
 		})
 		ui.Box().Style(responseContentStyle).Children(func() {
 			a.responseBodyPanel(variant).Hidden(func() bool { return req.responseTab.Get() != 0 })
@@ -355,6 +363,10 @@ func responseStatusBar(req *request, v *responseVariant, canShowLive bool) {
 		ui.Text(formatBytes(v.size)).Style(responseMetaStyle)
 		inlineDivider()
 		ui.Text(contentTypeLabel(v.contentType)).Style(responseMetaStyle)
+		if v.truncated {
+			inlineDivider()
+			tag("已截断", s.Palette.Warning)
+		}
 		ui.Spacer()
 		if v.live {
 			tag("实时", s.Palette.Accent)
@@ -396,9 +408,43 @@ func responseEmptyState() {
 }
 
 func (a *App) responseBodyPanel(v *responseVariant) ui.Element {
-	panel := ui.Box().Style(responseBodyFrameStyle)
+	if v.binary {
+		return responseBinaryPanel(v)
+	}
+	panel := ui.Column().Style(responseBodyFrameStyle)
 	panel.Children(func() {
-		editor.View(v.ed).Style(s.Width(s.Fill), s.Height(s.Fill))
+		if v.truncated {
+			ui.Box().Style(responseBodyBannerStyle).Children(func() {
+				ui.Text("响应内容超过上限，已截断显示。").Style(responseBodyBannerTextStyle)
+			})
+		}
+		ui.Box().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0)).Children(func() {
+			editor.View(v.ed).Style(s.Width(s.Fill), s.Height(s.Fill))
+		})
+	})
+	return panel
+}
+
+func responseBinaryPanel(v *responseVariant) ui.Element {
+	panel := ui.Column().Style(responseBodyFrameStyle)
+	panel.Children(func() {
+		ui.Column().Style(responseBinaryStyle).Children(func() {
+			ui.Text("二进制响应").Style(responseBinaryTitleStyle)
+			ui.Text(fmt.Sprintf("%s · %s", contentTypeLabel(v.contentType), formatBytes(v.size))).
+				Style(responseBinaryMetaStyle)
+			if v.truncated {
+				ui.Text("响应内容超过上限，已截断显示。").Style(responseBodyBannerTextStyle)
+			}
+			if v.body == "" {
+				ui.Text("空响应").Style(responseBinaryHintStyle)
+				return
+			}
+			ui.Text(fmt.Sprintf("以下为前 %d 字节的十六进制预览。", min(len(v.body), binaryPreviewBytes))).
+				Style(responseBinaryHintStyle)
+			ui.ScrollView().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0)).Children(func() {
+				ui.Text(hexPreview(v.body)).Style(responseHexStyle)
+			})
+		})
 	})
 	return panel
 }
@@ -438,7 +484,7 @@ func (a *App) httpVariants(req *request) {
 		})
 
 		ui.Button("保存当前响应").Label("保存当前响应").
-			Disabled(func() bool { return responseState(req).view != responseLiveView }).
+			Disabled(func() bool { return !canSaveCurrentResponse(req) }).
 			Tooltip(func() string { return variantSaveHint(req) }).
 			OnClick(func() { a.saveCurrentResponse(req) }).
 			Style(s.Width(s.Fill), s.NoShrink(false))
@@ -469,7 +515,7 @@ func (a *App) variantList(req *request) {
 				ui.Text(fmt.Sprintf("%s · %s · %s",
 					formatDuration(v.duration), formatBytes(v.size), contentTypeLabel(v.contentType))).
 					Style(variantMetaStyle)
-				ui.Text(bodyPreview(v.body)).Style(variantMetaStyle, s.SingleLine(true))
+				ui.Text(variantBodyPreview(v)).Style(variantMetaStyle, s.SingleLine(true))
 			})
 		})
 	})

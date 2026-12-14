@@ -154,6 +154,7 @@ type ResponseVariant struct {
 	Status      int       `json:"status"`
 	DurationMS  int       `json:"durationMs"`
 	Size        int       `json:"size"`
+	Truncated   bool      `json:"truncated,omitempty"`
 	ContentType string    `json:"contentType,omitempty"`
 	Headers     []KV      `json:"headers,omitempty"`
 	Body        string    `json:"body,omitempty"`

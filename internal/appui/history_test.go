@@ -2,13 +2,16 @@ package appui
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/liwook/WireReq/internal/httpengine"
 )
 
 func TestHistoryRecordsSentRequestsAndPersists(t *testing.T) {
@@ -122,6 +125,29 @@ func TestHistoryRecordsSentRequestsAndPersists(t *testing.T) {
 	reloadedLogin := reloaded.requests[testLoginID]
 	if reloadedLogin == nil || reloaded.history.Peek()[0].req != reloadedLogin || reloaded.history.Peek()[1].req != reloadedLogin {
 		t.Fatalf("reloaded history request links = %+v", reloaded.history.Peek())
+	}
+}
+
+func TestHistoryKeepsNewestEntries(t *testing.T) {
+	app, _ := newTestAppWithSecrets(t, newMemorySecrets())
+	for i := 0; i < maxHistoryEntries+5; i++ {
+		app.recordHistory(historySnapshot{
+			requestID: testLoginID,
+			name:      "登录",
+			method:    "GET",
+			url:       fmt.Sprintf("https://example.com/%d", i),
+			at:        time.Unix(int64(i), 0),
+		}, &httpengine.Response{StatusCode: http.StatusOK, Duration: time.Millisecond})
+	}
+	entries := app.history.Peek()
+	if len(entries) != maxHistoryEntries {
+		t.Fatalf("history entries = %d, want %d", len(entries), maxHistoryEntries)
+	}
+	if entries[0].URL != fmt.Sprintf("https://example.com/%d", maxHistoryEntries+4) {
+		t.Fatalf("newest history entry = %q", entries[0].URL)
+	}
+	if entries[len(entries)-1].URL != "https://example.com/5" {
+		t.Fatalf("oldest retained history entry = %q", entries[len(entries)-1].URL)
 	}
 }
 

@@ -215,22 +215,28 @@ type responseVariant struct {
 	contentType string
 	headers     []workspace.KV
 	body        string
+	binary      bool
+	truncated   bool
 	savedAt     time.Time
 	live        bool
 	ed          *editor.State
 }
 
 func newResponseVariant(v workspace.ResponseVariant) *responseVariant {
-	buf := editor.NewBuffer(v.Body)
-	if lang := languageForContentType(v.ContentType); lang != nil {
-		buf.SetLanguage(lang)
-	}
-	ed := &editor.State{
-		Buffer:       buf,
-		ReadOnly:     true,
-		SoftWrap:     true,
-		Label:        "响应正文",
-		NoActiveLine: true,
+	binary := isBinaryResponse(v.ContentType, v.Body)
+	var ed *editor.State
+	if !binary {
+		buf := editor.NewBuffer(v.Body)
+		if lang := languageForContentType(v.ContentType); lang != nil {
+			buf.SetLanguage(lang)
+		}
+		ed = &editor.State{
+			Buffer:       buf,
+			ReadOnly:     true,
+			SoftWrap:     true,
+			Label:        "响应正文",
+			NoActiveLine: true,
+		}
 	}
 	size := v.Size
 	if size == 0 {
@@ -245,6 +251,8 @@ func newResponseVariant(v workspace.ResponseVariant) *responseVariant {
 		contentType: v.ContentType,
 		headers:     append([]workspace.KV(nil), v.Headers...),
 		body:        v.Body,
+		binary:      binary,
+		truncated:   v.Truncated,
 		savedAt:     v.SavedAt,
 		ed:          ed,
 	}
@@ -257,6 +265,7 @@ func (v *responseVariant) toWorkspace() workspace.ResponseVariant {
 		Status:      v.status,
 		DurationMS:  v.duration,
 		Size:        v.size,
+		Truncated:   v.truncated,
 		ContentType: v.contentType,
 		Headers:     append([]workspace.KV(nil), v.headers...),
 		Body:        v.body,
