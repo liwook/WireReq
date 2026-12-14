@@ -1,6 +1,7 @@
 package appui
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -126,11 +127,14 @@ func TestNewRequest(t *testing.T) {
 		t.Fatalf("open tabs = %d, want 4", len(list))
 	}
 	active := app.httpActive.Peek()
-	if active == nil || active.name != "未命名请求" {
+	if active == nil || active.name.Peek() != "未命名请求" {
 		t.Fatalf("active tab = %+v, want a new request", active)
 	}
 	if app.requests[active.id] != active {
 		t.Error("new request is not part of the workspace")
+	}
+	if node := app.nodes[active.id]; node == nil || node.parent == nil || node.parent.id != "folder-users" {
+		t.Errorf("new request parent = %+v, want folder-users", node)
 	}
 	if got := app.treeSelected.Peek(); got != active.id {
 		t.Errorf("tree selection = %q, want new request %q", got, active.id)
@@ -376,5 +380,298 @@ func TestEnvironmentSelectionPersists(t *testing.T) {
 	}
 	if got := reloaded.environmentName(reloaded.env.Peek()); got != "staging" {
 		t.Errorf("reloaded environment name = %q", got)
+	}
+}
+
+func rightClickTreeItem(t *testing.T, tt *ui.Tester, name string) {
+	t.Helper()
+	info, ok := tt.AccessByRole(ui.RoleTreeItem, name)
+	if !ok {
+		t.Fatalf("tree item %q not found", name)
+	}
+	tt.RightClickAt(ui.Point{
+		X: info.Bounds.X + info.Bounds.W/2,
+		Y: info.Bounds.Y + info.Bounds.H/2,
+	})
+}
+
+func hasMenuItem(tt *ui.Tester, label string) bool {
+	return slices.Contains(tt.Menu(), label)
+}
+
+func TestContextMenusOfferNodeActions(t *testing.T) {
+	app, tt := newTestApp(t)
+
+	rightClickTreeItem(t, tt, "示例项目")
+	for _, want := range []string{"新建请求", "新建文件夹", "重命名", "删除集合"} {
+		if !hasMenuItem(tt, want) {
+			t.Errorf("collection menu missing %q: %v", want, tt.Menu())
+		}
+	}
+	if hasMenuItem(tt, "移动到") {
+		t.Errorf("collection menu unexpectedly offers moving: %v", tt.Menu())
+	}
+	tt.CloseMenu()
+
+	// A folder can move to another collection; add one so that target exists.
+	app.addCollection()
+	tt.Frame()
+
+	rightClickTreeItem(t, tt, "用户模块")
+	for _, want := range []string{"新建请求", "重命名", "移动到", "删除文件夹"} {
+		if !hasMenuItem(tt, want) {
+			t.Errorf("folder menu missing %q: %v", want, tt.Menu())
+		}
+	}
+	tt.CloseMenu()
+
+	rightClickTreeItem(t, tt, "登录")
+	for _, want := range []string{"重命名", "移动到", "删除请求"} {
+		if !hasMenuItem(tt, want) {
+			t.Errorf("request menu missing %q: %v", want, tt.Menu())
+		}
+	}
+	tt.CloseMenu()
+}
+
+func TestNewCollectionFolderAndRename(t *testing.T) {
+	app, tt := newEmptyTestApp(t)
+	if err := tt.Click("新建集合"); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(app.collections); got != 2 {
+		t.Fatalf("collections = %d, want 2", got)
+	}
+	collection := app.collections[1]
+	if collection.nameNow() != "新集合" {
+		t.Fatalf("new collection = %q", collection.nameNow())
+	}
+	if got := app.treeSelected.Peek(); got != collection.id {
+		t.Errorf("tree selection = %q, want new collection", got)
+	}
+
+	rightClickTreeItem(t, tt, "新集合")
+	if err := tt.ChooseMenuItem("新建文件夹"); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(collection.children); got != 1 {
+		t.Fatalf("new collection children = %d, want 1", got)
+	}
+	folder := collection.children[0]
+	if folder.kind != nodeFolder || folder.nameNow() != "新文件夹" {
+		t.Fatalf("new folder = %+v", folder)
+	}
+
+	rightClickTreeItem(t, tt, "新文件夹")
+	if err := tt.ChooseMenuItem("重命名"); err != nil {
+		t.Fatal(err)
+	}
+	if got := app.renameTarget.Peek(); got != folder {
+		t.Fatalf("rename target = %+v, want the new folder", got)
+	}
+	app.renameDraft.Set("接口")
+	tt.Frame()
+	if err := tt.Click("保存"); err != nil {
+		t.Fatal(err)
+	}
+	if folder.nameNow() != "接口" {
+		t.Errorf("folder name = %q, want 接口", folder.nameNow())
+	}
+
+	reloaded, err := New(Options{DataDir: app.store.Dir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(reloaded.collections) != 2 {
+		t.Fatalf("reloaded collections = %d, want 2", len(reloaded.collections))
+	}
+	if got := reloaded.collections[1]; got.nameNow() != "新集合" || len(got.children) != 1 || got.children[0].nameNow() != "接口" {
+		t.Errorf("reloaded managed tree = %+v", got)
+	}
+}
+
+func TestRenameRequestUpdatesTabAndPersists(t *testing.T) {
+	app, tt := newTestApp(t)
+	rightClickTreeItem(t, tt, "登录")
+	if err := tt.ChooseMenuItem("重命名"); err != nil {
+		t.Fatal(err)
+	}
+	if got := app.renameTarget.Peek(); got == nil || got.id != testLoginID {
+		t.Fatalf("rename target = %+v, want login", got)
+	}
+	if !tt.Focused("名称") {
+		t.Error("rename dialog did not focus the name input")
+	}
+	app.renameDraft.Set("登录 v2")
+	tt.Frame()
+	if err := tt.Click("保存"); err != nil {
+		t.Fatal(err)
+	}
+
+	login := app.requests[testLoginID]
+	if got := login.name.Peek(); got != "登录 v2" {
+		t.Fatalf("request name = %q, want 登录 v2", got)
+	}
+	if _, ok := tt.AccessByRole(ui.RoleTab, "登录 v2"); !ok {
+		t.Error("open tab did not follow the new request name")
+	}
+	if _, ok := tt.AccessByRole(ui.RoleTreeItem, "登录 v2"); !ok {
+		t.Error("tree row did not follow the new request name")
+	}
+
+	reloaded, err := New(Options{DataDir: app.store.Dir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := reloaded.requests[testLoginID]; got == nil || got.name.Peek() != "登录 v2" {
+		t.Errorf("reloaded request = %+v", got)
+	}
+}
+
+func TestMoveRequestFromContextMenu(t *testing.T) {
+	app, tt := newTestApp(t)
+	rightClickTreeItem(t, tt, "获取用户")
+	if err := tt.ChooseMenuItem("移动到", "集合：示例项目"); err != nil {
+		t.Fatal(err)
+	}
+	node := app.nodes[testUserID]
+	if node == nil || node.parent == nil || node.parent.id != "collection-sample" {
+		t.Fatalf("moved request parent = %+v", node)
+	}
+
+	reloaded, err := New(Options{DataDir: app.store.Dir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := reloaded.nodes[testUserID]; got == nil || got.parent == nil || got.parent.id != "collection-sample" {
+		t.Errorf("reloaded moved request parent = %+v", got)
+	}
+}
+
+func TestDeleteFolderClosesItsTabs(t *testing.T) {
+	app, tt := newTestApp(t)
+	rightClickTreeItem(t, tt, "用户模块")
+	if err := tt.ChooseMenuItem("删除文件夹"); err != nil {
+		t.Fatal(err)
+	}
+	if !tt.HasText("删除文件夹“用户模块”？") {
+		t.Error("delete confirmation title is not shown")
+	}
+	if !tt.HasText("其中的 3 个请求也会被删除，此操作无法撤销。") {
+		t.Error("delete confirmation does not mention the contained requests")
+	}
+	if err := tt.Click("删除"); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, id := range []string{testUserID, testLoginID, testCaptchaID} {
+		if app.requests[id] != nil {
+			t.Errorf("request %q was not deleted", id)
+		}
+		if app.nodes[id] != nil {
+			t.Errorf("tree node %q was not deleted", id)
+		}
+	}
+	if app.nodes["folder-users"] != nil {
+		t.Error("folder node was not deleted")
+	}
+	tabs := app.httpTabs.Peek()
+	if len(tabs) != 1 || tabs[0].id != testOrdersID {
+		t.Fatalf("http tabs = %+v, want only orders", tabs)
+	}
+	if got := app.httpActive.Peek(); got == nil || got.id != testOrdersID {
+		t.Errorf("active HTTP tab = %+v, want orders", got)
+	}
+	if got := app.treeSelected.Peek(); got != testOrdersID {
+		t.Errorf("tree selection = %q, want orders", got)
+	}
+
+	reloaded, err := New(Options{DataDir: app.store.Dir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reloaded.requests[testLoginID] != nil || reloaded.nodes["folder-users"] != nil || reloaded.requests[testOrdersID] == nil {
+		t.Error("deleted folder contents were not removed from the workspace file")
+	}
+}
+
+func TestDeleteRequestFromContextMenu(t *testing.T) {
+	app, tt := newTestApp(t)
+	rightClickTreeItem(t, tt, "获取验证码")
+	if err := tt.ChooseMenuItem("删除请求"); err != nil {
+		t.Fatal(err)
+	}
+	if !tt.HasText("删除请求“获取验证码”？") {
+		t.Error("delete confirmation title is not shown")
+	}
+	if err := tt.Click("删除"); err != nil {
+		t.Fatal(err)
+	}
+	if app.requests[testCaptchaID] != nil {
+		t.Error("request was not deleted")
+	}
+	if got := len(app.httpTabs.Peek()); got != 2 {
+		t.Errorf("http tabs = %d, want 2", got)
+	}
+	if got := app.httpActive.Peek(); got == nil || got.id != testLoginID {
+		t.Errorf("active tab = %+v, want login", got)
+	}
+
+	reloaded, err := New(Options{DataDir: app.store.Dir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reloaded.requests[testCaptchaID] != nil {
+		t.Error("deleted request was not removed from the workspace file")
+	}
+}
+
+func TestDeleteCollectionAndLastCollectionGuard(t *testing.T) {
+	app, tt := newEmptyTestApp(t)
+	if err := tt.Click("新建集合"); err != nil {
+		t.Fatal(err)
+	}
+	collection := app.collections[1]
+	if err := tt.Click("新建请求"); err != nil {
+		t.Fatal(err)
+	}
+	req := app.httpActive.Peek()
+	if req == nil {
+		t.Fatal("request was not created in the new collection")
+	}
+	if node := app.nodes[req.id]; node == nil || node.parent != collection {
+		t.Fatalf("new request parent = %+v, want the new collection", node)
+	}
+
+	rightClickTreeItem(t, tt, "新集合")
+	if err := tt.ChooseMenuItem("删除集合"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click("删除"); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(app.collections); got != 1 {
+		t.Errorf("collections after delete = %d, want 1", got)
+	}
+	if app.requests[req.id] != nil {
+		t.Error("request inside the deleted collection still exists")
+	}
+	if got := len(app.httpTabs.Peek()); got != 0 {
+		t.Errorf("http tabs after deleting the collection = %d, want 0", got)
+	}
+	if got := app.treeSelected.Peek(); got != "" {
+		t.Errorf("tree selection after deleting active request = %q, want empty", got)
+	}
+
+	rightClickTreeItem(t, tt, "默认集合")
+	if !hasMenuItem(tt, "删除集合") {
+		t.Fatal("last collection has no delete menu item")
+	}
+	if err := tt.ChooseMenuItem("删除集合"); err == nil {
+		t.Error("the last collection could be deleted")
+	}
+	tt.CloseMenu()
+	if got := len(app.collections); got != 1 {
+		t.Errorf("last collection count = %d, want 1", got)
 	}
 }

@@ -22,6 +22,10 @@ func (a *App) sidebar() {
 
 		ui.Row().Style(sidebarTabsRowStyle).Children(func() {
 			ui.Tabs(a.sidebarTab, "集合", "历史").Style(sidebarTabsStyle)
+			ui.Button("+").Label("新建集合").Tooltip("新建集合").
+				OnClick(func() { a.addCollection() }).
+				Style(importButtonStyle).
+				Hidden(func() bool { return a.sidebarTab.Get() != sidebarCollections })
 			ui.Button("导入集合").Label("导入集合").Disabled(true).
 				Tooltip("OpenAPI 导入将在 M4 接入").
 				Style(importButtonStyle).
@@ -69,24 +73,27 @@ func (a *App) collectionTree() {
 	ui.Tree(a.filteredTree,
 		func(n *treeNode) string { return n.id },
 		func(n *treeNode) []*treeNode { return n.children },
-		func(n *treeNode, _ ui.TreeRow) {
-			if n.request != nil {
-				ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(7)).Children(func() {
+		func(n *treeNode, treeRow ui.TreeRow) {
+			treeRow.Element().Label(n.name)
+			row := ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(7)).Children(func() {
+				if n.request != nil {
 					methodBadge(func() string { return n.request.method.Get() })
-					ui.Text(n.request.name).Style(treeRowNameStyle, s.SingleLine(true), s.MinWidth(0))
-				})
-				return
-			}
-			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(6)).Children(func() {
+					ui.Text(n.name).Style(treeRowNameStyle, s.SingleLine(true), s.MinWidth(0))
+					return
+				}
 				ui.Text(n.name).Style(treeRowNameStyle, s.FontWeight(s.Semibold), s.SingleLine(true))
 				ui.Spacer()
-				ui.Text(fmt.Sprintf("%d", countRequests(n))).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+				ui.Text(func() string {
+					_ = a.treeRev.Get()
+					return fmt.Sprintf("%d", countRequests(n))
+				}).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 			})
+			row.ContextMenu(func(m *ui.Menu) { a.treeContextMenu(n, m) })
 		},
 	).Select(a.treeSelected).
 		Expanded(a.treeExpanded).
 		RowHeight(32).
-		RowLabel(func(n *treeNode) string { return n.name }).
+		RowLabel(func(n *treeNode) string { return n.nameNow() }).
 		OnActivate(func(n *treeNode) {
 			if n.request != nil {
 				a.openRequest(n.request)

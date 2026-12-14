@@ -39,12 +39,18 @@ type App struct {
 	variantWidth  *ui.Signal[float32]
 
 	collections  []*treeNode
+	nodes        map[string]*treeNode
 	requests     map[string]*request
 	environments []*environment
 	history      []*historyEntry
 	treeRev      *ui.Signal[int]
 	treeSelected *ui.Signal[string]
 	treeExpanded *ui.Set[string]
+
+	renameTarget *ui.Signal[*treeNode]
+	renameDraft  *ui.Signal[string]
+	deleteOpen   *ui.Signal[bool]
+	deleteTarget *ui.Signal[*treeNode]
 
 	httpTabs     *ui.Signal[[]*request]
 	httpSelected *ui.Signal[int]
@@ -124,11 +130,17 @@ func New(opts Options) (*App, error) {
 		requestHeight: ui.NewSignal[float32](requestHeightDefault),
 		variantWidth:  ui.NewSignal[float32](variantWidthDefault),
 		collections:   collections,
+		nodes:         map[string]*treeNode{},
 		requests:      requests,
 		environments:  environments,
 		treeRev:       ui.NewSignal(0),
 		treeExpanded:  ui.NewSet(expanded...),
+		renameTarget:  ui.NewSignal[*treeNode](nil),
+		renameDraft:   ui.NewSignal(""),
+		deleteOpen:    ui.NewSignal(false),
+		deleteTarget:  ui.NewSignal[*treeNode](nil),
 	}
+	a.indexTree()
 
 	a.treeSelected = ui.NewSignal("")
 	a.httpTabs = ui.NewSignalFunc([]*request{}, nil)
@@ -197,18 +209,34 @@ func buildRuntimeWorkspace(collections []workspace.Collection) ([]*treeNode, map
 			for _, value := range folder.Requests {
 				req := requestFromModel(value)
 				requests[req.id] = req
-				node.children = append(node.children, requestNode(req))
+				appendChild(node, requestNode(req))
 			}
-			collection.children = append(collection.children, node)
+			appendChild(collection, node)
 		}
 		for _, value := range col.Requests {
 			req := requestFromModel(value)
 			requests[req.id] = req
-			collection.children = append(collection.children, requestNode(req))
+			appendChild(collection, requestNode(req))
 		}
 		roots = append(roots, collection)
 	}
 	return roots, requests, expanded
+}
+
+func (a *App) indexTree() {
+	clear(a.nodes)
+	var walk func(*treeNode)
+	walk = func(n *treeNode) {
+		a.nodes[n.id] = n
+		for _, child := range n.children {
+			child.parent = n
+			walk(child)
+		}
+	}
+	for _, root := range a.collections {
+		root.parent = nil
+		walk(root)
+	}
 }
 
 func (a *App) environmentIDs() []string {
@@ -250,6 +278,8 @@ func (a *App) View() {
 			Reset(sidebarWidthDefault).
 			Style(s.Width(s.Fill), s.Height(s.Fill))
 	})
+	a.renameDialog()
+	a.deleteDialog()
 }
 
 func (a *App) installWatchers() {
@@ -317,19 +347,10 @@ func (a *App) openRequest(req *request) {
 	}
 }
 
-// newRequest creates a persisted request in the first collection and opens it.
+// newRequest creates a persisted request under the selected container (or in
+// the first collection when nothing suitable is selected) and opens it.
 func (a *App) newRequest(mode int) {
-	req := newEmptyRequest(mode)
-	if len(a.collections) == 0 {
-		collection := containerNode(nodeCollection, workspace.NewID("col"), "默认集合")
-		a.collections = append(a.collections, collection)
-	}
-	collection := a.collections[0]
-	collection.children = append(collection.children, requestNode(req))
-	a.requests[req.id] = req
-	a.treeExpanded.Add(collection.id)
-	a.treeRev.Update(func(n int) int { return n + 1 })
-	a.openRequest(req)
+	a.newRequestIn(a.requestTarget(), mode)
 }
 
 func (a *App) closeTab(mode, index int) {

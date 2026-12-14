@@ -51,8 +51,8 @@ func TestRequestModelRoundTrip(t *testing.T) {
 	}
 
 	req := requestFromModel(source)
-	if req.name != "登录" || req.method.Peek() != "POST" || req.url.Peek() != source.URL {
-		t.Errorf("runtime request = %s %s %s", req.name, req.method.Peek(), req.url.Peek())
+	if req.name.Peek() != "登录" || req.method.Peek() != "POST" || req.url.Peek() != source.URL {
+		t.Errorf("runtime request = %s %s %s", req.name.Peek(), req.method.Peek(), req.url.Peek())
 	}
 	if len(req.variants) != 2 || req.selected.Peek() == nil || req.selected.Peek().status != 200 {
 		t.Errorf("runtime variants were not loaded")
@@ -81,14 +81,14 @@ func TestRequestModelRoundTrip(t *testing.T) {
 
 func TestNewEmptyRequest(t *testing.T) {
 	http := newEmptyRequest(modeHTTP)
-	if http.kind != modeHTTP || http.name != "未命名请求" || http.method.Peek() != "GET" {
+	if http.kind != modeHTTP || http.name.Peek() != "未命名请求" || http.method.Peek() != "GET" {
 		t.Errorf("http defaults = %+v", http)
 	}
 	if len(http.variants) != 0 || http.selected.Peek() != nil {
 		t.Error("new HTTP request should not have saved response variants")
 	}
 	ws := newEmptyRequest(modeWS)
-	if ws.kind != modeWS || ws.name != "未命名 WebSocket" || ws.method.Peek() != "WS" {
+	if ws.kind != modeWS || ws.name.Peek() != "未命名 WebSocket" || ws.method.Peek() != "WS" {
 		t.Errorf("ws defaults = %+v", ws)
 	}
 }

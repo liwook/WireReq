@@ -174,7 +174,7 @@ func languageForContentType(contentType string) *editor.Language {
 type request struct {
 	id   string
 	kind int
-	name string
+	name *ui.Signal[string]
 
 	method  *ui.Signal[string]
 	url     *ui.Signal[string]
@@ -228,7 +228,7 @@ func requestFromModel(m workspace.Request) *request {
 	req := &request{
 		id:          m.ID,
 		kind:        kind,
-		name:        name,
+		name:        ui.NewSignal(name),
 		method:      ui.NewSignal(method),
 		url:         ui.NewSignal(m.URL),
 		params:      newKVList(m.ID+"-param", m.QueryParams),
@@ -266,7 +266,7 @@ func (r *request) toWorkspace() workspace.Request {
 	}
 	out := workspace.Request{
 		ID:          r.id,
-		Name:        r.name,
+		Name:        r.name.Get(),
 		Kind:        kind,
 		Method:      r.method.Get(),
 		URL:         r.url.Get(),
@@ -371,8 +371,9 @@ type historyEntry struct {
 type treeNode struct {
 	id       string
 	kind     nodeKind
-	name     string
+	name     *ui.Signal[string]
 	request  *request
+	parent   *treeNode
 	children []*treeNode
 }
 
@@ -381,7 +382,21 @@ func requestNode(req *request) *treeNode {
 }
 
 func containerNode(kind nodeKind, id, name string) *treeNode {
-	return &treeNode{id: id, kind: kind, name: name}
+	return &treeNode{id: id, kind: kind, name: ui.NewSignal(name)}
+}
+
+func (n *treeNode) nameNow() string {
+	if n == nil || n.name == nil {
+		return ""
+	}
+	return n.name.Peek()
+}
+
+// appendChild links child under parent and returns child.
+func appendChild(parent, child *treeNode) *treeNode {
+	child.parent = parent
+	parent.children = append(parent.children, child)
+	return child
 }
 
 func matchesRequest(req *request, query string) bool {
@@ -392,7 +407,7 @@ func matchesRequest(req *request, query string) bool {
 	if q == "" {
 		return true
 	}
-	return strings.Contains(strings.ToLower(req.name), q) ||
+	return strings.Contains(strings.ToLower(req.name.Get()), q) ||
 		strings.Contains(strings.ToLower(req.method.Get()), q) ||
 		strings.Contains(strings.ToLower(req.url.Get()), q)
 }

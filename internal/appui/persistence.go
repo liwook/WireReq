@@ -20,11 +20,11 @@ func (a *App) snapshotWorkspace() workspace.Workspace {
 		if col.kind != nodeCollection {
 			continue
 		}
-		wc := workspace.Collection{ID: col.id, Name: col.name}
+		wc := workspace.Collection{ID: col.id, Name: col.name.Get()}
 		for _, child := range col.children {
 			switch child.kind {
 			case nodeFolder:
-				wf := workspace.Folder{ID: child.id, Name: child.name}
+				wf := workspace.Folder{ID: child.id, Name: child.name.Get()}
 				for _, leaf := range child.children {
 					if leaf.request != nil {
 						wf.Requests = append(wf.Requests, leaf.request.toWorkspace())
