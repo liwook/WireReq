@@ -27,8 +27,9 @@ func (a *App) sidebar() {
 				OnClick(func() { a.addCollection() }).
 				Style(importButtonStyle).
 				Hidden(func() bool { return a.sidebarTab.Get() != sidebarCollections })
-			ui.Button("导入集合").Label("导入集合").Disabled(true).
-				Tooltip("OpenAPI 导入将在 M4 接入").
+			ui.Button("导入集合").Label("导入集合").
+				Tooltip("从 OpenAPI 文件或 URL 导入集合").
+				OnClick(func() { a.openImportDialog() }).
 				Style(importButtonStyle).
 				Hidden(func() bool { return a.sidebarTab.Get() != sidebarCollections })
 		})

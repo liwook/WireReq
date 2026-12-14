@@ -72,6 +72,11 @@ type App struct {
 	envDeleteOpen   *ui.Signal[bool]
 	envDeleteTarget *ui.Signal[*environment]
 
+	importOpen   *ui.Signal[bool]
+	importSource *ui.Signal[string]
+	importError  *ui.Signal[string]
+	importBusy   *ui.Signal[bool]
+
 	httpTabs     *ui.Signal[[]*request]
 	httpSelected *ui.Signal[int]
 	wsTabs       *ui.Signal[[]*request]
@@ -174,6 +179,10 @@ func New(opts Options) (*App, error) {
 		envManagerOpen:  ui.NewSignal(false),
 		envDeleteOpen:   ui.NewSignal(false),
 		envDeleteTarget: ui.NewSignal[*environment](nil),
+		importOpen:      ui.NewSignal(false),
+		importSource:    ui.NewSignal(""),
+		importError:     ui.NewSignal(""),
+		importBusy:      ui.NewSignal(false),
 	}
 	a.indexTree()
 
@@ -339,6 +348,7 @@ func (a *App) View() {
 	a.deleteDialog()
 	a.environmentDialog()
 	a.environmentDeleteDialog()
+	a.importDialog()
 }
 
 func (a *App) installWatchers() {

@@ -7,6 +7,7 @@ tool github.com/egoist/mygo/cmd/mygo
 require (
 	github.com/coder/websocket v1.8.16
 	github.com/egoist/mygo v1.0.0-beta.13
+	gopkg.in/yaml.v3 v3.0.1
 )
 
 require (

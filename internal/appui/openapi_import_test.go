@@ -1,0 +1,151 @@
+package appui
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+)
+
+const importTestSpec = `{
+  "openapi": "3.1.0",
+  "info": {"title": "Imported Demo API"},
+  "servers": [{"url": "https://import.example.com/v1"}],
+  "paths": {
+    "/things/{id}": {
+      "get": {
+        "summary": "Get thing",
+        "parameters": [{"name": "id", "in": "path", "schema": {"type": "string"}}]
+      }
+    },
+    "/things": {
+      "post": {
+        "summary": "Create thing",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/Thing"}
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Thing": {"type": "object", "properties": {"name": {"type": "string"}}}
+    }
+  }
+}`
+
+func TestOpenAPIImportDialog(t *testing.T) {
+	app, tt := newTestApp(t)
+	before := len(app.collections)
+	path := filepath.Join(t.TempDir(), "api.json")
+	if err := os.WriteFile(path, []byte(importTestSpec), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click("导入集合"); err != nil {
+		t.Fatal(err)
+	}
+	if !tt.HasText("导入 OpenAPI") {
+		t.Fatal("import dialog is not shown")
+	}
+	app.importSource.Set(path)
+	tt.Frame()
+	if info, ok := tt.AccessByRole(ui.RoleTextField, "OpenAPI 文件或 URL"); !ok || info.Value != path {
+		t.Fatalf("source field = %+v, ok=%v", info, ok)
+	}
+	if err := tt.Click("导入"); err != nil {
+		t.Fatal(err)
+	}
+	waitForUI(t, tt, "OpenAPI collection imported", func() bool {
+		return len(app.collections) == before+1 && !app.importOpen.Peek()
+	})
+	imported := app.collections[len(app.collections)-1]
+	if imported.name.Peek() != "Imported Demo API" {
+		t.Fatalf("imported collection = %q", imported.name.Peek())
+	}
+	if len(imported.children) != 2 {
+		t.Fatalf("imported request count = %d", len(imported.children))
+	}
+	if app.treeSelected.Peek() != imported.id {
+		t.Fatalf("selected node = %q, want collection %q", app.treeSelected.Peek(), imported.id)
+	}
+	if !tt.HasText("Imported Demo API") || !tt.HasText("Create thing") {
+		t.Fatal("imported collection is not shown in the tree")
+	}
+	if got := app.notice.Peek(); got != "已导入“Imported Demo API”，2 个请求" {
+		t.Fatalf("notice = %q", got)
+	}
+	var created *request
+	for _, request := range app.requests {
+		if request.name.Peek() == "Create thing" {
+			created = request
+			break
+		}
+	}
+	if created == nil {
+		t.Fatal("imported request not added to the app")
+	}
+	if created.method.Peek() != "POST" || created.url.Peek() != "https://import.example.com/v1/things" {
+		t.Fatalf("imported request = %s %s", created.method.Peek(), created.url.Peek())
+	}
+	if created.bodyMode.Peek() != bodyJSON || !strings.Contains(created.body.Buffer.String(), `"name": ""`) {
+		t.Fatalf("imported body = %q, mode=%q", created.body.Buffer.String(), created.bodyMode.Peek())
+	}
+}
+
+func TestOpenAPIImportErrorStaysInDialog(t *testing.T) {
+	app, tt := newTestApp(t)
+	path := filepath.Join(t.TempDir(), "api.yaml")
+	if err := os.WriteFile(path, []byte("openapi: 2.0.0\ninfo:\n  title: Old\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click("导入集合"); err != nil {
+		t.Fatal(err)
+	}
+	app.importSource.Set(path)
+	tt.Frame()
+	if err := tt.Click("导入"); err != nil {
+		t.Fatal(err)
+	}
+	waitForUI(t, tt, "OpenAPI import error", func() bool {
+		return app.importError.Peek() != "" && !app.importBusy.Peek()
+	})
+	if !app.importOpen.Peek() {
+		t.Fatal("import dialog closed after an error")
+	}
+	if got := app.importError.Peek(); !strings.Contains(got, "仅支持 OpenAPI 3.0 和 3.1") {
+		t.Fatalf("import error = %q", got)
+	}
+	if !tt.HasText(app.importError.Peek()) {
+		t.Fatal("import error is not shown")
+	}
+}
+
+func TestLoadOpenAPISourceURL(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/spec.json" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte(importTestSpec))
+	}))
+	t.Cleanup(server.Close)
+
+	data, err := loadOpenAPISource(server.URL + "/spec.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != importTestSpec {
+		t.Fatal("downloaded spec does not match")
+	}
+	if _, err := loadOpenAPISource(server.URL + "/missing"); err == nil {
+		t.Fatal("missing URL did not fail")
+	}
+}
