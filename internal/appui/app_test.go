@@ -26,7 +26,7 @@ func TestInitialLayout(t *testing.T) {
 	if got := app.treeSelected.Peek(); got != "req-login" {
 		t.Fatalf("tree selection = %q, want req-login", got)
 	}
-	for _, want := range []string{"WireReq", "登录", "Params"} {
+	for _, want := range []string{"WireReq", "登录成功", "200 OK", "状态变体"} {
 		if !tt.HasText(want) {
 			t.Errorf("missing %q in initial view", want)
 		}
@@ -59,8 +59,8 @@ func TestModeSwitchChangesWorkspace(t *testing.T) {
 	if app.mode.Peek() != modeHTTP {
 		t.Fatalf("mode = %d, want HTTP", app.mode.Peek())
 	}
-	if !tt.HasText("Params") {
-		t.Error("HTTP request editor did not come back")
+	if !tt.HasText("状态变体") {
+		t.Error("HTTP status-variant panel did not come back")
 	}
 }
 
@@ -75,8 +75,28 @@ func TestOpenRequestFromTree(t *testing.T) {
 	if got := len(app.httpTabs.Peek()); got != 4 {
 		t.Errorf("open tabs = %d, want 4", got)
 	}
+	if !tt.HasText("用户信息") {
+		t.Error("response of the opened request is not shown")
+	}
 	if got := tt.Untracked(); len(got) > 0 {
 		t.Errorf("signals read once outside bindings: %v", got)
+	}
+}
+
+func TestSelectSavedResponseVariant(t *testing.T) {
+	app, tt := newTestApp(t)
+	if err := tt.Click("用户名或密码错误"); err != nil {
+		t.Fatal(err)
+	}
+	login := app.requests["req-login"]
+	if got := login.selected.Peek(); got == nil || got.status != 401 {
+		t.Fatalf("selected variant = %+v, want status 401", got)
+	}
+	if _, ok := tt.AccessNamed("401 Unauthorized"); !ok {
+		t.Error("response status did not follow the chosen variant")
+	}
+	if _, ok := tt.AccessNamed("200 OK"); ok {
+		t.Error("old response status is still visible after choosing another variant")
 	}
 }
 
@@ -95,6 +115,9 @@ func TestNewScratchRequest(t *testing.T) {
 	}
 	if !tt.HasText("未命名请求") {
 		t.Error("new tab title is not shown")
+	}
+	if !tt.HasText("还没有响应变体") {
+		t.Error("empty variants state is not shown for a new request")
 	}
 	if got := app.treeSelected.Peek(); got != "" {
 		t.Errorf("tree selection = %q, want cleared", got)

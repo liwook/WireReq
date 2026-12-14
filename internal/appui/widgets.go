@@ -19,6 +19,11 @@ var (
 		s.NoShrink(true),
 	)
 	statusBadgeText = s.Of(s.FontSize(11), s.FontWeight(s.Semibold), s.SingleLine(true))
+	tagBase         = s.Of(
+		s.Height(20), s.Padding(0, 7), s.Radius(4), s.Align(s.Center), s.Justify(s.Center),
+		s.NoShrink(true),
+	)
+	tagText = s.Of(s.FontSize(11), s.FontWeight(s.Semibold), s.SingleLine(true))
 )
 
 func methodColor(method string) s.Color {
@@ -71,6 +76,60 @@ func statusColor(code int) s.Color {
 	}
 }
 
+func statusReason(code int) string {
+	switch code {
+	case 200:
+		return "OK"
+	case 201:
+		return "Created"
+	case 202:
+		return "Accepted"
+	case 204:
+		return "No Content"
+	case 301:
+		return "Moved Permanently"
+	case 302:
+		return "Found"
+	case 304:
+		return "Not Modified"
+	case 400:
+		return "Bad Request"
+	case 401:
+		return "Unauthorized"
+	case 403:
+		return "Forbidden"
+	case 404:
+		return "Not Found"
+	case 405:
+		return "Method Not Allowed"
+	case 408:
+		return "Request Timeout"
+	case 409:
+		return "Conflict"
+	case 422:
+		return "Unprocessable Entity"
+	case 429:
+		return "Too Many Requests"
+	case 500:
+		return "Internal Server Error"
+	case 502:
+		return "Bad Gateway"
+	case 503:
+		return "Service Unavailable"
+	case 504:
+		return "Gateway Timeout"
+	default:
+		return ""
+	}
+}
+
+func statusLabel(code int) string {
+	if reason := statusReason(code); reason != "" {
+		return fmt.Sprintf("%d %s", code, reason)
+	}
+	return fmt.Sprintf("%d", code)
+}
+
 func statusBadge(code int) ui.Element {
 	c := statusColor(code)
 	return ui.Box().Style(statusBadgeBase).
@@ -78,6 +137,52 @@ func statusBadge(code int) ui.Element {
 		Children(func() {
 			ui.Text(fmt.Sprintf("%d", code)).Style(statusBadgeText).Style(s.TextColor(c))
 		})
+}
+
+func tag(text string, color s.Color) ui.Element {
+	return ui.Box().Style(tagBase).
+		Style(s.Background(color.Alpha(0.12)), s.TextColor(color)).
+		Children(func() {
+			ui.Text(text).Style(tagText).Style(s.TextColor(color))
+		})
+}
+
+func formatDuration(ms int) string {
+	if ms < 1000 {
+		return fmt.Sprintf("%d ms", ms)
+	}
+	return fmt.Sprintf("%.2f s", float64(ms)/1000)
+}
+
+func formatBytes(n int) string {
+	switch {
+	case n < 1024:
+		return fmt.Sprintf("%d B", n)
+	case n < 1024*1024:
+		return fmt.Sprintf("%.1f KB", float64(n)/1024)
+	default:
+		return fmt.Sprintf("%.1f MB", float64(n)/(1024*1024))
+	}
+}
+
+func contentTypeLabel(contentType string) string {
+	ct := strings.ToLower(contentType)
+	switch {
+	case strings.Contains(ct, "json"):
+		return "JSON"
+	case strings.Contains(ct, "xml"):
+		return "XML"
+	case strings.Contains(ct, "html"):
+		return "HTML"
+	case strings.Contains(ct, "text"):
+		return "TEXT"
+	case strings.Contains(ct, "image"):
+		return "IMAGE"
+	}
+	if contentType != "" {
+		return contentType
+	}
+	return "未知"
 }
 
 func emptyState(glyph, title, body string) {
@@ -88,4 +193,8 @@ func emptyState(glyph, title, body string) {
 		ui.Text(title).Style(emptyTitleStyle)
 		ui.Text(body).Style(emptyTextStyle)
 	})
+}
+
+func inlineDivider() ui.Element {
+	return ui.Box().Style(s.Width(1), s.Height(14), s.Background(s.Palette.Border))
 }

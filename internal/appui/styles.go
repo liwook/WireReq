@@ -97,6 +97,8 @@ var (
 	modeSwitchStyle = s.Of(s.NoShrink(true), s.Height(32))
 
 	workbenchContentStyle = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0))
+	httpWorkspaceStyle    = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background))
+	httpMainStyle         = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background))
 
 	requestBarStyle    = s.Of(s.Width(s.Fill), s.Padding(12, 16, 10, 16), s.Align(s.Center), s.Gap(8))
 	requestMethodStyle = s.Of(s.Width(104), s.MinWidth(0), s.NoShrink(true))
@@ -162,6 +164,59 @@ var (
 	fieldStackStyle = s.Of(s.Width(s.Fill), s.Gap(6))
 	fieldLabelStyle = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 	tokenInputStyle = s.Of(s.Width(400), s.MaxWidth(s.Fill))
+
+	responseStyle          = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background))
+	responseStatusBarStyle = s.Of(
+		s.Width(s.Fill), s.Padding(10, 16), s.Align(s.Center), s.Gap(10),
+		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border),
+	)
+	statusTextStyle      = s.Of(s.FontSize(14), s.FontWeight(s.Semibold))
+	responseMetaStyle    = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+	responseTabsRowStyle = s.Of(
+		s.Width(s.Fill), s.Padding(0, 16), s.Align(s.Center),
+		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border),
+	)
+	responseContentStyle   = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Padding(12, 16))
+	responseBodyFrameStyle = s.Of(
+		s.Width(s.Fill), s.Grow(1), s.MinHeight(0),
+		s.Background(s.Palette.Background),
+		s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(8),
+		s.Overflow(s.Clip),
+	)
+	responseHeadersStyle = s.Of(
+		s.Width(s.Fill), s.Grow(1), s.MinHeight(0),
+		s.Background(s.Palette.Background),
+		s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(8),
+		s.Overflow(s.Clip),
+	)
+	headerRowStyle = s.Of(
+		s.Width(s.Fill), s.Padding(8, 10), s.Align(s.Center), s.Gap(12),
+		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border),
+	)
+	headerKeyStyle   = s.Of(s.Width(180), s.FontSize(12), s.NoShrink(true), s.TextColor(s.Palette.TextMuted))
+	headerValueStyle = s.Of(s.Grow(1), s.FontSize(12), s.Font("monospace"))
+
+	variantsPanelStyle = s.Of(
+		s.Width(s.Fill), s.Height(s.Fill), s.Padding(14), s.Gap(10),
+		s.Background(s.Palette.Surface),
+	)
+	variantsHeaderStyle = s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(8))
+	variantsTitleStyle  = s.Of(s.FontSize(15), s.FontWeight(s.Semibold))
+	variantsListStyle   = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Gap(8))
+	variantCardStyle    = s.Of(
+		s.Width(s.Fill), s.Direction(s.Vertical), s.Align(s.Start), s.Justify(s.Start),
+		s.Gap(6), s.Padding(10), s.Radius(8),
+		s.Background(s.Palette.Background),
+		s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+		s.Hover(s.Background(s.Palette.SurfaceHover)),
+	)
+	variantCardSelectedStyle = s.Of(
+		s.BorderColor(s.Palette.Accent),
+		s.Background(s.Palette.Accent.Alpha(0.08)),
+	)
+	variantCardRowStyle = s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(8))
+	variantNameStyle    = s.Of(s.FontSize(13), s.FontWeight(s.Semibold), s.SingleLine(true))
+	variantMetaStyle    = s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 
 	historyListStyle = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Gap(6))
 	historyCardStyle = s.Of(
