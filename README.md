@@ -4,7 +4,15 @@
 
 WireReq is a native desktop API client for HTTP and WebSocket, written in Go and built with [MyGo](https://github.com/egoist/mygo). It is meant to start quickly, stay out of the way, and keep request data on the local machine.
 
-> **Status: early development (M0).** The repository scaffold is in place, but the interface and request engine are not usable yet. The first release is planned as v0.1.0.
+> **Status: early development (M1).** The native workspace layout is in place with in-memory sample data. The Send, Connect, and Import controls stay disabled until the HTTP, WebSocket, and OpenAPI milestones; nothing is sent or persisted yet. The first release is planned as v0.1.0.
+
+## Preview
+
+The current M1 layout with sample data:
+
+![WireReq HTTP workspace](docs/screenshots/m1-http.png)
+
+![WireReq WebSocket workspace](docs/screenshots/m1-ws.png)
 
 ## Planned for v0.1
 
