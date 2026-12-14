@@ -13,9 +13,8 @@ import (
 	"github.com/liwook/WireReq/internal/workspace"
 )
 
-// sendSpec prepares a request for the HTTP engine with credentials resolved
-// from the window's in-memory values. Environment variables are added in a
-// later milestone.
+// sendSpec prepares a request for the HTTP engine with credentials and
+// {{variable}} references resolved from the active environment.
 func (a *App) sendSpec(req *request) (workspace.Request, error) {
 	if strings.TrimSpace(req.url.Peek()) == "" {
 		return workspace.Request{}, errors.New("请输入请求 URL")
@@ -26,7 +25,11 @@ func (a *App) sendSpec(req *request) (workspace.Request, error) {
 	}
 	spec := req.toWorkspace()
 	spec.Auth = auth
-	return spec, nil
+	resolved, err := a.resolveRequest(spec)
+	if err != nil {
+		return workspace.Request{}, err
+	}
+	return resolved, nil
 }
 
 func (r *request) resolvedAuth() (workspace.Auth, error) {

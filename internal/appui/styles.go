@@ -277,6 +277,26 @@ var (
 	wsComposeHintStyle = s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 	wsHeaderPanelStyle = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Gap(10))
 
+	envManagerStyle       = s.Of(s.Width(680), s.Height(560), s.Gap(10))
+	envManagerHeaderStyle = s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(8))
+	envManagerTitleStyle  = s.Of(s.FontSize(15), s.FontWeight(s.Bold))
+	envManagerSelectStyle = s.Of(s.Grow(1), s.MinWidth(0))
+	envManagerBodyStyle   = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Gap(8))
+	envVariableListStyle  = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Gap(8))
+	envVariableCardStyle  = s.Of(
+		s.Width(s.Fill), s.Gap(6), s.Padding(8),
+		s.Background(s.Palette.Background),
+		s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(8),
+	)
+	envVariableRowStyle     = s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(8))
+	envVariableToolbarStyle = s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(8))
+	envSecretStyle          = s.Of(s.NoShrink(true))
+	envEmptyStackStyle      = s.Of(
+		s.Width(s.Fill), s.Grow(1), s.MinHeight(0),
+		s.Align(s.Center), s.Justify(s.Center), s.Gap(6),
+	)
+	envEmptyTitleStyle = s.Of(s.FontSize(13), s.FontWeight(s.Semibold))
+
 	emptyBoxStyle = s.Of(
 		s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center),
 		s.Gap(8), s.Padding(24),

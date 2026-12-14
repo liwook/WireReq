@@ -39,7 +39,7 @@ func (a *App) snapshotWorkspace() workspace.Workspace {
 		}
 		ws.Collections = append(ws.Collections, wc)
 	}
-	for _, env := range a.environments {
+	for _, env := range a.envs.Get() {
 		ws.Environments = append(ws.Environments, env.toWorkspace())
 	}
 	return ws

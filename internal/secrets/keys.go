@@ -14,3 +14,9 @@ const (
 func AuthKey(requestID, field string) string {
 	return "auth/" + requestID + "/" + field
 }
+
+// EnvironmentKey names the secret that belongs to one variable of an
+// environment.
+func EnvironmentKey(environmentID, variableID string) string {
+	return "env/" + environmentID + "/" + variableID
+}

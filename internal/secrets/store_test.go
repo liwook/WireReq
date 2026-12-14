@@ -74,4 +74,7 @@ func TestAuthKey(t *testing.T) {
 	if AuthTokenField != "token" || AuthPasswordField != "password" || AuthAPIKeyField != "api-key" {
 		t.Errorf("field suffixes changed")
 	}
+	if got, want := EnvironmentKey("env-1", "var-2"), "env/env-1/var-2"; got != want {
+		t.Errorf("EnvironmentKey = %q, want %q", got, want)
+	}
 }

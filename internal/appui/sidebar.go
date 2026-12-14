@@ -42,6 +42,9 @@ func (a *App) sidebar() {
 			ui.SelectNamed(a.env, a.environmentIDs, a.environmentName).
 				Label("环境").
 				Style(envSelectStyle)
+			ui.Button("管理").Label("管理环境").Tooltip("管理环境").
+				OnClick(func() { a.envManagerOpen.Set(true) }).
+				Style(importButtonStyle)
 		})
 	})
 }

@@ -549,25 +549,101 @@ func bodyModeToWorkspace(mode string) workspace.BodyMode {
 }
 
 type environment struct {
-	id        string
-	name      string
-	variables []workspace.Variable
+	id          string
+	name        *ui.Signal[string]
+	variables   *ui.Signal[[]*envVariable]
+	secretTimer func()
+	secretError *ui.Signal[string]
+}
+
+type envVariable struct {
+	id     string
+	name   *ui.Signal[string]
+	value  *ui.Signal[string]
+	secret *ui.Signal[bool]
 }
 
 func environmentFromModel(m workspace.Environment) *environment {
-	return &environment{
-		id:        m.ID,
-		name:      m.Name,
-		variables: append([]workspace.Variable(nil), m.Variables...),
+	env := &environment{
+		id:          m.ID,
+		name:        ui.NewSignal(m.Name),
+		secretError: ui.NewSignal(""),
+	}
+	variables := make([]*envVariable, 0, len(m.Variables))
+	for _, variable := range m.Variables {
+		variables = append(variables, envVariableFromModel(variable))
+	}
+	env.variables = ui.NewSignalFunc(variables, nil)
+	return env
+}
+
+func envVariableFromModel(m workspace.Variable) *envVariable {
+	id := m.ID
+	if id == "" {
+		id = workspace.NewID("var")
+	}
+	return &envVariable{
+		id:     id,
+		name:   ui.NewSignal(m.Name),
+		value:  ui.NewSignal(m.Value),
+		secret: ui.NewSignal(m.Secret),
 	}
 }
 
-func (e *environment) toWorkspace() workspace.Environment {
-	return workspace.Environment{
-		ID:        e.id,
-		Name:      e.name,
-		Variables: append([]workspace.Variable(nil), e.variables...),
+func (e *environment) addVariable() *envVariable {
+	variable := &envVariable{
+		id:     workspace.NewID("var"),
+		name:   ui.NewSignal(""),
+		value:  ui.NewSignal(""),
+		secret: ui.NewSignal(false),
 	}
+	e.variables.Update(func(variables []*envVariable) []*envVariable {
+		return append(variables, variable)
+	})
+	return variable
+}
+
+func (e *environment) removeVariable(id string) {
+	e.variables.Update(func(variables []*envVariable) []*envVariable {
+		out := make([]*envVariable, 0, len(variables))
+		for _, variable := range variables {
+			if variable.id != id {
+				out = append(out, variable)
+			}
+		}
+		return out
+	})
+}
+
+func (e *environment) findVariable(id string) *envVariable {
+	for _, variable := range e.variables.Get() {
+		if variable.id == id {
+			return variable
+		}
+	}
+	return nil
+}
+
+func (e *environment) toWorkspace() workspace.Environment {
+	out := workspace.Environment{ID: e.id, Name: e.name.Get()}
+	for _, variable := range e.variables.Get() {
+		out.Variables = append(out.Variables, variable.toWorkspace(e.id))
+	}
+	return out
+}
+
+func (v *envVariable) toWorkspace(environmentID string) workspace.Variable {
+	out := workspace.Variable{
+		ID:   v.id,
+		Name: v.name.Get(),
+	}
+	if v.secret.Get() {
+		out.Secret = true
+		out.SecretRef = secrets.EnvironmentKey(environmentID, v.id)
+	} else {
+		out.Value = v.value.Get()
+	}
+	return out
 }
 
 type wsDirection int

@@ -49,7 +49,7 @@ type App struct {
 	collections  []*treeNode
 	nodes        map[string]*treeNode
 	requests     map[string]*request
-	environments []*environment
+	envs         *ui.Signal[[]*environment]
 	history      []*historyEntry
 	treeRev      *ui.Signal[int]
 	treeSelected *ui.Signal[string]
@@ -59,6 +59,10 @@ type App struct {
 	renameDraft  *ui.Signal[string]
 	deleteOpen   *ui.Signal[bool]
 	deleteTarget *ui.Signal[*treeNode]
+
+	envManagerOpen  *ui.Signal[bool]
+	envDeleteOpen   *ui.Signal[bool]
+	envDeleteTarget *ui.Signal[*environment]
 
 	httpTabs     *ui.Signal[[]*request]
 	httpSelected *ui.Signal[int]
@@ -134,27 +138,30 @@ func New(opts Options) (*App, error) {
 	environments := buildRuntimeEnvironments(ws.Environments)
 
 	a := &App{
-		store:         st,
-		httpClient:    httpengine.New(httpengine.Options{UserAgent: "WireReq"}),
-		secretStore:   secretStore,
-		mode:          ui.NewSignal(modeHTTP),
-		notice:        ui.NewSignal(""),
-		sidebarTab:    ui.NewSignal(sidebarCollections),
-		query:         ui.NewSignal(""),
-		env:           ui.NewSignal(activeEnv),
-		sidebarWidth:  ui.NewSignal[float32](sidebarWidthDefault),
-		requestHeight: ui.NewSignal[float32](requestHeightDefault),
-		variantWidth:  ui.NewSignal[float32](variantWidthDefault),
-		collections:   collections,
-		nodes:         map[string]*treeNode{},
-		requests:      requests,
-		environments:  environments,
-		treeRev:       ui.NewSignal(0),
-		treeExpanded:  ui.NewSet(expanded...),
-		renameTarget:  ui.NewSignal[*treeNode](nil),
-		renameDraft:   ui.NewSignal(""),
-		deleteOpen:    ui.NewSignal(false),
-		deleteTarget:  ui.NewSignal[*treeNode](nil),
+		store:           st,
+		httpClient:      httpengine.New(httpengine.Options{UserAgent: "WireReq"}),
+		secretStore:     secretStore,
+		mode:            ui.NewSignal(modeHTTP),
+		notice:          ui.NewSignal(""),
+		sidebarTab:      ui.NewSignal(sidebarCollections),
+		query:           ui.NewSignal(""),
+		env:             ui.NewSignal(activeEnv),
+		sidebarWidth:    ui.NewSignal[float32](sidebarWidthDefault),
+		requestHeight:   ui.NewSignal[float32](requestHeightDefault),
+		variantWidth:    ui.NewSignal[float32](variantWidthDefault),
+		collections:     collections,
+		nodes:           map[string]*treeNode{},
+		requests:        requests,
+		envs:            ui.NewSignalFunc(environments, nil),
+		treeRev:         ui.NewSignal(0),
+		treeExpanded:    ui.NewSet(expanded...),
+		renameTarget:    ui.NewSignal[*treeNode](nil),
+		renameDraft:     ui.NewSignal(""),
+		deleteOpen:      ui.NewSignal(false),
+		deleteTarget:    ui.NewSignal[*treeNode](nil),
+		envManagerOpen:  ui.NewSignal(false),
+		envDeleteOpen:   ui.NewSignal(false),
+		envDeleteTarget: ui.NewSignal[*environment](nil),
 	}
 	a.indexTree()
 
@@ -176,6 +183,7 @@ func New(opts Options) (*App, error) {
 	}, nil)
 
 	a.loadAuthSecrets()
+	a.loadEnvSecrets()
 	a.lastSaved = a.snapshotJSON()
 	return a, nil
 }
@@ -257,20 +265,34 @@ func (a *App) indexTree() {
 }
 
 func (a *App) environmentIDs() []string {
-	ids := make([]string, 0, len(a.environments))
-	for _, env := range a.environments {
+	environments := a.envs.Get()
+	ids := make([]string, 0, len(environments))
+	for _, env := range environments {
 		ids = append(ids, env.id)
 	}
 	return ids
 }
 
 func (a *App) environmentName(id string) string {
-	for _, env := range a.environments {
+	for _, env := range a.envs.Get() {
 		if env.id == id {
-			return env.name
+			return env.name.Get()
 		}
 	}
 	return id
+}
+
+func (a *App) environmentByID(id string) *environment {
+	for _, env := range a.envs.Get() {
+		if env.id == id {
+			return env
+		}
+	}
+	return nil
+}
+
+func (a *App) activeEnvironment() *environment {
+	return a.environmentByID(a.env.Get())
 }
 
 func activeTab(tabs *ui.Signal[[]*request], selected *ui.Signal[int]) *ui.Memo[*request] {
@@ -289,7 +311,10 @@ func (a *App) View() {
 	a.installWatchers()
 	a.installAutosave()
 	a.installSecretNotice()
-	ui.OnCleanup(a.flushPendingAuthSecrets)
+	ui.OnCleanup(func() {
+		a.flushPendingAuthSecrets()
+		a.flushPendingEnvSecrets()
+	})
 
 	ui.Column().Style(rootStyle).Children(func() {
 		ui.Split(a.sidebarWidth, a.sidebar, a.workbench).
@@ -299,6 +324,8 @@ func (a *App) View() {
 	})
 	a.renameDialog()
 	a.deleteDialog()
+	a.environmentDialog()
+	a.environmentDeleteDialog()
 }
 
 func (a *App) installWatchers() {
