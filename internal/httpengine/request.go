@@ -5,8 +5,13 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"mime"
+	"mime/multipart"
 	"net/http"
+	"net/textproto"
 	"net/url"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 
@@ -46,8 +51,10 @@ func buildRequest(ctx context.Context, spec workspace.Request, userAgent string)
 		}
 		req.Header.Add(header.Key, header.Value)
 	}
-	if contentType != "" && req.Header.Get("Content-Type") == "" {
-		req.Header.Set("Content-Type", contentType)
+	if contentType != "" {
+		if spec.Body.Mode == workspace.BodyMultipart || req.Header.Get("Content-Type") == "" {
+			req.Header.Set("Content-Type", contentType)
+		}
 	}
 	if userAgent != "" && req.Header.Get("User-Agent") == "" {
 		req.Header.Set("User-Agent", userAgent)
@@ -140,7 +147,133 @@ func buildBody(body workspace.Body) ([]byte, string, error) {
 		return []byte(body.Text), "application/json", nil
 	case workspace.BodyText:
 		return []byte(body.Text), "text/plain; charset=utf-8", nil
+	case workspace.BodyForm:
+		return buildFormBody(body.Form), "application/x-www-form-urlencoded", nil
+	case workspace.BodyMultipart:
+		return buildMultipartBody(body.Multipart)
+	case workspace.BodyBinary:
+		return buildBinaryBody(body.FilePath)
 	default:
 		return nil, "", fmt.Errorf("%w: %s", ErrUnsupportedBody, body.Mode)
 	}
+}
+
+func buildFormBody(rows []workspace.KV) []byte {
+	parts := make([]string, 0, len(rows))
+	for _, row := range rows {
+		if !row.Enabled || row.Key == "" {
+			continue
+		}
+		parts = append(parts, url.QueryEscape(row.Key)+"="+url.QueryEscape(row.Value))
+	}
+	return []byte(strings.Join(parts, "&"))
+}
+
+func buildMultipartBody(parts []workspace.MultipartPart) ([]byte, string, error) {
+	var buf bytes.Buffer
+	writer := multipart.NewWriter(&buf)
+	for _, part := range parts {
+		if !part.Enabled || part.Name == "" {
+			continue
+		}
+		if part.Kind == "file" {
+			if err := addMultipartFile(writer, part); err != nil {
+				return nil, "", err
+			}
+			continue
+		}
+		if err := addMultipartText(writer, part); err != nil {
+			return nil, "", err
+		}
+	}
+	if err := writer.Close(); err != nil {
+		return nil, "", fmt.Errorf("httpengine: encode multipart body: %w", err)
+	}
+	return buf.Bytes(), writer.FormDataContentType(), nil
+}
+
+func addMultipartText(writer *multipart.Writer, part workspace.MultipartPart) error {
+	header, err := multipartHeader(part, "")
+	if err != nil {
+		return err
+	}
+	field, err := writer.CreatePart(header)
+	if err != nil {
+		return fmt.Errorf("httpengine: create multipart field %q: %w", part.Name, err)
+	}
+	if _, err := io.WriteString(field, part.Value); err != nil {
+		return fmt.Errorf("httpengine: write multipart field %q: %w", part.Name, err)
+	}
+	return nil
+}
+
+func addMultipartFile(writer *multipart.Writer, part workspace.MultipartPart) error {
+	path := strings.TrimSpace(part.FilePath)
+	if path == "" {
+		return fmt.Errorf("httpengine: file part %q has no file path", part.Name)
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return fmt.Errorf("httpengine: open file part %q: %w", part.Name, err)
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil {
+		return fmt.Errorf("httpengine: stat file part %q: %w", part.Name, err)
+	}
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("httpengine: file part %q is not a regular file", part.Name)
+	}
+	header, err := multipartHeader(part, filepath.Base(path))
+	if err != nil {
+		return err
+	}
+	if part.ContentType == "" {
+		contentType := mime.TypeByExtension(strings.ToLower(filepath.Ext(path)))
+		if contentType == "" {
+			contentType = "application/octet-stream"
+		}
+		header.Set("Content-Type", contentType)
+	}
+	field, err := writer.CreatePart(header)
+	if err != nil {
+		return fmt.Errorf("httpengine: create multipart file %q: %w", part.Name, err)
+	}
+	if _, err := io.Copy(field, file); err != nil {
+		return fmt.Errorf("httpengine: write file part %q: %w", part.Name, err)
+	}
+	return nil
+}
+
+func multipartHeader(part workspace.MultipartPart, filename string) (textproto.MIMEHeader, error) {
+	params := map[string]string{"name": part.Name}
+	if filename != "" {
+		params["filename"] = filename
+	}
+	disposition := mime.FormatMediaType("form-data", params)
+	if disposition == "" {
+		return nil, fmt.Errorf("httpengine: invalid multipart field %q", part.Name)
+	}
+	header := make(textproto.MIMEHeader)
+	header.Set("Content-Disposition", disposition)
+	if part.ContentType != "" {
+		header.Set("Content-Type", part.ContentType)
+	}
+	return header, nil
+}
+
+func buildBinaryBody(path string) ([]byte, string, error) {
+	path = strings.TrimSpace(path)
+	if path == "" {
+		return nil, "", fmt.Errorf("httpengine: binary body has no file path")
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, "", fmt.Errorf("httpengine: read body file %q: %w", path, err)
+	}
+	contentType := mime.TypeByExtension(strings.ToLower(filepath.Ext(path)))
+	if contentType == "" {
+		contentType = "application/octet-stream"
+	}
+	return data, contentType, nil
 }

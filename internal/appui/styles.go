@@ -155,7 +155,18 @@ var (
 	bodyToolbarStyle    = s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(8))
 	bodyModeLabelStyle  = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 	bodyTypeSelectStyle = s.Of(s.Width(112), s.MinWidth(0), s.NoShrink(true))
-	editorFrameStyle    = s.Of(
+
+	multipartToolbarStyle = s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(8))
+	multipartListStyle    = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Gap(8))
+	multipartRowStyle     = s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(8))
+	multipartCardStyle    = s.Of(
+		s.Width(s.Fill), s.Gap(6), s.Padding(8),
+		s.Background(s.Palette.Background),
+		s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(8),
+	)
+	multipartKindStyle        = s.Of(s.Width(88), s.MinWidth(0), s.NoShrink(true))
+	multipartContentTypeStyle = s.Of(s.Width(184), s.MinWidth(0), s.NoShrink(true))
+	editorFrameStyle          = s.Of(
 		s.Width(s.Fill), s.Grow(1), s.MinHeight(0),
 		s.Background(s.Palette.Background),
 		s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(8),

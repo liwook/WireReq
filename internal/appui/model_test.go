@@ -84,6 +84,46 @@ func TestRequestModelRoundTrip(t *testing.T) {
 	}
 }
 
+func TestBodyModelRoundTrip(t *testing.T) {
+	source := workspace.Body{
+		Mode: workspace.BodyMultipart,
+		Text: "kept text body",
+		Form: []workspace.KV{
+			{Enabled: true, Key: "name", Value: "Ada"},
+			{Enabled: false, Key: "off", Value: "1"},
+		},
+		Multipart: []workspace.MultipartPart{
+			{Enabled: true, Name: "comment", Kind: "text", Value: "hello"},
+			{Enabled: false, Name: "upload", Kind: "file", FilePath: "/tmp/upload.txt", ContentType: "text/plain"},
+		},
+		FilePath: "/tmp/body.bin",
+	}
+	req := requestFromModel(workspace.Request{
+		ID:     "req-body",
+		Kind:   workspace.KindHTTP,
+		Name:   "Body",
+		Method: "POST",
+		URL:    "https://example.com/",
+		Body:   source,
+	})
+	if req.bodyMode.Peek() != bodyMultipart {
+		t.Fatalf("runtime body mode = %q", req.bodyMode.Peek())
+	}
+	if got := len(req.form.rows.Peek()); got != 2 {
+		t.Errorf("form rows = %d, want 2", got)
+	}
+	if got := len(req.multipart.parts.Peek()); got != 2 {
+		t.Errorf("multipart parts = %d, want 2", got)
+	}
+	if got := req.binaryPath.Peek(); got != source.FilePath {
+		t.Errorf("binary path = %q", got)
+	}
+	out := req.toWorkspace()
+	if !reflect.DeepEqual(out.Body, source) {
+		t.Errorf("body = %+v, want %+v", out.Body, source)
+	}
+}
+
 func TestAuthModelMapping(t *testing.T) {
 	source := workspace.Request{
 		ID:     "req-auth",

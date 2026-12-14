@@ -11,6 +11,8 @@ import (
 
 var httpMethods = []string{"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"}
 
+var bodyModeOptions = []string{bodyJSON, bodyText, bodyForm, bodyMultipart, bodyBinary, bodyNone}
+
 func (a *App) httpWorkspace(req *request) {
 	ui.Split(a.variantWidth,
 		func() { a.httpMain(req) },
@@ -84,20 +86,103 @@ func (a *App) httpBodyPanel(req *request) ui.Element {
 	panel.Children(func() {
 		ui.Row().Style(bodyToolbarStyle).Children(func() {
 			ui.Text("Body 类型").Style(bodyModeLabelStyle)
-			ui.Select(req.bodyMode, []string{bodyJSON, bodyText, bodyNone}).
+			ui.Select(req.bodyMode, bodyModeOptions).
+				OnChange(func() { a.bodyModeChanged(req) }).
 				Label("Body 类型").Style(bodyTypeSelectStyle)
 		})
-		ui.Show(func() bool { return req.bodyMode.Get() != bodyNone },
-			func() {
+		ui.DynamicOn(func() string { return req.bodyMode.Get() }, func(mode string) {
+			switch mode {
+			case bodyJSON, bodyText:
 				ui.Box().Style(editorFrameStyle).Children(func() {
 					editor.View(req.body).Style(s.Width(s.Fill), s.Height(s.Fill))
 				})
-			},
-			func() {
+			case bodyForm:
+				a.formBodyPanel(req)
+			case bodyMultipart:
+				a.multipartBodyPanel(req)
+			case bodyBinary:
+				a.binaryBodyPanel(req)
+			default:
 				emptyState("∅", "没有请求体", "Body 类型选择“无”时不会发送请求体。")
-			})
+			}
+		})
 	})
 	return panel
+}
+
+func (a *App) bodyModeChanged(req *request) {
+	if req.bodyMode.Peek() == bodyJSON {
+		req.body.Buffer.SetLanguage(editor.LanguageNamed("JSON"))
+		return
+	}
+	req.body.Buffer.SetLanguage(nil)
+}
+
+func (a *App) formBodyPanel(req *request) {
+	ui.Column().Style(panelFillStyle).Children(func() {
+		ui.Text("application/x-www-form-urlencoded").Style(paramsHintStyle)
+		kvPanel(req.form)
+	})
+}
+
+func (a *App) multipartBodyPanel(req *request) {
+	ui.Column().Style(panelFillStyle).Children(func() {
+		ui.Row().Style(multipartToolbarStyle).Children(func() {
+			ui.Text("multipart/form-data").Style(paramsHintStyle)
+			ui.Spacer()
+			ui.Button("+ 文本字段").Label("添加文本字段").Tooltip("添加文本字段").
+				OnClick(func() { req.multipart.add(multipartText) }).Style(kvAddButtonStyle)
+			ui.Button("+ 文件").Label("添加文件").Tooltip("添加文件").
+				OnClick(func() { req.multipart.add(multipartFile) }).Style(kvAddButtonStyle)
+		})
+		ui.Show(func() bool { return len(req.multipart.parts.Get()) == 0 },
+			func() {
+				emptyState("◫", "还没有 Multipart 字段", "添加文本字段或文件后即可发送。")
+			},
+			func() {
+				ui.ScrollView().Style(multipartListStyle).Children(func() {
+					ui.For(req.multipart.parts, func(part *multipartPart) string { return part.id }, func(part *multipartPart) {
+						multipartPartView(req.multipart, part)
+					})
+				})
+			})
+	})
+}
+
+func multipartPartView(list *multipartList, part *multipartPart) {
+	ui.Column().Style(multipartCardStyle).Children(func() {
+		ui.Row().Style(multipartRowStyle).Children(func() {
+			ui.Checkbox(part.enabled, "").Label("启用此部分").
+				Style(s.Gap(0), s.Width(18), s.Height(18), s.NoShrink(true))
+			ui.TextInput(part.name).Placeholder("字段名").Label("字段名").
+				Style(s.Grow(1), s.MinWidth(0))
+			kind := ui.SelectNamed(part.kind, []string{multipartText, multipartFile}, multipartKindName)
+			kind.Label("部分类型").Style(multipartKindStyle)
+			ui.Button("×").Label("删除此部分").Tooltip("删除此部分").
+				OnClick(func() { list.remove(part.id) }).Style(kvDeleteButtonStyle)
+		})
+		ui.Row().Style(multipartRowStyle).Children(func() {
+			ui.Show(func() bool { return part.kind.Get() == multipartFile },
+				func() {
+					ui.TextInput(part.filePath).Placeholder("文件路径").Label("文件路径").
+						Style(s.Grow(1), s.MinWidth(0))
+				},
+				func() {
+					ui.TextInput(part.value).Placeholder("字段值").Label("字段值").
+						Style(s.Grow(1), s.MinWidth(0))
+				})
+			ui.TextInput(part.contentType).Placeholder("Content-Type").Label("内容类型").
+				Style(multipartContentTypeStyle)
+		})
+	})
+}
+
+func (a *App) binaryBodyPanel(req *request) {
+	ui.Column().Style(panelFillStyle).Children(func() {
+		ui.Text("以原始字节发送文件内容").Style(paramsHintStyle)
+		ui.TextInput(req.binaryPath).Placeholder("输入文件路径").Label("文件路径").
+			Style(s.Width(s.Fill))
+	})
 }
 
 func (a *App) httpAuthPanel(req *request) ui.Element {

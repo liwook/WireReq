@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -371,6 +373,216 @@ func TestTimeout(t *testing.T) {
 	}
 }
 
+func TestFormBody(t *testing.T) {
+	var (
+		mu          sync.Mutex
+		contentType string
+		body        string
+	)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		contentType = r.Header.Get("Content-Type")
+		body = string(raw)
+		mu.Unlock()
+		_, _ = w.Write([]byte("ok"))
+	}))
+	t.Cleanup(server.Close)
+	spec := httpRequest("POST", server.URL)
+	spec.Body = workspace.Body{
+		Mode: workspace.BodyForm,
+		Form: []workspace.KV{
+			{Enabled: true, Key: "name", Value: "Ada Lovelace"},
+			{Enabled: true, Key: "tag", Value: "a&b=c"},
+			{Enabled: false, Key: "off", Value: "1"},
+			{Enabled: true, Key: "", Value: "skip"},
+			{Enabled: true, Key: "empty", Value: ""},
+		},
+	}
+	if _, err := New(Options{}).Do(context.Background(), spec); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if contentType != "application/x-www-form-urlencoded" {
+		t.Errorf("Content-Type = %q", contentType)
+	}
+	if body != "name=Ada+Lovelace&tag=a%26b%3Dc&empty=" {
+		t.Errorf("form body = %q", body)
+	}
+}
+
+func TestMultipartBody(t *testing.T) {
+	dir := t.TempDir()
+	filePath := filepath.Join(dir, "notes.txt")
+	if err := os.WriteFile(filePath, []byte("file content"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	type part struct {
+		name        string
+		filename    string
+		contentType string
+		body        string
+	}
+	var (
+		mu          sync.Mutex
+		topType     string
+		parts       []part
+		parseFailed string
+	)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		topType = r.Header.Get("Content-Type")
+		mu.Unlock()
+		reader, err := r.MultipartReader()
+		if err != nil {
+			mu.Lock()
+			parseFailed = err.Error()
+			mu.Unlock()
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		var got []part
+		for {
+			next, err := reader.NextPart()
+			if err == io.EOF {
+				break
+			}
+			if err != nil {
+				mu.Lock()
+				parseFailed = err.Error()
+				mu.Unlock()
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			raw, _ := io.ReadAll(next)
+			got = append(got, part{
+				name:        next.FormName(),
+				filename:    next.FileName(),
+				contentType: next.Header.Get("Content-Type"),
+				body:        string(raw),
+			})
+		}
+		mu.Lock()
+		parts = got
+		mu.Unlock()
+		_, _ = w.Write([]byte("ok"))
+	}))
+	t.Cleanup(server.Close)
+	spec := httpRequest("POST", server.URL)
+	spec.Headers = []workspace.KV{{Enabled: true, Key: "Content-Type", Value: "application/json"}}
+	spec.Body = workspace.Body{
+		Mode: workspace.BodyMultipart,
+		Multipart: []workspace.MultipartPart{
+			{Enabled: true, Name: "comment", Kind: "text", Value: "hello"},
+			{Enabled: true, Name: "meta", Kind: "text", Value: `{"x":1}`, ContentType: "application/json"},
+			{Enabled: true, Name: "upload", Kind: "file", FilePath: filePath, ContentType: "application/x-custom"},
+			{Enabled: false, Name: "skip", Kind: "text", Value: "no"},
+			{Enabled: true, Name: "", Kind: "text", Value: "skip"},
+		},
+	}
+	resp, err := New(Options{}).Do(context.Background(), spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d", resp.StatusCode)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if parseFailed != "" {
+		t.Fatalf("multipart parse failed: %s", parseFailed)
+	}
+	if !strings.HasPrefix(topType, "multipart/form-data; boundary=") {
+		t.Errorf("top Content-Type = %q, want generated multipart boundary", topType)
+	}
+	if len(parts) != 3 {
+		t.Fatalf("parts = %+v, want 3", parts)
+	}
+	byName := make(map[string]part, len(parts))
+	for _, p := range parts {
+		byName[p.name] = p
+	}
+	if got := byName["comment"]; got.body != "hello" || got.contentType != "" || got.filename != "" {
+		t.Errorf("comment part = %+v", got)
+	}
+	if got := byName["meta"]; got.body != `{"x":1}` || got.contentType != "application/json" {
+		t.Errorf("meta part = %+v", got)
+	}
+	if got := byName["upload"]; got.body != "file content" || got.filename != "notes.txt" || got.contentType != "application/x-custom" {
+		t.Errorf("upload part = %+v", got)
+	}
+}
+
+func TestBinaryBody(t *testing.T) {
+	dir := t.TempDir()
+	filePath := filepath.Join(dir, "payload.bin")
+	content := "binary\x00data"
+	if err := os.WriteFile(filePath, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var (
+		mu          sync.Mutex
+		contentType string
+		body        string
+	)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		contentType = r.Header.Get("Content-Type")
+		body = string(raw)
+		mu.Unlock()
+		_, _ = w.Write([]byte("ok"))
+	}))
+	t.Cleanup(server.Close)
+	spec := httpRequest("POST", server.URL)
+	spec.Body = workspace.Body{Mode: workspace.BodyBinary, FilePath: filePath}
+	if _, err := New(Options{}).Do(context.Background(), spec); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if body != content {
+		t.Errorf("binary body = %q, want %q", body, content)
+	}
+	if contentType != "application/octet-stream" {
+		t.Errorf("Content-Type = %q", contentType)
+	}
+}
+
+func TestMissingBodyFiles(t *testing.T) {
+	spec := httpRequest("POST", "http://example.test/")
+	spec.Body = workspace.Body{Mode: workspace.BodyBinary, FilePath: filepath.Join(t.TempDir(), "missing.bin")}
+	if _, err := New(Options{}).Do(context.Background(), spec); err == nil {
+		t.Fatal("missing binary body file succeeded")
+	}
+
+	spec.Body = workspace.Body{Mode: workspace.BodyBinary}
+	if _, err := New(Options{}).Do(context.Background(), spec); err == nil {
+		t.Fatal("empty binary body path succeeded")
+	}
+
+	spec.Body = workspace.Body{
+		Mode: workspace.BodyMultipart,
+		Multipart: []workspace.MultipartPart{
+			{Enabled: true, Name: "upload", Kind: "file", FilePath: filepath.Join(t.TempDir(), "missing.txt")},
+		},
+	}
+	if _, err := New(Options{}).Do(context.Background(), spec); err == nil {
+		t.Fatal("missing multipart file succeeded")
+	}
+
+	spec.Body = workspace.Body{
+		Mode: workspace.BodyMultipart,
+		Multipart: []workspace.MultipartPart{
+			{Enabled: true, Name: "upload", Kind: "file"},
+		},
+	}
+	if _, err := New(Options{}).Do(context.Background(), spec); err == nil {
+		t.Fatal("empty multipart file path succeeded")
+	}
+}
+
 func TestHTTPStatusIsNotAnError(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "nope", http.StatusInternalServerError)
@@ -401,7 +613,7 @@ func TestRejectsUnsupportedInputs(t *testing.T) {
 		},
 		{
 			name:    "body",
-			spec:    workspace.Request{Kind: workspace.KindHTTP, Method: "POST", URL: "http://example.test/", Body: workspace.Body{Mode: workspace.BodyForm}},
+			spec:    workspace.Request{Kind: workspace.KindHTTP, Method: "POST", URL: "http://example.test/", Body: workspace.Body{Mode: workspace.BodyMode("unknown")}},
 			wantErr: ErrUnsupportedBody,
 		},
 		{

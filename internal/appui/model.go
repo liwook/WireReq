@@ -16,9 +16,15 @@ const (
 	modeHTTP = 0
 	modeWS   = 1
 
-	bodyJSON = "JSON"
-	bodyText = "文本"
-	bodyNone = "无"
+	bodyJSON      = "JSON"
+	bodyText      = "文本"
+	bodyForm      = "表单"
+	bodyMultipart = "Multipart"
+	bodyBinary    = "二进制"
+	bodyNone      = "无"
+
+	multipartText = "text"
+	multipartFile = "file"
 
 	authNone   = "无鉴权"
 	authBearer = "Bearer Token"
@@ -101,6 +107,99 @@ func (l *kvList) toWorkspace() []workspace.KV {
 		})
 	}
 	return out
+}
+
+type multipartPart struct {
+	id          string
+	enabled     *ui.Signal[bool]
+	name        *ui.Signal[string]
+	kind        *ui.Signal[string]
+	value       *ui.Signal[string]
+	filePath    *ui.Signal[string]
+	contentType *ui.Signal[string]
+}
+
+type multipartList struct {
+	prefix string
+	parts  *ui.Signal[[]*multipartPart]
+	next   int
+}
+
+func newMultipartList(prefix string, values []workspace.MultipartPart) *multipartList {
+	l := &multipartList{prefix: prefix}
+	parts := make([]*multipartPart, 0, len(values))
+	for _, value := range values {
+		l.next++
+		parts = append(parts, &multipartPart{
+			id:          prefix + "-" + strconv.Itoa(l.next),
+			enabled:     ui.NewSignal(value.Enabled),
+			name:        ui.NewSignal(value.Name),
+			kind:        ui.NewSignal(normalizeMultipartKind(value.Kind)),
+			value:       ui.NewSignal(value.Value),
+			filePath:    ui.NewSignal(value.FilePath),
+			contentType: ui.NewSignal(value.ContentType),
+		})
+	}
+	l.parts = ui.NewSignalFunc(parts, nil)
+	return l
+}
+
+func (l *multipartList) add(kind string) {
+	l.next++
+	part := &multipartPart{
+		id:          l.prefix + "-" + strconv.Itoa(l.next),
+		enabled:     ui.NewSignal(true),
+		name:        ui.NewSignal(""),
+		kind:        ui.NewSignal(normalizeMultipartKind(kind)),
+		value:       ui.NewSignal(""),
+		filePath:    ui.NewSignal(""),
+		contentType: ui.NewSignal(""),
+	}
+	l.parts.Update(func(parts []*multipartPart) []*multipartPart {
+		return append(parts, part)
+	})
+}
+
+func (l *multipartList) remove(id string) {
+	l.parts.Update(func(parts []*multipartPart) []*multipartPart {
+		out := make([]*multipartPart, 0, len(parts))
+		for _, part := range parts {
+			if part.id != id {
+				out = append(out, part)
+			}
+		}
+		return out
+	})
+}
+
+func (l *multipartList) toWorkspace() []workspace.MultipartPart {
+	parts := l.parts.Get()
+	out := make([]workspace.MultipartPart, 0, len(parts))
+	for _, part := range parts {
+		out = append(out, workspace.MultipartPart{
+			Enabled:     part.enabled.Get(),
+			Name:        part.name.Get(),
+			Kind:        part.kind.Get(),
+			Value:       part.value.Get(),
+			FilePath:    part.filePath.Get(),
+			ContentType: part.contentType.Get(),
+		})
+	}
+	return out
+}
+
+func normalizeMultipartKind(kind string) string {
+	if kind == multipartFile {
+		return multipartFile
+	}
+	return multipartText
+}
+
+func multipartKindName(kind string) string {
+	if kind == multipartFile {
+		return "文件"
+	}
+	return "文本"
 }
 
 type responseVariant struct {
@@ -189,6 +288,9 @@ type request struct {
 	pathParams *kvList
 	bodyMode   *ui.Signal[string]
 	body       *editor.State
+	form       *kvList
+	multipart  *multipartList
+	binaryPath *ui.Signal[string]
 	authType   *ui.Signal[string]
 	authValue  *ui.Signal[string]
 	authError  *ui.Signal[string]
@@ -251,6 +353,9 @@ func requestFromModel(m workspace.Request) *request {
 		pathParams:  newKVList(m.ID+"-path", m.PathParams),
 		bodyMode:    ui.NewSignal(bodyMode),
 		body:        &editor.State{Buffer: bodyBuf, SoftWrap: true, Label: "请求正文"},
+		form:        newKVList(m.ID+"-form", m.Body.Form),
+		multipart:   newMultipartList(m.ID+"-multipart", m.Body.Multipart),
+		binaryPath:  ui.NewSignal(m.Body.FilePath),
 		authType:    ui.NewSignal(authTypeFromWorkspace(m.Auth.Type)),
 		authValue:   ui.NewSignal(m.Auth.Token.Value),
 		authError:   ui.NewSignal(""),
@@ -294,8 +399,11 @@ func (r *request) toWorkspace() workspace.Request {
 		QueryParams: r.params.toWorkspace(),
 		Headers:     r.headers.toWorkspace(),
 		Body: workspace.Body{
-			Mode: bodyModeToWorkspace(r.bodyMode.Get()),
-			Text: r.body.Buffer.String(),
+			Mode:      bodyModeToWorkspace(r.bodyMode.Get()),
+			Text:      r.body.Buffer.String(),
+			Form:      r.form.toWorkspace(),
+			Multipart: r.multipart.toWorkspace(),
+			FilePath:  r.binaryPath.Get(),
 		},
 		Auth:        workspace.Auth{Type: authTypeToWorkspace(r.authType.Get())},
 		Subprotocol: r.subprotocol.Get(),
@@ -349,6 +457,12 @@ func bodyModeFromWorkspace(mode workspace.BodyMode) string {
 		return bodyJSON
 	case workspace.BodyText:
 		return bodyText
+	case workspace.BodyForm:
+		return bodyForm
+	case workspace.BodyMultipart:
+		return bodyMultipart
+	case workspace.BodyBinary:
+		return bodyBinary
 	default:
 		return bodyNone
 	}
@@ -360,6 +474,12 @@ func bodyModeToWorkspace(mode string) workspace.BodyMode {
 		return workspace.BodyJSON
 	case bodyText:
 		return workspace.BodyText
+	case bodyForm:
+		return workspace.BodyForm
+	case bodyMultipart:
+		return workspace.BodyMultipart
+	case bodyBinary:
+		return workspace.BodyBinary
 	default:
 		return workspace.BodyNone
 	}
