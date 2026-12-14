@@ -20,6 +20,10 @@ WireReq 是一个用 Go 编写、基于 [MyGo](https://github.com/egoist/mygo) �
 
 ![WireReq WebSocket 工作区](docs/screenshots/m3-ws.png)
 
+OpenAPI 导入对话框：
+
+![WireReq OpenAPI 导入](docs/screenshots/m4-import.png)
+
 ## M4 已实现
 
 - **HTTP：** 常用方法、路径和查询参数、请求头、JSON/文本/表单/multipart/二进制请求体、Bearer/Basic/API Key 鉴权、取消、重定向、Cookie 和响应查看。

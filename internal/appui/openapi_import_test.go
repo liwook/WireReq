@@ -55,6 +55,7 @@ func TestOpenAPIImportDialog(t *testing.T) {
 	if !tt.HasText("导入 OpenAPI") {
 		t.Fatal("import dialog is not shown")
 	}
+	assertFieldInsideDialog(t, tt, "OpenAPI 文件或 URL")
 	app.importSource.Set(path)
 	tt.Frame()
 	if info, ok := tt.AccessByRole(ui.RoleTextField, "OpenAPI 文件或 URL"); !ok || info.Value != path {
@@ -97,6 +98,26 @@ func TestOpenAPIImportDialog(t *testing.T) {
 	}
 	if created.bodyMode.Peek() != bodyJSON || !strings.Contains(created.body.Buffer.String(), `"name": ""`) {
 		t.Fatalf("imported body = %q, mode=%q", created.body.Buffer.String(), created.bodyMode.Peek())
+	}
+}
+
+func assertFieldInsideDialog(t *testing.T, tt *ui.Tester, label string) {
+	t.Helper()
+	dialog, ok := tt.AccessByRole(ui.RoleDialog, "")
+	if !ok {
+		t.Fatal("dialog panel not found")
+	}
+	field, ok := tt.AccessByRole(ui.RoleTextField, label)
+	if !ok {
+		t.Fatalf("dialog field %q not found", label)
+	}
+	if field.Bounds.X < dialog.Bounds.X ||
+		field.Bounds.X+field.Bounds.W > dialog.Bounds.X+dialog.Bounds.W {
+		t.Fatalf("dialog field %q is outside the panel: field=%+v dialog=%+v", label, field.Bounds, dialog.Bounds)
+	}
+	if field.Bounds.Y < dialog.Bounds.Y ||
+		field.Bounds.Y+field.Bounds.H > dialog.Bounds.Y+dialog.Bounds.H {
+		t.Fatalf("dialog field %q is outside the panel: field=%+v dialog=%+v", label, field.Bounds, dialog.Bounds)
 	}
 }
 

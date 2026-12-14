@@ -86,6 +86,7 @@ func TestEnvironmentManagerCRUD(t *testing.T) {
 	if !tt.HasText("环境管理") {
 		t.Fatal("environment manager title is not shown")
 	}
+	assertFieldInsideDialog(t, tt, "环境名称")
 
 	chooseManagerEnvironment(t, tt, "staging")
 	if got := app.env.Peek(); got != testStagingEnvID {

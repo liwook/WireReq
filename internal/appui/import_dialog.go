@@ -24,19 +24,16 @@ func (a *App) openImportDialog() {
 func (a *App) importDialog() {
 	ui.Dialog(a.importOpen, func(_ ui.Element) {
 		ui.Column().Style(importDialogStyle).Children(func() {
-			ui.Row().Style(envManagerHeaderStyle).Children(func() {
-				ui.Text("导入 OpenAPI").Style(envManagerTitleStyle)
-				ui.Spacer()
-				ui.Button("关闭").Label("关闭").
-					Disabled(func() bool { return a.importBusy.Get() }).
-					OnClick(func() { a.importOpen.Set(false) })
-			})
-			ui.Text("输入本地文件路径或 HTTP(S) URL，支持 OpenAPI 3.0 / 3.1 的 JSON 或 YAML；文档没有 servers 时请求 URL 只保留路径。").
+			ui.Text("导入 OpenAPI").Style(envManagerTitleStyle)
+			ui.Text("支持本地文件路径或 HTTP(S) URL，OpenAPI 3.0 / 3.1 的 JSON 或 YAML。").
 				Style(paramsHintStyle)
+			ui.Text("文档没有 servers 时，导入的请求 URL 只保留路径。").
+				Style(paramsHintStyle)
+			ui.Text("OpenAPI 文件或 URL").Style(bodyModeLabelStyle)
 			ui.TextInput(a.importSource).
-				Placeholder("例如 C:\\docs\\api.openapi.json 或 https://example.com/openapi.json").
+				Placeholder("文件路径或 URL").
 				Label("OpenAPI 文件或 URL").
-				Style(s.Width(s.Fill)).
+				Style(s.Width(s.Fill), s.MinWidth(0)).
 				Disabled(func() bool { return a.importBusy.Get() })
 			ui.Text("正在导入…").Style(paramsHintStyle).
 				Hidden(func() bool { return !a.importBusy.Get() })

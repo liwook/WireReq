@@ -20,6 +20,10 @@ The WebSocket workspace with a connected session:
 
 ![WireReq WebSocket workspace](docs/screenshots/m3-ws.png)
 
+The OpenAPI import dialog:
+
+![WireReq OpenAPI import](docs/screenshots/m4-import.png)
+
 ## What works in M4
 
 - **HTTP:** common methods, path and query parameters, headers, JSON/text/form/multipart/binary bodies, Bearer/Basic/API-key authentication, cancellation, redirects, cookies, and response inspection.
