@@ -149,8 +149,8 @@ func (a *App) responseHeadersPanel(v *responseVariant) ui.Element {
 		ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 			for _, header := range v.headers {
 				ui.Row().Style(headerRowStyle).Children(func() {
-					ui.Text(header.key).Style(headerKeyStyle)
-					ui.Text(header.value).Style(headerValueStyle)
+					ui.Text(header.Key).Style(headerKeyStyle)
+					ui.Text(header.Value).Style(headerValueStyle)
 				})
 			}
 		})

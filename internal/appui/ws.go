@@ -33,7 +33,6 @@ func (a *App) wsMessagesPanel(req *request) ui.Element {
 	panel.Children(func() {
 		ui.Row().Style(variantsHeaderStyle).Children(func() {
 			ui.Text("消息流").Style(variantsTitleStyle)
-			tag("示例会话", s.Palette.TextMuted)
 			ui.Spacer()
 			ui.Text(fmt.Sprintf("%d 条", len(req.messages))).Style(responseMetaStyle)
 		})

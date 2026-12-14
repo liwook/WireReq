@@ -10,7 +10,14 @@ import (
 
 func main() {
 	mygo.App.WhenReady(func() {
-		app := appui.New()
+		dir, err := mygo.App.Path(mygo.PathUserData)
+		if err != nil {
+			log.Fatal(err)
+		}
+		app, err := appui.New(appui.Options{DataDir: dir})
+		if err != nil {
+			log.Fatal(err)
+		}
 		mygo.NewWindow(mygo.WindowOptions{
 			Title:     "WireReq",
 			Width:     1440,

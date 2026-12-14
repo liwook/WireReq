@@ -35,7 +35,9 @@ func (a *App) sidebar() {
 
 		ui.Row().Style(envRowStyle).Children(func() {
 			ui.Text("环境").Style(envLabelStyle)
-			ui.Select(a.env, environmentOptions).Label("环境").Style(envSelectStyle)
+			ui.SelectNamed(a.env, a.environmentIDs, a.environmentName).
+				Label("环境").
+				Style(envSelectStyle)
 		})
 	})
 }
@@ -101,7 +103,7 @@ func (a *App) historyPanel() {
 			ui.Show(func() bool { return len(a.filteredHistory.Get()) > 0 },
 				func() { a.historyList() },
 				func() {
-					emptyState("↺", "没有匹配的历史记录", "换一个关键词试试。")
+					emptyState("↺", "还没有历史记录", "发送请求后，这里会出现记录。")
 				})
 		})
 }

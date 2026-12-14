@@ -37,7 +37,7 @@ func (a *App) tabStrip() {
 			})
 		})
 		ui.Button("+").Label("新建请求").Tooltip("新建请求").
-			OnClick(func() { a.newScratch(mode) }).Style(newTabButtonStyle)
+			OnClick(func() { a.newRequest(mode) }).Style(newTabButtonStyle)
 		ui.Spacer()
 	})
 }

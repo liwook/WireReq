@@ -3,9 +3,11 @@ package appui
 import (
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
+	"github.com/liwook/WireReq/internal/workspace"
 )
 
 const (
@@ -20,15 +22,13 @@ const (
 	authBearer = "Bearer Token"
 )
 
-type kvSeed struct {
-	key     string
-	value   string
-	enabled bool
-}
+type nodeKind uint8
 
-func seed(key, value string) kvSeed {
-	return kvSeed{key: key, value: value, enabled: true}
-}
+const (
+	nodeCollection nodeKind = iota + 1
+	nodeFolder
+	nodeRequest
+)
 
 type kvRow struct {
 	id      string
@@ -43,20 +43,24 @@ type kvList struct {
 	next   int
 }
 
-func newKVList(prefix string, seeds []kvSeed) *kvList {
+func newKVList(prefix string, values []workspace.KV) *kvList {
 	l := &kvList{prefix: prefix}
-	rows := make([]*kvRow, 0, len(seeds))
-	for _, seed := range seeds {
+	rows := make([]*kvRow, 0, len(values))
+	for _, value := range values {
 		l.next++
 		rows = append(rows, &kvRow{
 			id:      prefix + "-" + strconv.Itoa(l.next),
-			enabled: ui.NewSignal(seed.enabled),
-			key:     ui.NewSignal(seed.key),
-			value:   ui.NewSignal(seed.value),
+			enabled: ui.NewSignal(value.Enabled),
+			key:     ui.NewSignal(value.Key),
+			value:   ui.NewSignal(value.Value),
 		})
 	}
 	l.rows = ui.NewSignalFunc(rows, nil)
 	return l
+}
+
+func newEmptyKVList(prefix string) *kvList {
+	return newKVList(prefix, nil)
 }
 
 func (l *kvList) add() {
@@ -84,6 +88,19 @@ func (l *kvList) remove(id string) {
 	})
 }
 
+func (l *kvList) toWorkspace() []workspace.KV {
+	rows := l.rows.Get()
+	out := make([]workspace.KV, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, workspace.KV{
+			Enabled: row.enabled.Get(),
+			Key:     row.key.Get(),
+			Value:   row.value.Get(),
+		})
+	}
+	return out
+}
+
 type responseVariant struct {
 	id          string
 	name        string
@@ -91,24 +108,15 @@ type responseVariant struct {
 	duration    int
 	size        int
 	contentType string
-	headers     []kvSeed
+	headers     []workspace.KV
 	body        string
+	savedAt     time.Time
 	ed          *editor.State
 }
 
-type variantSeed struct {
-	id          string
-	name        string
-	status      int
-	duration    int
-	contentType string
-	headers     []kvSeed
-	body        string
-}
-
-func newResponseVariant(seed variantSeed) *responseVariant {
-	buf := editor.NewBuffer(seed.body)
-	if lang := languageForContentType(seed.contentType); lang != nil {
+func newResponseVariant(v workspace.ResponseVariant) *responseVariant {
+	buf := editor.NewBuffer(v.Body)
+	if lang := languageForContentType(v.ContentType); lang != nil {
 		buf.SetLanguage(lang)
 	}
 	ed := &editor.State{
@@ -118,16 +126,35 @@ func newResponseVariant(seed variantSeed) *responseVariant {
 		Label:        "响应正文",
 		NoActiveLine: true,
 	}
+	size := v.Size
+	if size == 0 {
+		size = len(v.Body)
+	}
 	return &responseVariant{
-		id:          seed.id,
-		name:        seed.name,
-		status:      seed.status,
-		duration:    seed.duration,
-		size:        len(seed.body),
-		contentType: seed.contentType,
-		headers:     seed.headers,
-		body:        seed.body,
+		id:          v.ID,
+		name:        v.Name,
+		status:      v.Status,
+		duration:    v.DurationMS,
+		size:        size,
+		contentType: v.ContentType,
+		headers:     append([]workspace.KV(nil), v.Headers...),
+		body:        v.Body,
+		savedAt:     v.SavedAt,
 		ed:          ed,
+	}
+}
+
+func (v *responseVariant) toWorkspace() workspace.ResponseVariant {
+	return workspace.ResponseVariant{
+		ID:          v.id,
+		Name:        v.name,
+		Status:      v.status,
+		DurationMS:  v.duration,
+		Size:        v.size,
+		ContentType: v.contentType,
+		Headers:     append([]workspace.KV(nil), v.headers...),
+		Body:        v.body,
+		SavedAt:     v.savedAt,
 	}
 }
 
@@ -171,28 +198,58 @@ type request struct {
 	composeType *ui.Signal[string]
 }
 
-func newHTTPRequest(id, name, method, url string, section int, params, headers []kvSeed, bodyMode, bodyText, authType, authValue string, variants []variantSeed) *request {
-	bodyBuf := editor.NewBuffer(bodyText)
+func requestFromModel(m workspace.Request) *request {
+	kind := modeHTTP
+	if m.Kind == workspace.KindWebSocket {
+		kind = modeWS
+	}
+	method := m.Method
+	if method == "" {
+		if kind == modeWS {
+			method = "WS"
+		} else {
+			method = "GET"
+		}
+	}
+	name := m.Name
+	if name == "" {
+		if kind == modeWS {
+			name = "未命名 WebSocket"
+		} else {
+			name = "未命名请求"
+		}
+	}
+
+	bodyMode := bodyModeFromWorkspace(m.Body.Mode)
+	bodyBuf := editor.NewBuffer(m.Body.Text)
 	if bodyMode == bodyJSON {
 		bodyBuf.SetLanguage(editor.LanguageNamed("JSON"))
 	}
 	req := &request{
-		id:          id,
-		kind:        modeHTTP,
+		id:          m.ID,
+		kind:        kind,
 		name:        name,
 		method:      ui.NewSignal(method),
-		url:         ui.NewSignal(url),
-		params:      newKVList(id+"-param", params),
-		headers:     newKVList(id+"-header", headers),
-		section:     ui.NewSignal(section),
+		url:         ui.NewSignal(m.URL),
+		params:      newKVList(m.ID+"-param", m.QueryParams),
+		headers:     newKVList(m.ID+"-header", m.Headers),
+		section:     ui.NewSignal(0),
 		bodyMode:    ui.NewSignal(bodyMode),
 		body:        &editor.State{Buffer: bodyBuf, SoftWrap: true, Label: "请求正文"},
-		authType:    ui.NewSignal(authType),
-		authValue:   ui.NewSignal(authValue),
+		authType:    ui.NewSignal(authNone),
+		authValue:   ui.NewSignal(""),
 		responseTab: ui.NewSignal(0),
+		wsSection:   ui.NewSignal(0),
+		subprotocol: ui.NewSignal(m.Subprotocol),
+		compose:     ui.NewSignal(""),
+		composeType: ui.NewSignal("文本"),
 	}
-	for _, seed := range variants {
-		req.variants = append(req.variants, newResponseVariant(seed))
+	if kind == modeWS {
+		req.bodyMode.Set(bodyNone)
+		req.messages = nil
+	}
+	for _, variant := range m.ResponseVariants {
+		req.variants = append(req.variants, newResponseVariant(variant))
 	}
 	req.selected = ui.NewSignal[*responseVariant](nil)
 	if len(req.variants) > 0 {
@@ -201,38 +258,89 @@ func newHTTPRequest(id, name, method, url string, section int, params, headers [
 	return req
 }
 
-func newWSRequest(id, name, url string, headers []kvSeed, subprotocol string, messages []*wsMessage) *request {
-	req := &request{
-		id:          id,
-		kind:        modeWS,
-		name:        name,
-		method:      ui.NewSignal("WS"),
-		url:         ui.NewSignal(url),
-		params:      newKVList(id+"-param", nil),
-		headers:     newKVList(id+"-ws-header", headers),
-		section:     ui.NewSignal(0),
-		bodyMode:    ui.NewSignal(bodyNone),
-		body:        &editor.State{Buffer: editor.NewBuffer(""), Label: "请求正文"},
-		authType:    ui.NewSignal(authNone),
-		authValue:   ui.NewSignal(""),
-		responseTab: ui.NewSignal(0),
-		wsSection:   ui.NewSignal(0),
-		subprotocol: ui.NewSignal(subprotocol),
-		messages:    messages,
-		compose:     ui.NewSignal(""),
-		composeType: ui.NewSignal("文本"),
+func (r *request) toWorkspace() workspace.Request {
+	_ = r.body.Version()
+	kind := workspace.KindHTTP
+	if r.kind == modeWS {
+		kind = workspace.KindWebSocket
 	}
-	req.selected = ui.NewSignal[*responseVariant](nil)
-	return req
+	out := workspace.Request{
+		ID:          r.id,
+		Name:        r.name,
+		Kind:        kind,
+		Method:      r.method.Get(),
+		URL:         r.url.Get(),
+		QueryParams: r.params.toWorkspace(),
+		Headers:     r.headers.toWorkspace(),
+		Body: workspace.Body{
+			Mode: bodyModeToWorkspace(r.bodyMode.Get()),
+			Text: r.body.Buffer.String(),
+		},
+		Subprotocol: r.subprotocol.Get(),
+	}
+	for _, variant := range r.variants {
+		out.ResponseVariants = append(out.ResponseVariants, variant.toWorkspace())
+	}
+	return out
 }
 
-func newScratchHTTP(id string) *request {
-	return newHTTPRequest(id, "未命名请求", "GET", "", 0,
-		[]kvSeed{{enabled: true}}, []kvSeed{{enabled: true}}, bodyNone, "", authNone, "", nil)
+func newEmptyRequest(kind int) *request {
+	model := workspace.Request{
+		ID:     workspace.NewID("req"),
+		Kind:   workspace.KindHTTP,
+		Name:   "未命名请求",
+		Method: "GET",
+	}
+	if kind == modeWS {
+		model.Kind = workspace.KindWebSocket
+		model.Name = "未命名 WebSocket"
+		model.Method = "WS"
+	}
+	return requestFromModel(model)
 }
 
-func newScratchWS(id string) *request {
-	return newWSRequest(id, "未命名 WebSocket", "", []kvSeed{{enabled: true}}, "", nil)
+func bodyModeFromWorkspace(mode workspace.BodyMode) string {
+	switch mode {
+	case workspace.BodyJSON:
+		return bodyJSON
+	case workspace.BodyText:
+		return bodyText
+	default:
+		return bodyNone
+	}
+}
+
+func bodyModeToWorkspace(mode string) workspace.BodyMode {
+	switch mode {
+	case bodyJSON:
+		return workspace.BodyJSON
+	case bodyText:
+		return workspace.BodyText
+	default:
+		return workspace.BodyNone
+	}
+}
+
+type environment struct {
+	id        string
+	name      string
+	variables []workspace.Variable
+}
+
+func environmentFromModel(m workspace.Environment) *environment {
+	return &environment{
+		id:        m.ID,
+		name:      m.Name,
+		variables: append([]workspace.Variable(nil), m.Variables...),
+	}
+}
+
+func (e *environment) toWorkspace() workspace.Environment {
+	return workspace.Environment{
+		ID:        e.id,
+		Name:      e.name,
+		Variables: append([]workspace.Variable(nil), e.variables...),
+	}
 }
 
 type wsDirection int
@@ -262,13 +370,18 @@ type historyEntry struct {
 
 type treeNode struct {
 	id       string
+	kind     nodeKind
 	name     string
 	request  *request
 	children []*treeNode
 }
 
 func requestNode(req *request) *treeNode {
-	return &treeNode{id: req.id, name: req.name, request: req}
+	return &treeNode{id: req.id, kind: nodeRequest, name: req.name, request: req}
+}
+
+func containerNode(kind nodeKind, id, name string) *treeNode {
+	return &treeNode{id: id, kind: kind, name: name}
 }
 
 func matchesRequest(req *request, query string) bool {

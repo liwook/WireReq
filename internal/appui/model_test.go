@@ -1,9 +1,97 @@
 package appui
 
 import (
+	"reflect"
 	"slices"
 	"testing"
+
+	"github.com/liwook/WireReq/internal/workspace"
 )
+
+func TestKVListRoundTrip(t *testing.T) {
+	list := newKVList("test", []workspace.KV{
+		{Enabled: true, Key: "one", Value: "1"},
+		{Enabled: false, Key: "two", Value: "2"},
+	})
+	if got := len(list.rows.Peek()); got != 2 {
+		t.Fatalf("initial rows = %d, want 2", got)
+	}
+	list.add()
+	rows := list.rows.Peek()
+	if len(rows) != 3 {
+		t.Fatalf("rows after add = %d, want 3", len(rows))
+	}
+	if rows[2].id == rows[0].id || rows[2].id == rows[1].id {
+		t.Errorf("added row id %q is not unique", rows[2].id)
+	}
+	list.remove(rows[1].id)
+
+	got := list.toWorkspace()
+	want := []workspace.KV{
+		{Enabled: true, Key: "one", Value: "1"},
+		{Enabled: true, Key: "", Value: ""},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("toWorkspace = %+v, want %+v", got, want)
+	}
+}
+
+func TestRequestModelRoundTrip(t *testing.T) {
+	var source workspace.Request
+	fixture := testWorkspaceData()
+	for _, folder := range fixture.Collections[0].Folders {
+		for _, req := range folder.Requests {
+			if req.ID == testLoginID {
+				source = req
+			}
+		}
+	}
+	if source.ID == "" {
+		t.Fatal("login fixture request not found")
+	}
+
+	req := requestFromModel(source)
+	if req.name != "登录" || req.method.Peek() != "POST" || req.url.Peek() != source.URL {
+		t.Errorf("runtime request = %s %s %s", req.name, req.method.Peek(), req.url.Peek())
+	}
+	if len(req.variants) != 2 || req.selected.Peek() == nil || req.selected.Peek().status != 200 {
+		t.Errorf("runtime variants were not loaded")
+	}
+	if got := req.body.Buffer.String(); got != source.Body.Text {
+		t.Errorf("body = %q, want %q", got, source.Body.Text)
+	}
+
+	req.method.Set("PUT")
+	req.url.Set("https://api.example.com/v2/login")
+	req.body.Buffer.Reset("{\n  \"changed\": true\n}")
+	got := req.toWorkspace()
+	if got.Method != "PUT" || got.URL != "https://api.example.com/v2/login" {
+		t.Errorf("changed request = %s %s", got.Method, got.URL)
+	}
+	if got.Body.Text != "{\n  \"changed\": true\n}" || got.Body.Mode != workspace.BodyJSON {
+		t.Errorf("changed body = %+v", got.Body)
+	}
+	if !reflect.DeepEqual(got.QueryParams, source.QueryParams) {
+		t.Errorf("query params = %+v, want %+v", got.QueryParams, source.QueryParams)
+	}
+	if len(got.ResponseVariants) != 2 || got.ResponseVariants[1].Status != 401 {
+		t.Errorf("variants = %+v", got.ResponseVariants)
+	}
+}
+
+func TestNewEmptyRequest(t *testing.T) {
+	http := newEmptyRequest(modeHTTP)
+	if http.kind != modeHTTP || http.name != "未命名请求" || http.method.Peek() != "GET" {
+		t.Errorf("http defaults = %+v", http)
+	}
+	if len(http.variants) != 0 || http.selected.Peek() != nil {
+		t.Error("new HTTP request should not have saved response variants")
+	}
+	ws := newEmptyRequest(modeWS)
+	if ws.kind != modeWS || ws.name != "未命名 WebSocket" || ws.method.Peek() != "WS" {
+		t.Errorf("ws defaults = %+v", ws)
+	}
+}
 
 func requestIDs(nodes []*treeNode) []string {
 	var ids []string
@@ -22,93 +110,34 @@ func requestIDs(nodes []*treeNode) []string {
 }
 
 func TestFilterTree(t *testing.T) {
-	collections, _, _, _, _, _ := newDemoWorkspace()
-
+	collections, _, _ := buildRuntimeWorkspace(testWorkspaceData().Collections)
 	all := requestIDs(filterTree(collections, ""))
 	if len(all) != 5 {
 		t.Fatalf("unfiltered tree has %d requests, want 5", len(all))
 	}
-
 	orders := requestIDs(filterTree(collections, "订单"))
-	if !slices.Equal(orders, []string{"req-orders"}) {
-		t.Fatalf("订单 filter = %v, want [req-orders]", orders)
+	if !slices.Equal(orders, []string{testOrdersID}) {
+		t.Fatalf("订单 filter = %v, want [%s]", orders, testOrdersID)
 	}
-
 	ws := requestIDs(filterTree(collections, "websocket"))
-	if !slices.Equal(ws, []string{"req-ws-notify"}) {
-		t.Fatalf("websocket filter = %v, want [req-ws-notify]", ws)
+	if !slices.Equal(ws, []string{testWSID}) {
+		t.Fatalf("websocket filter = %v, want [%s]", ws, testWSID)
 	}
-
 	if got := filterTree(collections, "no-such-request"); len(got) != 0 {
 		t.Fatalf("empty filter returned %d roots", len(got))
 	}
 }
 
 func TestFilterHistory(t *testing.T) {
-	_, _, history, _, _, _ := newDemoWorkspace()
-	if got := len(filterHistory(history, "")); got != len(history) {
-		t.Fatalf("unfiltered history = %d, want %d", got, len(history))
+	entries := []*historyEntry{
+		{id: "1", method: "GET", name: "获取用户", url: "https://api.example.com/users"},
+		{id: "2", method: "POST", name: "订单列表", url: "https://api.example.com/orders"},
 	}
-	filtered := filterHistory(history, "GET")
-	if len(filtered) != 2 {
-		t.Fatalf("GET history = %d entries, want 2", len(filtered))
+	if got := len(filterHistory(entries, "")); got != 2 {
+		t.Fatalf("unfiltered history = %d, want 2", got)
 	}
-	for _, entry := range filtered {
-		if entry.method != "GET" {
-			t.Errorf("GET filter returned %+v", entry)
-		}
-	}
-}
-
-func TestKVListAddAndRemove(t *testing.T) {
-	list := newKVList("test", []kvSeed{
-		seed("one", "1"),
-		{key: "two", value: "2"},
-	})
-	if got := len(list.rows.Peek()); got != 2 {
-		t.Fatalf("initial rows = %d, want 2", got)
-	}
-	if list.rows.Peek()[0].enabled.Peek() != true {
-		t.Error("seed rows should be enabled")
-	}
-	if list.rows.Peek()[1].enabled.Peek() != false {
-		t.Error("disabled seed row was enabled")
-	}
-
-	list.add()
-	rows := list.rows.Peek()
-	if len(rows) != 3 {
-		t.Fatalf("rows after add = %d, want 3", len(rows))
-	}
-	added := rows[2]
-	if added.id == rows[0].id || added.id == rows[1].id {
-		t.Errorf("added row id %q is not unique", added.id)
-	}
-	if added.key.Peek() != "" || added.value.Peek() != "" || !added.enabled.Peek() {
-		t.Errorf("new row defaults = %+v", added)
-	}
-
-	list.remove(rows[1].id)
-	rows = list.rows.Peek()
-	if got := len(rows); got != 2 {
-		t.Fatalf("rows after remove = %d, want 2", got)
-	}
-	if rows[0].key.Peek() != "one" || rows[1].key.Peek() != "" {
-		t.Errorf("remove left wrong rows: %+v", rows)
-	}
-}
-
-func TestScratchRequestDefaults(t *testing.T) {
-	http := newScratchHTTP("scratch-http")
-	if http.kind != modeHTTP || http.name != "未命名请求" || http.method.Peek() != "GET" {
-		t.Errorf("http scratch defaults = %+v", http)
-	}
-	if len(http.variants) != 0 || http.selected.Peek() != nil {
-		t.Error("new HTTP request should not have saved response variants")
-	}
-
-	ws := newScratchWS("scratch-ws")
-	if ws.kind != modeWS || ws.method.Peek() != "WS" {
-		t.Errorf("ws scratch defaults = %+v", ws)
+	filtered := filterHistory(entries, "GET")
+	if len(filtered) != 1 || filtered[0].id != "1" {
+		t.Fatalf("GET history = %+v", filtered)
 	}
 }

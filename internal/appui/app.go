@@ -1,11 +1,13 @@
 package appui
 
 import (
-	"fmt"
+	"errors"
 	"slices"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/liwook/WireReq/internal/store"
+	"github.com/liwook/WireReq/internal/workspace"
 )
 
 const (
@@ -17,10 +19,17 @@ const (
 	sidebarWidthDefault  = 264
 )
 
-var environmentOptions = []string{"dev", "staging", "prod"}
+// Options configures the desktop app. DataDir is the directory where the
+// workspace and its backup live; main passes MyGo's PathUserData.
+type Options struct {
+	DataDir string
+}
 
-// App holds the demo workspace and the UI-only state for the M1 preview.
+// App holds the persisted workspace state and the UI-only state of the
+// window.
 type App struct {
+	store *store.Store
+
 	mode          *ui.Signal[int]
 	sidebarTab    *ui.Signal[int]
 	query         *ui.Signal[string]
@@ -31,7 +40,9 @@ type App struct {
 
 	collections  []*treeNode
 	requests     map[string]*request
+	environments []*environment
 	history      []*historyEntry
+	treeRev      *ui.Signal[int]
 	treeSelected *ui.Signal[string]
 	treeExpanded *ui.Set[string]
 
@@ -46,45 +57,175 @@ type App struct {
 	filteredTree    *ui.Memo[[]*treeNode]
 	filteredHistory *ui.Memo[[]*historyEntry]
 
-	nextScratch int
+	lastSaved     string
+	lastSaveError string
 }
 
-// New builds the M1 preview using in-memory sample data. No request is sent
-// and nothing is persisted in this milestone.
-func New() *App {
-	collections, requests, history, initialHTTP, initialWS, expanded := newDemoWorkspace()
+// New opens the workspace under opts.DataDir. On first launch it creates a
+// default collection and the dev environment; a damaged workspace is
+// recovered from its backup by the store.
+func New(opts Options) (*App, error) {
+	if opts.DataDir == "" {
+		return nil, errors.New("appui: the data directory is empty")
+	}
+	st, err := store.Open(opts.DataDir)
+	if err != nil {
+		return nil, err
+	}
+	loaded, err := st.Load()
+	if err != nil {
+		return nil, err
+	}
+
+	ws := loaded.Workspace
+	needsSave := false
+	if !loaded.Found {
+		ws = defaultWorkspace()
+		needsSave = true
+	}
+	if len(ws.Collections) == 0 {
+		ws.Collections = []workspace.Collection{{
+			ID:   workspace.NewID("col"),
+			Name: "默认集合",
+		}}
+		needsSave = true
+	}
+	if len(ws.Environments) == 0 {
+		id := workspace.NewID("env")
+		ws.Environments = []workspace.Environment{{ID: id, Name: "dev"}}
+		ws.ActiveEnvironment = id
+		needsSave = true
+	}
+	activeEnv := ws.ActiveEnvironment
+	if _, ok := findEnvironment(ws.Environments, activeEnv); !ok {
+		activeEnv = ws.Environments[0].ID
+		ws.ActiveEnvironment = activeEnv
+		needsSave = true
+	}
+	if loaded.Recovered {
+		needsSave = true
+	}
+	if needsSave {
+		if err := st.Save(ws); err != nil {
+			return nil, err
+		}
+	}
+
+	collections, requests, expanded := buildRuntimeWorkspace(ws.Collections)
+	environments := buildRuntimeEnvironments(ws.Environments)
 
 	a := &App{
+		store:         st,
 		mode:          ui.NewSignal(modeHTTP),
 		sidebarTab:    ui.NewSignal(sidebarCollections),
 		query:         ui.NewSignal(""),
-		env:           ui.NewSignal("dev"),
+		env:           ui.NewSignal(activeEnv),
 		sidebarWidth:  ui.NewSignal[float32](sidebarWidthDefault),
 		requestHeight: ui.NewSignal[float32](requestHeightDefault),
 		variantWidth:  ui.NewSignal[float32](variantWidthDefault),
 		collections:   collections,
 		requests:      requests,
-		history:       history,
+		environments:  environments,
+		treeRev:       ui.NewSignal(0),
 		treeExpanded:  ui.NewSet(expanded...),
 	}
 
-	a.treeSelected = ui.NewSignal(initialHTTP[0].id)
-	a.httpTabs = ui.NewSignalFunc(initialHTTP, nil)
+	a.treeSelected = ui.NewSignal("")
+	a.httpTabs = ui.NewSignalFunc([]*request{}, nil)
 	a.httpSelected = ui.NewSignal(0)
-	a.wsTabs = ui.NewSignalFunc(initialWS, nil)
+	a.wsTabs = ui.NewSignalFunc([]*request{}, nil)
 	a.wsSelected = ui.NewSignal(0)
 
 	a.httpActive = activeTab(a.httpTabs, a.httpSelected)
 	a.wsActive = activeTab(a.wsTabs, a.wsSelected)
 
 	a.filteredTree = ui.NewMemoFunc(func() []*treeNode {
+		_ = a.treeRev.Get()
 		return filterTree(a.collections, a.query.Get())
 	}, nil)
 	a.filteredHistory = ui.NewMemoFunc(func() []*historyEntry {
 		return filterHistory(a.history, a.query.Get())
 	}, nil)
 
-	return a
+	a.lastSaved = a.snapshotJSON()
+	return a, nil
+}
+
+func defaultWorkspace() workspace.Workspace {
+	envID := workspace.NewID("env")
+	return workspace.Workspace{
+		SchemaVersion: workspace.SchemaVersion,
+		Collections: []workspace.Collection{{
+			ID:   workspace.NewID("col"),
+			Name: "默认集合",
+		}},
+		Environments: []workspace.Environment{{
+			ID:   envID,
+			Name: "dev",
+		}},
+		ActiveEnvironment: envID,
+	}
+}
+
+func findEnvironment(environments []workspace.Environment, id string) (workspace.Environment, bool) {
+	for _, env := range environments {
+		if env.ID == id {
+			return env, true
+		}
+	}
+	return workspace.Environment{}, false
+}
+
+func buildRuntimeEnvironments(values []workspace.Environment) []*environment {
+	out := make([]*environment, 0, len(values))
+	for _, value := range values {
+		out = append(out, environmentFromModel(value))
+	}
+	return out
+}
+
+func buildRuntimeWorkspace(collections []workspace.Collection) ([]*treeNode, map[string]*request, []string) {
+	requests := make(map[string]*request)
+	var roots []*treeNode
+	var expanded []string
+	for _, col := range collections {
+		collection := containerNode(nodeCollection, col.ID, col.Name)
+		expanded = append(expanded, col.ID)
+		for _, folder := range col.Folders {
+			node := containerNode(nodeFolder, folder.ID, folder.Name)
+			expanded = append(expanded, folder.ID)
+			for _, value := range folder.Requests {
+				req := requestFromModel(value)
+				requests[req.id] = req
+				node.children = append(node.children, requestNode(req))
+			}
+			collection.children = append(collection.children, node)
+		}
+		for _, value := range col.Requests {
+			req := requestFromModel(value)
+			requests[req.id] = req
+			collection.children = append(collection.children, requestNode(req))
+		}
+		roots = append(roots, collection)
+	}
+	return roots, requests, expanded
+}
+
+func (a *App) environmentIDs() []string {
+	ids := make([]string, 0, len(a.environments))
+	for _, env := range a.environments {
+		ids = append(ids, env.id)
+	}
+	return ids
+}
+
+func (a *App) environmentName(id string) string {
+	for _, env := range a.environments {
+		if env.id == id {
+			return env.name
+		}
+	}
+	return id
 }
 
 func activeTab(tabs *ui.Signal[[]*request], selected *ui.Signal[int]) *ui.Memo[*request] {
@@ -101,6 +242,7 @@ func activeTab(tabs *ui.Signal[[]*request], selected *ui.Signal[int]) *ui.Memo[*
 // View returns the content of the window. It is called once for the window.
 func (a *App) View() {
 	a.installWatchers()
+	a.installAutosave()
 
 	ui.Column().Style(rootStyle).Children(func() {
 		ui.Split(a.sidebarWidth, a.sidebar, a.workbench).
@@ -175,28 +317,19 @@ func (a *App) openRequest(req *request) {
 	}
 }
 
-// newScratch opens a new unsaved request tab in the given mode. Scratch tabs
-// are not part of the collection tree and are not persisted.
-func (a *App) newScratch(mode int) {
-	a.nextScratch++
-	id := fmt.Sprintf("scratch-%d", a.nextScratch)
-	var req *request
-	if mode == modeHTTP {
-		req = newScratchHTTP(id)
-	} else {
-		req = newScratchWS(id)
+// newRequest creates a persisted request in the first collection and opens it.
+func (a *App) newRequest(mode int) {
+	req := newEmptyRequest(mode)
+	if len(a.collections) == 0 {
+		collection := containerNode(nodeCollection, workspace.NewID("col"), "默认集合")
+		a.collections = append(a.collections, collection)
 	}
-
-	tabs, selected := a.tabsForMode(mode)
-	list := append(slices.Clone(tabs.Peek()), req)
-	tabs.Set(list)
-	selected.Set(len(list) - 1)
-	if a.mode.Peek() != mode {
-		a.mode.Set(mode)
-	}
-	if a.treeSelected.Peek() != "" {
-		a.treeSelected.Set("")
-	}
+	collection := a.collections[0]
+	collection.children = append(collection.children, requestNode(req))
+	a.requests[req.id] = req
+	a.treeExpanded.Add(collection.id)
+	a.treeRev.Update(func(n int) int { return n + 1 })
+	a.openRequest(req)
 }
 
 func (a *App) closeTab(mode, index int) {
