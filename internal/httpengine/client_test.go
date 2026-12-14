@@ -2,10 +2,12 @@ package httpengine
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -186,6 +188,147 @@ func TestHostHeader(t *testing.T) {
 	defer mu.Unlock()
 	if gotHost != "api.example.test" {
 		t.Errorf("Host = %q, want api.example.test", gotHost)
+	}
+}
+
+func TestAuthentication(t *testing.T) {
+	type capture struct {
+		header http.Header
+		query  url.Values
+	}
+	cases := []struct {
+		name              string
+		auth              workspace.Auth
+		wantHeader        string
+		wantHeaderValue   string
+		wantQueryKey      string
+		wantQueryValue    string
+		wantMissingHeader string
+	}{
+		{
+			name:            "bearer",
+			auth:            workspace.Auth{Type: workspace.AuthBearer, Token: workspace.SensitiveValue{Value: "token-123"}},
+			wantHeader:      "Authorization",
+			wantHeaderValue: "Bearer token-123",
+		},
+		{
+			name:            "basic",
+			auth:            workspace.Auth{Type: workspace.AuthBasic, Username: "Ada", Password: workspace.SensitiveValue{Value: "s3cret"}},
+			wantHeader:      "Authorization",
+			wantHeaderValue: "Basic " + base64.StdEncoding.EncodeToString([]byte("Ada:s3cret")),
+		},
+		{
+			name:            "api key header",
+			auth:            workspace.Auth{Type: workspace.AuthAPIKey, APIKeyName: "X-API-Key", APIKeyValue: workspace.SensitiveValue{Value: "key-123"}, APIKeyIn: workspace.APIKeyHeader},
+			wantHeader:      "X-API-Key",
+			wantHeaderValue: "key-123",
+		},
+		{
+			name:              "api key query",
+			auth:              workspace.Auth{Type: workspace.AuthAPIKey, APIKeyName: "api_key", APIKeyValue: workspace.SensitiveValue{Value: "key 123"}, APIKeyIn: workspace.APIKeyQuery},
+			wantQueryKey:      "api_key",
+			wantQueryValue:    "key 123",
+			wantMissingHeader: "X-API-Key",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			captured := make(chan capture, 1)
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				captured <- capture{header: r.Header.Clone(), query: r.URL.Query()}
+				_, _ = w.Write([]byte("ok"))
+			}))
+			t.Cleanup(server.Close)
+			spec := httpRequest("GET", server.URL+"/?existing=1")
+			spec.Auth = tc.auth
+			if _, err := New(Options{}).Do(context.Background(), spec); err != nil {
+				t.Fatal(err)
+			}
+			got := <-captured
+			if got.query.Get("existing") != "1" {
+				t.Errorf("existing query parameter was lost: %v", got.query)
+			}
+			if tc.wantHeader != "" {
+				if value := got.header.Get(tc.wantHeader); value != tc.wantHeaderValue {
+					t.Errorf("%s = %q, want %q", tc.wantHeader, value, tc.wantHeaderValue)
+				}
+			}
+			if tc.wantQueryKey != "" {
+				if value := got.query.Get(tc.wantQueryKey); value != tc.wantQueryValue {
+					t.Errorf("%s = %q, want %q", tc.wantQueryKey, value, tc.wantQueryValue)
+				}
+			}
+			if tc.wantMissingHeader != "" && got.header.Get(tc.wantMissingHeader) != "" {
+				t.Errorf("%s should not be set when the API key is in the query", tc.wantMissingHeader)
+			}
+		})
+	}
+}
+
+func TestAuthValidationErrors(t *testing.T) {
+	cases := []struct {
+		name    string
+		auth    workspace.Auth
+		wantErr error
+	}{
+		{
+			name:    "empty bearer token",
+			auth:    workspace.Auth{Type: workspace.AuthBearer},
+			wantErr: ErrIncompleteAuth,
+		},
+		{
+			name:    "unresolved secret",
+			auth:    workspace.Auth{Type: workspace.AuthBearer, Token: workspace.SensitiveValue{SecretRef: "auth/req/token"}},
+			wantErr: ErrUnresolvedSecret,
+		},
+		{
+			name:    "empty basic username",
+			auth:    workspace.Auth{Type: workspace.AuthBasic, Password: workspace.SensitiveValue{Value: "secret"}},
+			wantErr: ErrIncompleteAuth,
+		},
+		{
+			name:    "empty API key name",
+			auth:    workspace.Auth{Type: workspace.AuthAPIKey, APIKeyValue: workspace.SensitiveValue{Value: "key"}},
+			wantErr: ErrIncompleteAuth,
+		},
+		{
+			name:    "empty API key value",
+			auth:    workspace.Auth{Type: workspace.AuthAPIKey, APIKeyName: "X-API-Key"},
+			wantErr: ErrIncompleteAuth,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			spec := httpRequest("GET", "http://example.test/")
+			spec.Auth = tc.auth
+			if _, err := New(Options{}).Do(context.Background(), spec); !errors.Is(err, tc.wantErr) {
+				t.Fatalf("error = %v, want %v", err, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestTransportErrorRedactsQuery(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	serverURL := server.URL
+	server.Close()
+
+	spec := httpRequest("GET", serverURL+"/?existing=1")
+	spec.Auth = workspace.Auth{
+		Type:        workspace.AuthAPIKey,
+		APIKeyName:  "api_key",
+		APIKeyValue: workspace.SensitiveValue{Value: "super-secret-token"},
+		APIKeyIn:    workspace.APIKeyQuery,
+	}
+	_, err := New(Options{Timeout: 2 * time.Second}).Do(context.Background(), spec)
+	if err == nil {
+		t.Fatal("request to a closed server succeeded")
+	}
+	if strings.Contains(err.Error(), "super-secret-token") {
+		t.Fatalf("transport error contains the API key: %v", err)
+	}
+	if strings.Contains(err.Error(), "existing=1") {
+		t.Fatalf("transport error contains the query string: %v", err)
 	}
 }
 
@@ -618,7 +761,7 @@ func TestRejectsUnsupportedInputs(t *testing.T) {
 		},
 		{
 			name:    "auth",
-			spec:    workspace.Request{Kind: workspace.KindHTTP, Method: "GET", URL: "http://example.test/", Auth: workspace.Auth{Type: workspace.AuthBearer}},
+			spec:    workspace.Request{Kind: workspace.KindHTTP, Method: "GET", URL: "http://example.test/", Auth: workspace.Auth{Type: workspace.AuthType("unknown")}},
 			wantErr: ErrUnsupportedAuth,
 		},
 		{

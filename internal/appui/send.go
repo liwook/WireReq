@@ -13,16 +13,63 @@ import (
 	"github.com/liwook/WireReq/internal/workspace"
 )
 
-// sendSpec prepares a request for the HTTP engine. Environment variables,
-// authentication, and full body modes are added in later milestones.
+// sendSpec prepares a request for the HTTP engine with credentials resolved
+// from the window's in-memory values. Environment variables are added in a
+// later milestone.
 func (a *App) sendSpec(req *request) (workspace.Request, error) {
 	if strings.TrimSpace(req.url.Peek()) == "" {
 		return workspace.Request{}, errors.New("请输入请求 URL")
 	}
-	if got := req.authType.Peek(); got != authNone {
-		return workspace.Request{}, fmt.Errorf("%s 鉴权将在 M2.9 接入", got)
+	auth, err := req.resolvedAuth()
+	if err != nil {
+		return workspace.Request{}, err
 	}
-	return req.toWorkspace(), nil
+	spec := req.toWorkspace()
+	spec.Auth = auth
+	return spec, nil
+}
+
+func (r *request) resolvedAuth() (workspace.Auth, error) {
+	switch r.authType.Peek() {
+	case "", authNone:
+		return workspace.Auth{Type: workspace.AuthNone}, nil
+	case authBearer:
+		token := r.authToken.Peek()
+		if strings.TrimSpace(token) == "" {
+			return workspace.Auth{}, errors.New("请输入 Bearer Token")
+		}
+		return workspace.Auth{
+			Type:  workspace.AuthBearer,
+			Token: workspace.SensitiveValue{Value: token},
+		}, nil
+	case authBasic:
+		username := r.authUsername.Peek()
+		if strings.TrimSpace(username) == "" {
+			return workspace.Auth{}, errors.New("请输入用户名")
+		}
+		return workspace.Auth{
+			Type:     workspace.AuthBasic,
+			Username: username,
+			Password: workspace.SensitiveValue{Value: r.authPassword.Peek()},
+		}, nil
+	case authAPIKey:
+		name := strings.TrimSpace(r.authAPIKeyName.Peek())
+		if name == "" {
+			return workspace.Auth{}, errors.New("请输入 API Key 名称")
+		}
+		value := r.authAPIKeyValue.Peek()
+		if strings.TrimSpace(value) == "" {
+			return workspace.Auth{}, errors.New("请输入 API Key 值")
+		}
+		return workspace.Auth{
+			Type:        workspace.AuthAPIKey,
+			APIKeyName:  name,
+			APIKeyValue: workspace.SensitiveValue{Value: value},
+			APIKeyIn:    apiKeyLocationToWorkspace(r.authAPIKeyIn.Peek()),
+		}, nil
+	default:
+		return workspace.Auth{}, fmt.Errorf("未知的鉴权类型：%s", r.authType.Peek())
+	}
 }
 
 // sendRequest sends the request off the UI thread. It must be called from a

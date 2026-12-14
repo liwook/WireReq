@@ -26,8 +26,12 @@ const (
 	multipartText = "text"
 	multipartFile = "file"
 
-	authNone   = "无鉴权"
-	authBearer = "Bearer Token"
+	authNone     = "无鉴权"
+	authBearer   = "Bearer Token"
+	authBasic    = "Basic Auth"
+	authAPIKey   = "API Key"
+	apiKeyHeader = "header"
+	apiKeyQuery  = "query"
 )
 
 type nodeKind uint8
@@ -283,18 +287,23 @@ type request struct {
 	params  *kvList
 	headers *kvList
 
-	section    *ui.Signal[int]
-	paramsTab  *ui.Signal[int]
-	pathParams *kvList
-	bodyMode   *ui.Signal[string]
-	body       *editor.State
-	form       *kvList
-	multipart  *multipartList
-	binaryPath *ui.Signal[string]
-	authType   *ui.Signal[string]
-	authValue  *ui.Signal[string]
-	authError  *ui.Signal[string]
-	authTimer  func()
+	section         *ui.Signal[int]
+	paramsTab       *ui.Signal[int]
+	pathParams      *kvList
+	bodyMode        *ui.Signal[string]
+	body            *editor.State
+	form            *kvList
+	multipart       *multipartList
+	binaryPath      *ui.Signal[string]
+	authType        *ui.Signal[string]
+	authToken       *ui.Signal[string]
+	authUsername    *ui.Signal[string]
+	authPassword    *ui.Signal[string]
+	authAPIKeyName  *ui.Signal[string]
+	authAPIKeyValue *ui.Signal[string]
+	authAPIKeyIn    *ui.Signal[string]
+	authError       *ui.Signal[string]
+	authTimer       func()
 
 	variants    []*responseVariant
 	selected    *ui.Signal[*responseVariant]
@@ -341,33 +350,38 @@ func requestFromModel(m workspace.Request) *request {
 		bodyBuf.SetLanguage(editor.LanguageNamed("JSON"))
 	}
 	req := &request{
-		id:          m.ID,
-		kind:        kind,
-		name:        ui.NewSignal(name),
-		method:      ui.NewSignal(method),
-		url:         ui.NewSignal(m.URL),
-		params:      newKVList(m.ID+"-param", m.QueryParams),
-		headers:     newKVList(m.ID+"-header", m.Headers),
-		section:     ui.NewSignal(0),
-		paramsTab:   ui.NewSignal(0),
-		pathParams:  newKVList(m.ID+"-path", m.PathParams),
-		bodyMode:    ui.NewSignal(bodyMode),
-		body:        &editor.State{Buffer: bodyBuf, SoftWrap: true, Label: "请求正文"},
-		form:        newKVList(m.ID+"-form", m.Body.Form),
-		multipart:   newMultipartList(m.ID+"-multipart", m.Body.Multipart),
-		binaryPath:  ui.NewSignal(m.Body.FilePath),
-		authType:    ui.NewSignal(authTypeFromWorkspace(m.Auth.Type)),
-		authValue:   ui.NewSignal(m.Auth.Token.Value),
-		authError:   ui.NewSignal(""),
-		responseTab: ui.NewSignal(0),
-		live:        ui.NewSignal[*responseVariant](nil),
-		sending:     ui.NewSignal(false),
-		sendErr:     ui.NewSignal(""),
-		showLive:    ui.NewSignal(false),
-		wsSection:   ui.NewSignal(0),
-		subprotocol: ui.NewSignal(m.Subprotocol),
-		compose:     ui.NewSignal(""),
-		composeType: ui.NewSignal("文本"),
+		id:              m.ID,
+		kind:            kind,
+		name:            ui.NewSignal(name),
+		method:          ui.NewSignal(method),
+		url:             ui.NewSignal(m.URL),
+		params:          newKVList(m.ID+"-param", m.QueryParams),
+		headers:         newKVList(m.ID+"-header", m.Headers),
+		section:         ui.NewSignal(0),
+		paramsTab:       ui.NewSignal(0),
+		pathParams:      newKVList(m.ID+"-path", m.PathParams),
+		bodyMode:        ui.NewSignal(bodyMode),
+		body:            &editor.State{Buffer: bodyBuf, SoftWrap: true, Label: "请求正文"},
+		form:            newKVList(m.ID+"-form", m.Body.Form),
+		multipart:       newMultipartList(m.ID+"-multipart", m.Body.Multipart),
+		binaryPath:      ui.NewSignal(m.Body.FilePath),
+		authType:        ui.NewSignal(authTypeFromWorkspace(m.Auth.Type)),
+		authToken:       ui.NewSignal(m.Auth.Token.Value),
+		authUsername:    ui.NewSignal(m.Auth.Username),
+		authPassword:    ui.NewSignal(m.Auth.Password.Value),
+		authAPIKeyName:  ui.NewSignal(m.Auth.APIKeyName),
+		authAPIKeyValue: ui.NewSignal(m.Auth.APIKeyValue.Value),
+		authAPIKeyIn:    ui.NewSignal(apiKeyLocationFromWorkspace(m.Auth.APIKeyIn)),
+		authError:       ui.NewSignal(""),
+		responseTab:     ui.NewSignal(0),
+		live:            ui.NewSignal[*responseVariant](nil),
+		sending:         ui.NewSignal(false),
+		sendErr:         ui.NewSignal(""),
+		showLive:        ui.NewSignal(false),
+		wsSection:       ui.NewSignal(0),
+		subprotocol:     ui.NewSignal(m.Subprotocol),
+		compose:         ui.NewSignal(""),
+		composeType:     ui.NewSignal("文本"),
 	}
 	if kind == modeWS {
 		req.bodyMode.Set(bodyNone)
@@ -405,16 +419,8 @@ func (r *request) toWorkspace() workspace.Request {
 			Multipart: r.multipart.toWorkspace(),
 			FilePath:  r.binaryPath.Get(),
 		},
-		Auth:        workspace.Auth{Type: authTypeToWorkspace(r.authType.Get())},
+		Auth:        r.toWorkspaceAuth(),
 		Subprotocol: r.subprotocol.Get(),
-	}
-	if out.Auth.Type == workspace.AuthBearer {
-		value := r.authValue.Get()
-		if isSecretTemplate(value) {
-			out.Auth.Token.Value = value
-		} else {
-			out.Auth.Token.SecretRef = secrets.AuthKey(r.id, secrets.AuthTokenField)
-		}
 	}
 	for _, variant := range r.variants {
 		out.ResponseVariants = append(out.ResponseVariants, variant.toWorkspace())
@@ -438,17 +444,74 @@ func newEmptyRequest(kind int) *request {
 }
 
 func authTypeFromWorkspace(kind workspace.AuthType) string {
-	if kind == workspace.AuthBearer {
+	switch kind {
+	case workspace.AuthBearer:
 		return authBearer
+	case workspace.AuthBasic:
+		return authBasic
+	case workspace.AuthAPIKey:
+		return authAPIKey
+	default:
+		return authNone
 	}
-	return authNone
 }
 
 func authTypeToWorkspace(kind string) workspace.AuthType {
-	if kind == authBearer {
+	switch kind {
+	case authBearer:
 		return workspace.AuthBearer
+	case authBasic:
+		return workspace.AuthBasic
+	case authAPIKey:
+		return workspace.AuthAPIKey
+	default:
+		return workspace.AuthNone
 	}
-	return workspace.AuthNone
+}
+
+func apiKeyLocationFromWorkspace(location workspace.APIKeyLocation) string {
+	if location == workspace.APIKeyQuery {
+		return apiKeyQuery
+	}
+	return apiKeyHeader
+}
+
+func apiKeyLocationToWorkspace(location string) workspace.APIKeyLocation {
+	if location == apiKeyQuery {
+		return workspace.APIKeyQuery
+	}
+	return workspace.APIKeyHeader
+}
+
+func apiKeyLocationName(location string) string {
+	if location == apiKeyQuery {
+		return "查询参数"
+	}
+	return "请求头"
+}
+
+func (r *request) sensitiveAuthValue(field, value string) workspace.SensitiveValue {
+	if isSecretTemplate(value) {
+		return workspace.SensitiveValue{Value: value}
+	}
+	return workspace.SensitiveValue{SecretRef: secrets.AuthKey(r.id, field)}
+}
+
+func (r *request) toWorkspaceAuth() workspace.Auth {
+	kind := r.authType.Get()
+	out := workspace.Auth{Type: authTypeToWorkspace(kind)}
+	switch kind {
+	case authBearer:
+		out.Token = r.sensitiveAuthValue(secrets.AuthTokenField, r.authToken.Get())
+	case authBasic:
+		out.Username = r.authUsername.Get()
+		out.Password = r.sensitiveAuthValue(secrets.AuthPasswordField, r.authPassword.Get())
+	case authAPIKey:
+		out.APIKeyName = r.authAPIKeyName.Get()
+		out.APIKeyValue = r.sensitiveAuthValue(secrets.AuthAPIKeyField, r.authAPIKeyValue.Get())
+		out.APIKeyIn = apiKeyLocationToWorkspace(r.authAPIKeyIn.Get())
+	}
+	return out
 }
 
 func bodyModeFromWorkspace(mode workspace.BodyMode) string {

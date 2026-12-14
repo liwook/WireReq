@@ -13,6 +13,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/cookiejar"
+	"net/url"
 	"time"
 
 	"github.com/liwook/WireReq/internal/workspace"
@@ -31,9 +32,14 @@ var (
 	ErrMissingPathParam = errors.New("httpengine: missing path parameter")
 	// ErrUnsupportedBody reports a body mode this milestone cannot send yet.
 	ErrUnsupportedBody = errors.New("httpengine: unsupported body mode")
-	// ErrUnsupportedAuth reports an authentication type this milestone
-	// cannot apply yet.
+	// ErrUnsupportedAuth reports an authentication type the engine does not
+	// know.
 	ErrUnsupportedAuth = errors.New("httpengine: unsupported authentication")
+	// ErrIncompleteAuth reports an auth type without the fields it needs.
+	ErrIncompleteAuth = errors.New("httpengine: incomplete authentication")
+	// ErrUnresolvedSecret reports a secret reference in a request that should
+	// have been resolved by the caller before reaching the engine.
+	ErrUnresolvedSecret = errors.New("httpengine: unresolved secret")
 )
 
 // Options configures a Client.
@@ -113,9 +119,6 @@ func (c *Client) Do(ctx context.Context, spec workspace.Request) (*Response, err
 	if spec.Kind != "" && spec.Kind != workspace.KindHTTP {
 		return nil, fmt.Errorf("%w: %s", ErrNotHTTP, spec.Kind)
 	}
-	if spec.Auth.Type != "" && spec.Auth.Type != workspace.AuthNone {
-		return nil, fmt.Errorf("%w: %s", ErrUnsupportedAuth, spec.Auth.Type)
-	}
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -146,7 +149,7 @@ func (c *Client) Do(ctx context.Context, spec workspace.Request) (*Response, err
 	started := time.Now()
 	resp, err := httpClient.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("httpengine: send request: %w", err)
+		return nil, fmt.Errorf("httpengine: send request: %w", sanitizeTransportError(err))
 	}
 	defer resp.Body.Close()
 
@@ -166,4 +169,24 @@ func (c *Client) Do(ctx context.Context, spec workspace.Request) (*Response, err
 		FinalURL:   resp.Request.URL.String(),
 		Redirects:  redirects,
 	}, nil
+}
+
+// sanitizeTransportError drops query strings and fragments from transport
+// errors, since an API key may be carried in the query. The error chain stays
+// intact for errors.Is and errors.As.
+func sanitizeTransportError(err error) error {
+	uerr, ok := err.(*url.Error)
+	if !ok {
+		return err
+	}
+	clean := *uerr
+	if parsed, parseErr := url.Parse(uerr.URL); parseErr == nil {
+		parsed.RawQuery = ""
+		parsed.Fragment = ""
+		clean.URL = parsed.String()
+	} else {
+		clean.URL = ""
+	}
+	clean.Err = sanitizeTransportError(uerr.Err)
+	return &clean
 }

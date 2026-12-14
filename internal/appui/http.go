@@ -190,31 +190,74 @@ func (a *App) httpAuthPanel(req *request) ui.Element {
 	panel.Children(func() {
 		ui.Row().Style(authRowStyle).Children(func() {
 			ui.Text("鉴权类型").Style(bodyModeLabelStyle)
-			ui.Select(req.authType, []string{authNone, authBearer}).
+			ui.Select(req.authType, []string{authNone, authBearer, authBasic, authAPIKey}).
 				OnChange(func() { a.authTypeChanged(req) }).
 				Label("鉴权类型").Style(authTypeStyle)
 		})
-		ui.Show(func() bool { return req.authType.Get() == authBearer },
-			func() {
-				ui.Column().Style(fieldStackStyle).Children(func() {
-					ui.Text("Token").Style(fieldLabelStyle)
-					input := ui.TextInput(req.authValue)
-					input.OnChange(func() { a.authValueChanged(req) })
-					input.OnFocusLeave(func() { a.flushAuthSecret(req) })
-					input.Placeholder("输入 Token 或 {{token}}").
-						Password(true).
-						Label("Token").
-						Style(tokenInputStyle)
-					ui.Text("鉴权发送将在 M2.9 接入。").Style(paramsHintStyle)
-				})
-			},
-			func() {
+		ui.DynamicOn(func() string { return req.authType.Get() }, func(kind string) {
+			switch kind {
+			case authBearer:
+				a.bearerAuthFields(req)
+			case authBasic:
+				a.basicAuthFields(req)
+			case authAPIKey:
+				a.apiKeyAuthFields(req)
+			default:
 				ui.Text("当前请求不使用鉴权。").Style(bodyModeLabelStyle)
-			})
+			}
+		})
 		ui.Text(req.authError).Style(fieldErrorStyle).
 			Hidden(func() bool { return req.authError.Get() == "" })
 	})
 	return panel
+}
+
+func (a *App) bearerAuthFields(req *request) {
+	ui.Column().Style(fieldStackStyle).Children(func() {
+		ui.Text("Token").Style(fieldLabelStyle)
+		input := ui.TextInput(req.authToken)
+		input.OnChange(func() { a.authSecretChanged(req) })
+		input.OnFocusLeave(func() { a.flushAuthSecrets(req) })
+		input.Placeholder("输入 Token 或 {{token}}").
+			Password(true).
+			Label("Token").
+			Style(tokenInputStyle)
+	})
+}
+
+func (a *App) basicAuthFields(req *request) {
+	ui.Column().Style(fieldStackStyle).Children(func() {
+		ui.Text("用户名").Style(fieldLabelStyle)
+		ui.TextInput(req.authUsername).Placeholder("输入用户名").
+			Label("用户名").Style(s.Width(400), s.MaxWidth(s.Fill))
+		ui.Text("密码").Style(fieldLabelStyle)
+		password := ui.TextInput(req.authPassword)
+		password.OnChange(func() { a.authSecretChanged(req) })
+		password.OnFocusLeave(func() { a.flushAuthSecrets(req) })
+		password.Placeholder("输入密码").
+			Password(true).
+			Label("密码").
+			Style(s.Width(400), s.MaxWidth(s.Fill))
+	})
+}
+
+func (a *App) apiKeyAuthFields(req *request) {
+	ui.Column().Style(fieldStackStyle).Children(func() {
+		ui.Text("API Key 名称").Style(fieldLabelStyle)
+		ui.TextInput(req.authAPIKeyName).Placeholder("例如 X-API-Key").
+			Label("API Key 名称").Style(s.Width(400), s.MaxWidth(s.Fill))
+		ui.Text("API Key 值").Style(fieldLabelStyle)
+		value := ui.TextInput(req.authAPIKeyValue)
+		value.OnChange(func() { a.authSecretChanged(req) })
+		value.OnFocusLeave(func() { a.flushAuthSecrets(req) })
+		value.Placeholder("输入 API Key").
+			Password(true).
+			Label("API Key 值").
+			Style(s.Width(400), s.MaxWidth(s.Fill))
+		ui.Text("发送位置").Style(fieldLabelStyle)
+		ui.SelectNamed(req.authAPIKeyIn, []string{apiKeyHeader, apiKeyQuery}, apiKeyLocationName).
+			Label("发送位置").Style(s.Width(180), s.MinWidth(0))
+	})
 }
 
 type responseViewKind uint8

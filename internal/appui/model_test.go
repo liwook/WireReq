@@ -137,18 +137,121 @@ func TestAuthModelMapping(t *testing.T) {
 		},
 	}
 	req := requestFromModel(source)
-	if req.authType.Peek() != authBearer || req.authValue.Peek() != "{{token}}" {
-		t.Fatalf("runtime auth = %q %q", req.authType.Peek(), req.authValue.Peek())
+	if req.authType.Peek() != authBearer || req.authToken.Peek() != "{{token}}" {
+		t.Fatalf("runtime auth = %q %q", req.authType.Peek(), req.authToken.Peek())
 	}
 	out := req.toWorkspace()
 	if out.Auth.Type != workspace.AuthBearer || out.Auth.Token.Value != "{{token}}" || out.Auth.Token.SecretRef != "" {
 		t.Fatalf("template auth = %+v", out.Auth)
 	}
 
-	req.authValue.Set("literal-secret")
+	req.authToken.Set("literal-secret")
 	out = req.toWorkspace()
 	if out.Auth.Token.Value != "" || out.Auth.Token.SecretRef != secrets.AuthKey("req-auth", secrets.AuthTokenField) {
 		t.Fatalf("literal auth = %+v", out.Auth)
+	}
+}
+
+func TestBasicAuthModelMapping(t *testing.T) {
+	source := workspace.Request{
+		ID:     "req-basic",
+		Kind:   workspace.KindHTTP,
+		Name:   "Basic auth",
+		Method: "GET",
+		URL:    "https://example.com/",
+		Auth: workspace.Auth{
+			Type:     workspace.AuthBasic,
+			Username: "Ada",
+			Password: workspace.SensitiveValue{Value: "{{password}}"},
+		},
+	}
+	req := requestFromModel(source)
+	if req.authType.Peek() != authBasic || req.authUsername.Peek() != "Ada" || req.authPassword.Peek() != "{{password}}" {
+		t.Fatalf("runtime auth = %q, %q, %q", req.authType.Peek(), req.authUsername.Peek(), req.authPassword.Peek())
+	}
+	out := req.toWorkspace().Auth
+	if out.Type != workspace.AuthBasic || out.Username != "Ada" || out.Password.Value != "{{password}}" || out.Password.SecretRef != "" {
+		t.Fatalf("template auth = %+v", out)
+	}
+
+	req.authPassword.Set("literal-password")
+	out = req.toWorkspace().Auth
+	if out.Password.Value != "" || out.Password.SecretRef != secrets.AuthKey("req-basic", secrets.AuthPasswordField) {
+		t.Fatalf("literal auth = %+v", out)
+	}
+}
+
+func TestAPIKeyAuthModelMapping(t *testing.T) {
+	source := workspace.Request{
+		ID:     "req-apikey",
+		Kind:   workspace.KindHTTP,
+		Name:   "API key",
+		Method: "GET",
+		URL:    "https://example.com/",
+		Auth: workspace.Auth{
+			Type:        workspace.AuthAPIKey,
+			APIKeyName:  "X-API-Key",
+			APIKeyValue: workspace.SensitiveValue{Value: "literal-key"},
+			APIKeyIn:    workspace.APIKeyQuery,
+		},
+	}
+	req := requestFromModel(source)
+	if req.authType.Peek() != authAPIKey || req.authAPIKeyName.Peek() != "X-API-Key" || req.authAPIKeyValue.Peek() != "literal-key" || req.authAPIKeyIn.Peek() != apiKeyQuery {
+		t.Fatalf("runtime auth = %q, %q, %q, %q", req.authType.Peek(), req.authAPIKeyName.Peek(), req.authAPIKeyValue.Peek(), req.authAPIKeyIn.Peek())
+	}
+	out := req.toWorkspace().Auth
+	if out.Type != workspace.AuthAPIKey || out.APIKeyName != "X-API-Key" || out.APIKeyIn != workspace.APIKeyQuery {
+		t.Fatalf("API key auth = %+v", out)
+	}
+	if out.APIKeyValue.Value != "" || out.APIKeyValue.SecretRef != secrets.AuthKey("req-apikey", secrets.AuthAPIKeyField) {
+		t.Fatalf("API key value = %+v", out.APIKeyValue)
+	}
+}
+
+func TestResolvedAuth(t *testing.T) {
+	req := requestFromModel(workspace.Request{ID: "req-auth", Kind: workspace.KindHTTP, Method: "GET", URL: "https://example.com/"})
+	auth, err := req.resolvedAuth()
+	if err != nil || auth.Type != workspace.AuthNone {
+		t.Fatalf("none auth = %+v, %v", auth, err)
+	}
+
+	req.authType.Set(authBearer)
+	req.authToken.Set("token-1")
+	auth, err = req.resolvedAuth()
+	if err != nil || auth.Type != workspace.AuthBearer || auth.Token.Value != "token-1" || auth.Token.SecretRef != "" {
+		t.Fatalf("bearer auth = %+v, %v", auth, err)
+	}
+
+	req.authType.Set(authBasic)
+	req.authUsername.Set("Ada")
+	req.authPassword.Set("secret")
+	auth, err = req.resolvedAuth()
+	if err != nil || auth.Type != workspace.AuthBasic || auth.Username != "Ada" || auth.Password.Value != "secret" || auth.Password.SecretRef != "" {
+		t.Fatalf("basic auth = %+v, %v", auth, err)
+	}
+
+	req.authType.Set(authAPIKey)
+	req.authAPIKeyName.Set("X-API-Key")
+	req.authAPIKeyValue.Set("key-1")
+	req.authAPIKeyIn.Set(apiKeyQuery)
+	auth, err = req.resolvedAuth()
+	if err != nil || auth.Type != workspace.AuthAPIKey || auth.APIKeyName != "X-API-Key" || auth.APIKeyValue.Value != "key-1" || auth.APIKeyIn != workspace.APIKeyQuery {
+		t.Fatalf("API key auth = %+v, %v", auth, err)
+	}
+
+	req.authAPIKeyValue.Set("")
+	if _, err := req.resolvedAuth(); err == nil {
+		t.Fatal("API key without a value resolved")
+	}
+	req.authType.Set(authBasic)
+	req.authUsername.Set("")
+	if _, err := req.resolvedAuth(); err == nil {
+		t.Fatal("basic auth without a username resolved")
+	}
+	req.authType.Set(authBearer)
+	req.authToken.Set("")
+	if _, err := req.resolvedAuth(); err == nil {
+		t.Fatal("bearer auth without a token resolved")
 	}
 }
 
@@ -162,6 +265,9 @@ func TestNewEmptyRequest(t *testing.T) {
 	}
 	if http.live.Peek() != nil || http.sending.Peek() || http.sendErr.Peek() != "" || http.showLive.Peek() {
 		t.Error("new HTTP request should start without a live response or send state")
+	}
+	if http.authAPIKeyIn.Peek() != apiKeyHeader {
+		t.Errorf("default API key location = %q, want header", http.authAPIKeyIn.Peek())
 	}
 	ws := newEmptyRequest(modeWS)
 	if ws.kind != modeWS || ws.name.Peek() != "未命名 WebSocket" || ws.method.Peek() != "WS" {

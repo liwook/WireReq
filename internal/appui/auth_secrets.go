@@ -15,7 +15,7 @@ const authSecretDebounce = 400 * time.Millisecond
 
 // secretTemplatePattern matches values made only of {{variable}} expressions.
 // Such values are configuration, not credentials, and stay in the workspace
-// file. A token with any literal text around the expression is a secret.
+// file. A secret with any literal text around the expression stays a secret.
 var secretTemplatePattern = regexp.MustCompile(`^\s*(?:\{\{[^{}]+\}\}\s*)+$`)
 
 func isSecretTemplate(value string) bool {
@@ -33,10 +33,22 @@ func (a *App) installSecretNotice() {
 func (a *App) loadAuthSecrets() {
 	failed := 0
 	for _, req := range a.requests {
-		if req.authType.Peek() != authBearer || req.authValue.Peek() != "" {
+		var field string
+		var target *ui.Signal[string]
+		switch req.authType.Peek() {
+		case authBearer:
+			field, target = secrets.AuthTokenField, req.authToken
+		case authBasic:
+			field, target = secrets.AuthPasswordField, req.authPassword
+		case authAPIKey:
+			field, target = secrets.AuthAPIKeyField, req.authAPIKeyValue
+		default:
 			continue
 		}
-		value, err := a.secretStore.Get(secrets.AuthKey(req.id, secrets.AuthTokenField))
+		if target.Peek() != "" {
+			continue
+		}
+		value, err := a.secretStore.Get(secrets.AuthKey(req.id, field))
 		switch {
 		case errors.Is(err, secrets.ErrNotFound):
 			req.authError.Set("")
@@ -44,7 +56,7 @@ func (a *App) loadAuthSecrets() {
 			req.authError.Set("读取凭据失败：" + err.Error())
 			failed++
 		default:
-			req.authValue.Set(value)
+			target.Set(value)
 			req.authError.Set("")
 		}
 	}
@@ -54,10 +66,10 @@ func (a *App) loadAuthSecrets() {
 }
 
 func (a *App) authTypeChanged(req *request) {
-	a.flushAuthSecret(req)
+	a.flushAuthSecrets(req)
 }
 
-func (a *App) authValueChanged(req *request) {
+func (a *App) authSecretChanged(req *request) {
 	if req.authTimer != nil {
 		req.authTimer()
 		req.authTimer = nil
@@ -65,20 +77,20 @@ func (a *App) authValueChanged(req *request) {
 	c := ui.Current()
 	req.authTimer = c.After(authSecretDebounce, func() {
 		req.authTimer = nil
-		a.saveAuthSecret(req)
+		a.saveAuthSecrets(req)
 	})
 }
 
-func (a *App) flushAuthSecret(req *request) {
+func (a *App) flushAuthSecrets(req *request) {
 	if req.authTimer != nil {
 		req.authTimer()
 		req.authTimer = nil
 	}
-	a.saveAuthSecret(req)
+	a.saveAuthSecrets(req)
 }
 
-func (a *App) saveAuthSecret(req *request) {
-	if err := a.writeAuthSecret(req); err != nil {
+func (a *App) saveAuthSecrets(req *request) {
+	if err := a.writeAuthSecrets(req); err != nil {
 		msg := "凭据保存失败：" + err.Error()
 		req.authError.Set(msg)
 		a.notice.Set(msg)
@@ -87,13 +99,25 @@ func (a *App) saveAuthSecret(req *request) {
 	req.authError.Set("")
 }
 
-func (a *App) writeAuthSecret(req *request) error {
-	key := secrets.AuthKey(req.id, secrets.AuthTokenField)
-	value := req.authValue.Peek()
-	if req.authType.Peek() == authBearer && strings.TrimSpace(value) != "" && !isSecretTemplate(value) {
-		return a.secretStore.Set(key, value)
+func (a *App) writeAuthSecrets(req *request) error {
+	var firstErr error
+	update := func(field, value string, active bool) {
+		key := secrets.AuthKey(req.id, field)
+		var err error
+		if active && strings.TrimSpace(value) != "" && !isSecretTemplate(value) {
+			err = a.secretStore.Set(key, value)
+		} else {
+			err = a.secretStore.Delete(key)
+		}
+		if err != nil && firstErr == nil {
+			firstErr = err
+		}
 	}
-	return a.secretStore.Delete(key)
+	kind := req.authType.Peek()
+	update(secrets.AuthTokenField, req.authToken.Peek(), kind == authBearer)
+	update(secrets.AuthPasswordField, req.authPassword.Peek(), kind == authBasic)
+	update(secrets.AuthAPIKeyField, req.authAPIKeyValue.Peek(), kind == authAPIKey)
+	return firstErr
 }
 
 func (a *App) flushPendingAuthSecrets() {
@@ -103,7 +127,7 @@ func (a *App) flushPendingAuthSecrets() {
 		}
 		req.authTimer()
 		req.authTimer = nil
-		_ = a.writeAuthSecret(req)
+		_ = a.writeAuthSecrets(req)
 	}
 }
 
@@ -118,11 +142,10 @@ func (a *App) forgetRequestSecrets(requestIDs map[string]bool) {
 			req.authTimer()
 			req.authTimer = nil
 		}
-		if req.authType.Peek() != authBearer {
-			continue
-		}
-		if err := a.secretStore.Delete(secrets.AuthKey(id, secrets.AuthTokenField)); err != nil && firstErr == nil {
-			firstErr = err
+		for _, field := range []string{secrets.AuthTokenField, secrets.AuthPasswordField, secrets.AuthAPIKeyField} {
+			if err := a.secretStore.Delete(secrets.AuthKey(id, field)); err != nil && firstErr == nil {
+				firstErr = err
+			}
 		}
 	}
 	if firstErr != nil {

@@ -3,6 +3,7 @@ package httpengine
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"fmt"
 	"io"
 	"mime"
@@ -25,7 +26,19 @@ func buildRequest(ctx context.Context, spec workspace.Request, userAgent string)
 	if method == "" {
 		method = http.MethodGet
 	}
-	finalURL, err := buildURL(spec.URL, spec.PathParams, spec.QueryParams)
+	authLocation, err := validateAuth(spec.Auth)
+	if err != nil {
+		return nil, err
+	}
+	queryParams := spec.QueryParams
+	if spec.Auth.Type == workspace.AuthAPIKey && authLocation == workspace.APIKeyQuery {
+		queryParams = append(append([]workspace.KV(nil), spec.QueryParams...), workspace.KV{
+			Enabled: true,
+			Key:     spec.Auth.APIKeyName,
+			Value:   spec.Auth.APIKeyValue.Value,
+		})
+	}
+	finalURL, err := buildURL(spec.URL, spec.PathParams, queryParams)
 	if err != nil {
 		return nil, err
 	}
@@ -59,7 +72,66 @@ func buildRequest(ctx context.Context, spec workspace.Request, userAgent string)
 	if userAgent != "" && req.Header.Get("User-Agent") == "" {
 		req.Header.Set("User-Agent", userAgent)
 	}
+	applyAuth(req, spec.Auth, authLocation)
 	return req, nil
+}
+
+func validateAuth(auth workspace.Auth) (workspace.APIKeyLocation, error) {
+	for _, secret := range []workspace.SensitiveValue{auth.Token, auth.Password, auth.APIKeyValue} {
+		if secret.SecretRef != "" {
+			return "", fmt.Errorf("%w: %s", ErrUnresolvedSecret, secret.SecretRef)
+		}
+	}
+	switch auth.Type {
+	case "", workspace.AuthNone:
+		return "", nil
+	case workspace.AuthBearer:
+		if strings.TrimSpace(auth.Token.Value) == "" {
+			return "", fmt.Errorf("%w: bearer token is empty", ErrIncompleteAuth)
+		}
+		return "", nil
+	case workspace.AuthBasic:
+		if strings.TrimSpace(auth.Username) == "" {
+			return "", fmt.Errorf("%w: basic username is empty", ErrIncompleteAuth)
+		}
+		return "", nil
+	case workspace.AuthAPIKey:
+		if strings.TrimSpace(auth.APIKeyName) == "" {
+			return "", fmt.Errorf("%w: API key name is empty", ErrIncompleteAuth)
+		}
+		if strings.TrimSpace(auth.APIKeyValue.Value) == "" {
+			return "", fmt.Errorf("%w: API key value is empty", ErrIncompleteAuth)
+		}
+		location := auth.APIKeyIn
+		if location == "" {
+			location = workspace.APIKeyHeader
+		}
+		if location != workspace.APIKeyHeader && location != workspace.APIKeyQuery {
+			return "", fmt.Errorf("httpengine: invalid API key location %q", location)
+		}
+		return location, nil
+	default:
+		return "", fmt.Errorf("%w: %s", ErrUnsupportedAuth, auth.Type)
+	}
+}
+
+func applyAuth(req *http.Request, auth workspace.Auth, location workspace.APIKeyLocation) {
+	switch auth.Type {
+	case workspace.AuthBearer:
+		req.Header.Set("Authorization", "Bearer "+auth.Token.Value)
+	case workspace.AuthBasic:
+		raw := base64.StdEncoding.EncodeToString([]byte(auth.Username + ":" + auth.Password.Value))
+		req.Header.Set("Authorization", "Basic "+raw)
+	case workspace.AuthAPIKey:
+		if location == workspace.APIKeyQuery {
+			return
+		}
+		if strings.EqualFold(auth.APIKeyName, "Host") {
+			req.Host = auth.APIKeyValue.Value
+			return
+		}
+		req.Header.Set(auth.APIKeyName, auth.APIKeyValue.Value)
+	}
 }
 
 func buildURL(raw string, pathParams, queryParams []workspace.KV) (string, error) {
