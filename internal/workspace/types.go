@@ -1,0 +1,173 @@
+package workspace
+
+import "time"
+
+// SchemaVersion is the version of the persisted workspace layout.
+const SchemaVersion = 1
+
+// Kind is the protocol a request speaks.
+type Kind string
+
+const (
+	KindHTTP      Kind = "http"
+	KindWebSocket Kind = "websocket"
+)
+
+// BodyMode is the encoding of an HTTP request body.
+type BodyMode string
+
+const (
+	BodyNone      BodyMode = "none"
+	BodyJSON      BodyMode = "json"
+	BodyText      BodyMode = "text"
+	BodyForm      BodyMode = "form"
+	BodyMultipart BodyMode = "multipart"
+	BodyBinary    BodyMode = "binary"
+)
+
+// AuthType is the authentication scheme of an HTTP request.
+type AuthType string
+
+const (
+	AuthNone   AuthType = "none"
+	AuthBearer AuthType = "bearer"
+	AuthBasic  AuthType = "basic"
+	AuthAPIKey AuthType = "apiKey"
+)
+
+// APIKeyLocation is where an API key is sent.
+type APIKeyLocation string
+
+const (
+	APIKeyHeader APIKeyLocation = "header"
+	APIKeyQuery  APIKeyLocation = "query"
+)
+
+// Workspace is the whole user workspace.
+type Workspace struct {
+	SchemaVersion     int           `json:"schemaVersion"`
+	Collections       []Collection  `json:"collections"`
+	Environments      []Environment `json:"environments"`
+	ActiveEnvironment string        `json:"activeEnvironment,omitempty"`
+}
+
+// Collection is a top-level group of requests and folders.
+type Collection struct {
+	ID       string    `json:"id"`
+	Name     string    `json:"name"`
+	Requests []Request `json:"requests,omitempty"`
+	Folders  []Folder  `json:"folders,omitempty"`
+}
+
+// Folder groups requests inside a collection.
+type Folder struct {
+	ID       string    `json:"id"`
+	Name     string    `json:"name"`
+	Requests []Request `json:"requests,omitempty"`
+}
+
+// Request is an HTTP or WebSocket request. Fields that belong to the other
+// protocol are left empty.
+type Request struct {
+	ID               string            `json:"id"`
+	Name             string            `json:"name"`
+	Kind             Kind              `json:"kind"`
+	Method           string            `json:"method,omitempty"`
+	URL              string            `json:"url"`
+	PathParams       []KV              `json:"pathParams,omitempty"`
+	QueryParams      []KV              `json:"queryParams,omitempty"`
+	Headers          []KV              `json:"headers,omitempty"`
+	Body             Body              `json:"body"`
+	Auth             Auth              `json:"auth"`
+	Subprotocol      string            `json:"subprotocol,omitempty"`
+	ResponseVariants []ResponseVariant `json:"responseVariants,omitempty"`
+}
+
+// KV is an enabled or disabled key/value row. Params and headers keep their
+// order and may contain duplicate keys.
+type KV struct {
+	Enabled bool   `json:"enabled"`
+	Key     string `json:"key"`
+	Value   string `json:"value"`
+}
+
+// SensitiveValue is a value that is either literal text, which may contain
+// {{variable}} references, or a reference to a secret stored outside the
+// workspace file. At most one of Value and SecretRef is set.
+type SensitiveValue struct {
+	Value     string `json:"value,omitempty"`
+	SecretRef string `json:"secretRef,omitempty"`
+}
+
+// Body is the request body and its encoding.
+type Body struct {
+	Mode      BodyMode        `json:"mode"`
+	Text      string          `json:"text,omitempty"`
+	Form      []KV            `json:"form,omitempty"`
+	Multipart []MultipartPart `json:"multipart,omitempty"`
+	FilePath  string          `json:"filePath,omitempty"`
+}
+
+// MultipartPart is one text or file part of a multipart/form-data body.
+type MultipartPart struct {
+	Enabled     bool   `json:"enabled"`
+	Name        string `json:"name"`
+	Kind        string `json:"kind"` // "text" or "file"
+	Value       string `json:"value,omitempty"`
+	FilePath    string `json:"filePath,omitempty"`
+	ContentType string `json:"contentType,omitempty"`
+}
+
+// Auth is the authentication configuration of a request.
+type Auth struct {
+	Type        AuthType       `json:"type"`
+	Token       SensitiveValue `json:"token"`
+	Username    string         `json:"username,omitempty"`
+	Password    SensitiveValue `json:"password"`
+	APIKeyName  string         `json:"apiKeyName,omitempty"`
+	APIKeyValue SensitiveValue `json:"apiKeyValue"`
+	APIKeyIn    APIKeyLocation `json:"apiKeyIn,omitempty"`
+}
+
+// Environment is a named set of variables.
+type Environment struct {
+	ID        string     `json:"id"`
+	Name      string     `json:"name"`
+	Variables []Variable `json:"variables,omitempty"`
+}
+
+// Variable is one environment variable. A secret variable stores its value
+// under SecretRef and leaves Value empty.
+type Variable struct {
+	ID        string `json:"id,omitempty"`
+	Name      string `json:"name"`
+	Value     string `json:"value,omitempty"`
+	Secret    bool   `json:"secret,omitempty"`
+	SecretRef string `json:"secretRef,omitempty"`
+}
+
+// ResponseVariant is a saved response example for a request.
+type ResponseVariant struct {
+	ID          string    `json:"id"`
+	Name        string    `json:"name"`
+	Status      int       `json:"status"`
+	DurationMS  int       `json:"durationMs"`
+	Size        int       `json:"size"`
+	ContentType string    `json:"contentType,omitempty"`
+	Headers     []KV      `json:"headers,omitempty"`
+	Body        string    `json:"body,omitempty"`
+	SavedAt     time.Time `json:"savedAt"`
+}
+
+// HistoryEntry is a safe record of a sent HTTP request. It deliberately has
+// no request headers, cookies, authentication material, or body.
+type HistoryEntry struct {
+	ID         string    `json:"id"`
+	RequestID  string    `json:"requestId,omitempty"`
+	Name       string    `json:"name"`
+	Method     string    `json:"method"`
+	URL        string    `json:"url"`
+	Status     int       `json:"status"`
+	DurationMS int       `json:"durationMs"`
+	At         time.Time `json:"at"`
+}
