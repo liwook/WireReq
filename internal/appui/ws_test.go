@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/coder/websocket"
@@ -220,6 +221,41 @@ func TestWebSocketServerCloseInfo(t *testing.T) {
 	}
 	if !tt.HasText("已断开（1001 restart）") {
 		t.Fatal("server close status is not shown")
+	}
+}
+
+func TestWebSocketEnvironmentInterpolation(t *testing.T) {
+	server, observed, _ := startWSAppServer(t)
+	app, tt := newTestApp(t)
+	env := app.activeEnvironment()
+	addRuntimeEnvironmentVariable(env, "wsHost", strings.TrimPrefix(server.URL, "http://"))
+	addRuntimeEnvironmentVariable(env, "token", "env-token")
+	addRuntimeEnvironmentVariable(env, "proto", "json")
+
+	wsReq := app.requests[testWSID]
+	wsReq.url.Set("ws://{{wsHost}}/socket")
+	wsReq.subprotocol.Set("{{proto}}")
+	for _, row := range wsReq.headers.rows.Peek() {
+		if row.key.Peek() == "Authorization" {
+			row.value.Set("Bearer {{token}}")
+		}
+	}
+	tt.Frame()
+	if err := tt.Click("WebSocket 连接"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click("连接"); err != nil {
+		t.Fatal(err)
+	}
+	waitForUI(t, tt, "environment WebSocket", func() bool {
+		return wsReq.wsState.Peek() == wsConnected
+	})
+	got := <-observed
+	if got.authorization != "Bearer env-token" || got.requestedProtocol != "json" || got.selectedProtocol != "json" {
+		t.Fatalf("resolved handshake = %+v", got)
+	}
+	if err := tt.Click("断开"); err != nil {
+		t.Fatal(err)
 	}
 }
 

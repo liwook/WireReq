@@ -45,6 +45,9 @@ func (a *App) resolveRequest(spec workspace.Request) (workspace.Request, error) 
 	if spec.Auth, err = resolveAuth(spec.Auth, values); err != nil {
 		return workspace.Request{}, err
 	}
+	if spec.Subprotocol, err = resolveText(spec.Subprotocol, "WebSocket 子协议", values); err != nil {
+		return workspace.Request{}, err
+	}
 	if spec.Body, err = resolveBody(spec.Body, values); err != nil {
 		return workspace.Request{}, err
 	}

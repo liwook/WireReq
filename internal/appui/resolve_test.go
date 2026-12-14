@@ -20,6 +20,7 @@ func TestResolveRequestUsesActiveEnvironment(t *testing.T) {
 		{"user", "Ada"},
 		{"pass", "s3cret"},
 		{"bodyName", "Ada Lovelace"},
+		{"proto", "json"},
 	} {
 		addRuntimeEnvironmentVariable(env, variable.name, variable.value)
 	}
@@ -40,6 +41,7 @@ func TestResolveRequestUsesActiveEnvironment(t *testing.T) {
 			{Enabled: true, Key: "X-{{hName}}", Value: "{{hVal}}"},
 			{Enabled: false, Key: "{{notDefined}}", Value: "{{notDefined}}"},
 		},
+		Subprotocol: "{{proto}}",
 		Auth: workspace.Auth{
 			Type:     workspace.AuthBasic,
 			Username: "{{user}}",
@@ -85,6 +87,9 @@ func TestResolveRequestUsesActiveEnvironment(t *testing.T) {
 	}
 	if resolved.Auth.Username != "Ada" || resolved.Auth.Password.Value != "s3cret" {
 		t.Errorf("auth = %+v", resolved.Auth)
+	}
+	if resolved.Subprotocol != "json" {
+		t.Errorf("subprotocol = %q", resolved.Subprotocol)
 	}
 	if resolved.Body.Text != `{"name":"Ada Lovelace"}` {
 		t.Errorf("body text = %q", resolved.Body.Text)
@@ -233,6 +238,14 @@ func TestResolveRequestMissingVariables(t *testing.T) {
 				}},
 			},
 			want: "Multipart",
+		},
+		{
+			name: "WebSocket subprotocol",
+			spec: workspace.Request{
+				URL:         "ws://example.com/",
+				Subprotocol: "{{missing}}",
+			},
+			want: "WebSocket 子协议",
 		},
 	}
 	for _, tc := range cases {
