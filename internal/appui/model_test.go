@@ -49,6 +49,7 @@ func TestRequestModelRoundTrip(t *testing.T) {
 	if source.ID == "" {
 		t.Fatal("login fixture request not found")
 	}
+	source.PathParams = []workspace.KV{{Enabled: true, Key: "id", Value: "42"}}
 
 	req := requestFromModel(source)
 	if req.name.Peek() != "登录" || req.method.Peek() != "POST" || req.url.Peek() != source.URL {
@@ -74,6 +75,9 @@ func TestRequestModelRoundTrip(t *testing.T) {
 	if !reflect.DeepEqual(got.QueryParams, source.QueryParams) {
 		t.Errorf("query params = %+v, want %+v", got.QueryParams, source.QueryParams)
 	}
+	if !reflect.DeepEqual(got.PathParams, source.PathParams) {
+		t.Errorf("path params = %+v, want %+v", got.PathParams, source.PathParams)
+	}
 	if len(got.ResponseVariants) != 2 || got.ResponseVariants[1].Status != 401 {
 		t.Errorf("variants = %+v", got.ResponseVariants)
 	}
@@ -86,6 +90,9 @@ func TestNewEmptyRequest(t *testing.T) {
 	}
 	if len(http.variants) != 0 || http.selected.Peek() != nil {
 		t.Error("new HTTP request should not have saved response variants")
+	}
+	if http.live.Peek() != nil || http.sending.Peek() || http.sendErr.Peek() != "" || http.showLive.Peek() {
+		t.Error("new HTTP request should start without a live response or send state")
 	}
 	ws := newEmptyRequest(modeWS)
 	if ws.kind != modeWS || ws.name.Peek() != "未命名 WebSocket" || ws.method.Peek() != "WS" {

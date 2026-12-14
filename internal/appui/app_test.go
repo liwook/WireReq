@@ -342,6 +342,10 @@ func TestNewRequestAutosavesAndReloads(t *testing.T) {
 	tt.Frame()
 	body := "{\n  \"ok\": true\n}"
 	req.body.Buffer.Reset(body)
+	req.pathParams.add()
+	pathRow := req.pathParams.rows.Peek()[0]
+	pathRow.key.Set("id")
+	pathRow.value.Set("42")
 	tt.Frame()
 
 	reloaded, err := New(Options{DataDir: app.store.Dir()})
@@ -360,6 +364,10 @@ func TestNewRequestAutosavesAndReloads(t *testing.T) {
 	}
 	if got.body.Buffer.String() != body {
 		t.Errorf("body = %q, want %q", got.body.Buffer.String(), body)
+	}
+	pathRows := got.pathParams.rows.Peek()
+	if len(pathRows) != 1 || pathRows[0].key.Peek() != "id" || pathRows[0].value.Peek() != "42" {
+		t.Errorf("persisted path parameters = %+v", pathRows)
 	}
 	if len(reloaded.collections[0].children) != 1 {
 		t.Errorf("collection children = %d, want 1", len(reloaded.collections[0].children))

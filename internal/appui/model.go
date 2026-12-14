@@ -1,6 +1,7 @@
 package appui
 
 import (
+	"context"
 	"strconv"
 	"strings"
 	"time"
@@ -111,6 +112,7 @@ type responseVariant struct {
 	headers     []workspace.KV
 	body        string
 	savedAt     time.Time
+	live        bool
 	ed          *editor.State
 }
 
@@ -181,15 +183,23 @@ type request struct {
 	params  *kvList
 	headers *kvList
 
-	section   *ui.Signal[int]
-	bodyMode  *ui.Signal[string]
-	body      *editor.State
-	authType  *ui.Signal[string]
-	authValue *ui.Signal[string]
+	section    *ui.Signal[int]
+	paramsTab  *ui.Signal[int]
+	pathParams *kvList
+	bodyMode   *ui.Signal[string]
+	body       *editor.State
+	authType   *ui.Signal[string]
+	authValue  *ui.Signal[string]
 
 	variants    []*responseVariant
 	selected    *ui.Signal[*responseVariant]
 	responseTab *ui.Signal[int]
+	live        *ui.Signal[*responseVariant]
+	sending     *ui.Signal[bool]
+	sendErr     *ui.Signal[string]
+	showLive    *ui.Signal[bool]
+	cancel      context.CancelFunc
+	sendSeq     int
 
 	wsSection   *ui.Signal[int]
 	subprotocol *ui.Signal[string]
@@ -234,11 +244,17 @@ func requestFromModel(m workspace.Request) *request {
 		params:      newKVList(m.ID+"-param", m.QueryParams),
 		headers:     newKVList(m.ID+"-header", m.Headers),
 		section:     ui.NewSignal(0),
+		paramsTab:   ui.NewSignal(0),
+		pathParams:  newKVList(m.ID+"-path", m.PathParams),
 		bodyMode:    ui.NewSignal(bodyMode),
 		body:        &editor.State{Buffer: bodyBuf, SoftWrap: true, Label: "请求正文"},
 		authType:    ui.NewSignal(authNone),
 		authValue:   ui.NewSignal(""),
 		responseTab: ui.NewSignal(0),
+		live:        ui.NewSignal[*responseVariant](nil),
+		sending:     ui.NewSignal(false),
+		sendErr:     ui.NewSignal(""),
+		showLive:    ui.NewSignal(false),
 		wsSection:   ui.NewSignal(0),
 		subprotocol: ui.NewSignal(m.Subprotocol),
 		compose:     ui.NewSignal(""),
@@ -270,6 +286,7 @@ func (r *request) toWorkspace() workspace.Request {
 		Kind:        kind,
 		Method:      r.method.Get(),
 		URL:         r.url.Get(),
+		PathParams:  r.pathParams.toWorkspace(),
 		QueryParams: r.params.toWorkspace(),
 		Headers:     r.headers.toWorkspace(),
 		Body: workspace.Body{

@@ -6,6 +6,7 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/liwook/WireReq/internal/httpengine"
 	"github.com/liwook/WireReq/internal/store"
 	"github.com/liwook/WireReq/internal/workspace"
 )
@@ -28,7 +29,8 @@ type Options struct {
 // App holds the persisted workspace state and the UI-only state of the
 // window.
 type App struct {
-	store *store.Store
+	store      *store.Store
+	httpClient *httpengine.Client
 
 	mode          *ui.Signal[int]
 	sidebarTab    *ui.Signal[int]
@@ -122,6 +124,7 @@ func New(opts Options) (*App, error) {
 
 	a := &App{
 		store:         st,
+		httpClient:    httpengine.New(httpengine.Options{UserAgent: "WireReq"}),
 		mode:          ui.NewSignal(modeHTTP),
 		sidebarTab:    ui.NewSignal(sidebarCollections),
 		query:         ui.NewSignal(""),

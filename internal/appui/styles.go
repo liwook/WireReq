@@ -111,6 +111,8 @@ var (
 	)
 	requestContentStyle = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Padding(12, 16))
 	panelFillStyle      = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Gap(8))
+	paramsTypeStyle     = s.Of(s.Height(28), s.NoShrink(true))
+	paramsHintStyle     = s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 
 	kvTableStyle = s.Of(
 		s.Width(s.Fill), s.Grow(1), s.MinHeight(0),
@@ -170,8 +172,11 @@ var (
 		s.Width(s.Fill), s.Padding(10, 16), s.Align(s.Center), s.Gap(10),
 		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border),
 	)
-	statusTextStyle      = s.Of(s.FontSize(14), s.FontWeight(s.Semibold))
-	responseMetaStyle    = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+	statusTextStyle         = s.Of(s.FontSize(14), s.FontWeight(s.Semibold))
+	responseMetaStyle       = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+	responseLiveButtonStyle = s.Of(
+		s.Height(24), s.Padding(2, 8), s.FontSize(11), s.NoShrink(true),
+	)
 	responseTabsRowStyle = s.Of(
 		s.Width(s.Fill), s.Padding(0, 16), s.Align(s.Center),
 		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border),

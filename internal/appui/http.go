@@ -35,8 +35,15 @@ func (a *App) httpRequest(req *request) {
 		ui.Row().Style(requestBarStyle).Children(func() {
 			ui.Select(req.method, httpMethods).Label("请求方法").Style(requestMethodStyle)
 			ui.TextInput(req.url).Placeholder("输入请求 URL").Label("请求 URL").Style(requestURLStyle)
-			ui.PrimaryButton("发送").Label("发送").Disabled(true).
-				Tooltip("HTTP 发送将在 M2 接入").Style(requestSendStyle)
+			ui.Show(func() bool { return !req.sending.Get() },
+				func() {
+					ui.PrimaryButton("发送").Label("发送").Tooltip("发送请求").
+						OnClick(func() { a.sendRequest(req) }).Style(requestSendStyle)
+				},
+				func() {
+					ui.Button("取消").Label("取消").Tooltip("取消本次请求").
+						OnClick(func() { a.cancelRequest(req) }).Style(requestSendStyle)
+				})
 		})
 
 		ui.Row().Style(optionTabsRowStyle).Children(func() {
@@ -44,12 +51,32 @@ func (a *App) httpRequest(req *request) {
 		})
 
 		ui.Box().Style(requestContentStyle).Children(func() {
-			kvPanel(req.params).Hidden(func() bool { return req.section.Get() != 0 })
+			a.paramsPanel(req).Hidden(func() bool { return req.section.Get() != 0 })
 			kvPanel(req.headers).Hidden(func() bool { return req.section.Get() != 1 })
 			a.httpBodyPanel(req).Hidden(func() bool { return req.section.Get() != 2 })
 			a.httpAuthPanel(req).Hidden(func() bool { return req.section.Get() != 3 })
 		})
 	})
+}
+
+func (a *App) paramsPanel(req *request) ui.Element {
+	panel := ui.Column().Style(panelFillStyle)
+	panel.Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
+			control := ui.Segmented(req.paramsTab, "查询参数", "路径参数")
+			control.Label("参数类型")
+			control.Choice(0).Label("查询参数")
+			control.Choice(1).Label("路径参数")
+			control.Style(paramsTypeStyle)
+			ui.Spacer()
+			ui.Text("URL 路径中使用 {name} 占位").Style(paramsHintStyle).
+				Hidden(func() bool { return req.paramsTab.Get() != 1 })
+		})
+		ui.Show(func() bool { return req.paramsTab.Get() == 0 },
+			func() { kvPanel(req.params) },
+			func() { kvPanel(req.pathParams) })
+	})
+	return panel
 }
 
 func (a *App) httpBodyPanel(req *request) ui.Element {
@@ -90,6 +117,7 @@ func (a *App) httpAuthPanel(req *request) ui.Element {
 						Password(true).
 						Label("Token").
 						Style(tokenInputStyle)
+					ui.Text("鉴权发送将在 M2.9 接入。").Style(paramsHintStyle)
 				})
 			},
 			func() {
@@ -99,26 +127,93 @@ func (a *App) httpAuthPanel(req *request) ui.Element {
 	return panel
 }
 
+type responseViewKind uint8
+
+const (
+	responseEmptyView responseViewKind = iota
+	responseLoadingView
+	responseErrorView
+	responseLiveView
+	responseSavedView
+)
+
+type responseViewState struct {
+	view        responseViewKind
+	live        *responseVariant
+	saved       *responseVariant
+	err         string
+	canShowLive bool
+}
+
+func hasLiveState(req *request) bool {
+	return req.sending.Get() || req.sendErr.Get() != "" || req.live.Get() != nil
+}
+
+func responseState(req *request) responseViewState {
+	showLive := req.showLive.Get()
+	selected := req.selected.Get()
+	if !showLive && selected != nil {
+		return responseViewState{view: responseSavedView, saved: selected, canShowLive: hasLiveState(req)}
+	}
+	if req.sending.Get() {
+		return responseViewState{view: responseLoadingView}
+	}
+	if err := req.sendErr.Get(); err != "" {
+		return responseViewState{view: responseErrorView, err: err}
+	}
+	if live := req.live.Get(); live != nil {
+		return responseViewState{view: responseLiveView, live: live}
+	}
+	if selected != nil {
+		return responseViewState{view: responseSavedView, saved: selected, canShowLive: hasLiveState(req)}
+	}
+	return responseViewState{view: responseEmptyView}
+}
+
+func savedVariantShown(req *request, v *responseVariant) bool {
+	state := responseState(req)
+	return state.view == responseSavedView && state.saved == v
+}
+
 func (a *App) httpResponse(req *request) {
-	ui.DynamicOn(func() *responseVariant { return req.selected.Get() }, func(variant *responseVariant) {
-		if variant == nil {
-			emptyState("≡", "还没有响应示例", "发送请求后可在此查看响应，并在右侧保存为变体。")
-			return
+	ui.DynamicOn(func() responseViewState { return responseState(req) }, func(state responseViewState) {
+		switch state.view {
+		case responseLoadingView:
+			responseLoadingState()
+		case responseErrorView:
+			responseErrorState(state.err)
+		case responseLiveView:
+			a.responseView(req, state.live, false)
+		case responseSavedView:
+			if state.saved == nil {
+				responseEmptyState()
+				return
+			}
+			a.responseView(req, state.saved, state.canShowLive)
+		default:
+			responseEmptyState()
 		}
-		ui.Column().Style(responseStyle).Children(func() {
-			responseStatusBar(variant)
-			ui.Row().Style(responseTabsRowStyle).Children(func() {
-				ui.Tabs(req.responseTab, "Body", "Headers").Label("响应内容")
-			})
-			ui.Box().Style(responseContentStyle).Children(func() {
-				a.responseBodyPanel(variant).Hidden(func() bool { return req.responseTab.Get() != 0 })
-				a.responseHeadersPanel(variant).Hidden(func() bool { return req.responseTab.Get() != 1 })
-			})
+	})
+}
+
+func (a *App) responseView(req *request, variant *responseVariant, canShowLive bool) {
+	if variant == nil {
+		responseEmptyState()
+		return
+	}
+	ui.Column().Style(responseStyle).Children(func() {
+		responseStatusBar(req, variant, canShowLive)
+		ui.Row().Style(responseTabsRowStyle).Children(func() {
+			ui.Tabs(req.responseTab, "Body", "Headers").Label("响应内容")
+		})
+		ui.Box().Style(responseContentStyle).Children(func() {
+			a.responseBodyPanel(variant).Hidden(func() bool { return req.responseTab.Get() != 0 })
+			a.responseHeadersPanel(variant).Hidden(func() bool { return req.responseTab.Get() != 1 })
 		})
 	})
 }
 
-func responseStatusBar(v *responseVariant) {
+func responseStatusBar(req *request, v *responseVariant, canShowLive bool) {
 	ui.Row().Style(responseStatusBarStyle).Children(func() {
 		ui.Text(statusLabel(v.status)).Style(statusTextStyle).Style(s.TextColor(statusColor(v.status)))
 		inlineDivider()
@@ -128,11 +223,43 @@ func responseStatusBar(v *responseVariant) {
 		inlineDivider()
 		ui.Text(contentTypeLabel(v.contentType)).Style(responseMetaStyle)
 		ui.Spacer()
+		if v.live {
+			tag("实时", s.Palette.Accent)
+			return
+		}
+		if canShowLive {
+			ui.Button("实时响应").Label("查看实时响应").
+				Tooltip("查看最新发送状态和响应").
+				OnClick(func() { req.showLive.Set(true) }).
+				Style(responseLiveButtonStyle)
+		}
 		tag("示例", s.Palette.TextMuted)
 		if v.name != "" {
 			ui.Text(v.name).Style(responseMetaStyle)
 		}
 	})
+}
+
+func responseLoadingState() {
+	ui.Column().Style(emptyBoxStyle).Children(func() {
+		ui.Spinner().Label("正在发送请求")
+		ui.Text("正在发送请求").Style(emptyTitleStyle)
+		ui.Text("可在请求栏取消本次请求。").Style(emptyTextStyle)
+	})
+}
+
+func responseErrorState(message string) {
+	ui.Column().Style(emptyBoxStyle).Children(func() {
+		ui.Box().Style(emptyGlyphBoxStyle).Children(func() {
+			ui.Text("!").Style(emptyGlyphStyle, s.TextColor(s.Palette.Danger))
+		})
+		ui.Text("请求未完成").Style(emptyTitleStyle)
+		ui.Text(message).Style(emptyTextStyle)
+	})
+}
+
+func responseEmptyState() {
+	emptyState("≡", "还没有响应", "发送请求后可在此查看响应。")
 }
 
 func (a *App) responseBodyPanel(v *responseVariant) ui.Element {
@@ -176,7 +303,7 @@ func (a *App) httpVariants(req *request) {
 		})
 
 		ui.Button("保存当前响应").Label("保存当前响应").Disabled(true).
-			Tooltip("HTTP 响应接入后可保存为变体").
+			Tooltip("保存响应变体将在 M2.11 接入").
 			Style(s.Width(s.Fill), s.NoShrink(false))
 	})
 }
@@ -186,10 +313,13 @@ func (a *App) variantList(req *request) {
 		ui.For(req.variants, func(v *responseVariant) string { return v.id }, func(v *responseVariant) {
 			card := ui.ButtonBase().
 				Label(statusLabel(v.status) + " " + v.name).
-				OnClick(func() { req.selected.Set(v) }).
+				OnClick(func() {
+					req.selected.Set(v)
+					req.showLive.Set(false)
+				}).
 				Style(variantCardStyle)
 			card.Style(s.Dynamic(func() s.Attr {
-				if req.selected.Get() == v {
+				if savedVariantShown(req, v) {
 					return variantCardSelectedStyle
 				}
 				return s.Attr{}
