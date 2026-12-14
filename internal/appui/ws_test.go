@@ -259,6 +259,42 @@ func TestWebSocketEnvironmentInterpolation(t *testing.T) {
 	}
 }
 
+func TestWebSocketCancelWhileConnecting(t *testing.T) {
+	release := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		<-release
+	}))
+	t.Cleanup(server.Close)
+	t.Cleanup(func() { close(release) })
+
+	app, tt := newTestApp(t)
+	wsReq := app.requests[testWSID]
+	wsReq.url.Set("ws" + server.URL[4:] + "/notifications")
+	tt.Frame()
+	if err := tt.Click("WebSocket 连接"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click("连接"); err != nil {
+		t.Fatal(err)
+	}
+	waitForUI(t, tt, "WebSocket connecting", func() bool {
+		return wsReq.wsState.Peek() == wsConnecting
+	})
+	if err := tt.Click("取消"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if got := wsReq.wsState.Peek(); got != wsDisconnected {
+		t.Fatalf("state after cancel = %q", got)
+	}
+	if got := wsReq.wsError.Peek(); got != "" {
+		t.Fatalf("error after cancel = %q", got)
+	}
+	if !tt.HasText("未连接") {
+		t.Fatal("cancelled connection did not return to the disconnected status")
+	}
+}
+
 func TestWebSocketConnectionError(t *testing.T) {
 	app, tt := newTestApp(t)
 	wsReq := app.requests[testWSID]
