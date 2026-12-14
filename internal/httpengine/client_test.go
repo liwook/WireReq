@@ -1,0 +1,442 @@
+package httpengine
+
+import (
+	"context"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/liwook/WireReq/internal/workspace"
+)
+
+func httpRequest(method, url string) workspace.Request {
+	return workspace.Request{
+		Kind:   workspace.KindHTTP,
+		Method: method,
+		URL:    url,
+	}
+}
+
+func TestRequestConstructionAndResponse(t *testing.T) {
+	var (
+		mu          sync.Mutex
+		method      string
+		escapedPath string
+		rawQuery    string
+		headers     http.Header
+		body        string
+	)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		method = r.Method
+		escapedPath = r.URL.EscapedPath()
+		rawQuery = r.URL.RawQuery
+		headers = r.Header.Clone()
+		body = string(raw)
+		mu.Unlock()
+		w.Header().Set("X-Reply", "yes")
+		w.WriteHeader(http.StatusCreated)
+		_, _ = w.Write([]byte("created"))
+	}))
+	t.Cleanup(server.Close)
+
+	client := New(Options{UserAgent: "WireReq test"})
+	t.Cleanup(client.CloseIdleConnections)
+
+	spec := workspace.Request{
+		Kind:   workspace.KindHTTP,
+		Method: "post",
+		URL:    server.URL + "/users/{id}/orders?fixed=1",
+		PathParams: []workspace.KV{
+			{Enabled: true, Key: "id", Value: "a b/c"},
+			{Enabled: false, Key: "unused", Value: "ignored"},
+		},
+		QueryParams: []workspace.KV{
+			{Enabled: true, Key: "tag", Value: "one two"},
+			{Enabled: true, Key: "tag", Value: "<x>"},
+			{Enabled: false, Key: "off", Value: "1"},
+			{Enabled: true, Key: "empty", Value: ""},
+			{Enabled: true, Key: "", Value: "ignored"},
+		},
+		Headers: []workspace.KV{
+			{Enabled: true, Key: "X-Test", Value: "one"},
+			{Enabled: true, Key: "X-Test", Value: "two"},
+			{Enabled: false, Key: "X-Disabled", Value: "yes"},
+			{Enabled: true, Key: "Content-Type", Value: "application/vnd.test+json"},
+		},
+		Body: workspace.Body{Mode: workspace.BodyJSON, Text: `{"ok":true}`},
+	}
+
+	resp, err := client.Do(context.Background(), spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if method != "POST" {
+		t.Errorf("method = %q, want POST", method)
+	}
+	if escapedPath != "/users/a%20b%2Fc/orders" {
+		t.Errorf("escaped path = %q", escapedPath)
+	}
+	if rawQuery != "fixed=1&tag=one+two&tag=%3Cx%3E&empty=" {
+		t.Errorf("raw query = %q", rawQuery)
+	}
+	if got := headers.Values("X-Test"); len(got) != 2 || got[0] != "one" || got[1] != "two" {
+		t.Errorf("X-Test = %v, want one and two", got)
+	}
+	if got := headers.Get("X-Disabled"); got != "" {
+		t.Errorf("disabled header was sent: %q", got)
+	}
+	if got := headers.Get("Content-Type"); got != "application/vnd.test+json" {
+		t.Errorf("Content-Type = %q", got)
+	}
+	if got := headers.Get("User-Agent"); got != "WireReq test" {
+		t.Errorf("User-Agent = %q", got)
+	}
+	if body != `{"ok":true}` {
+		t.Errorf("body = %q", body)
+	}
+	if resp.StatusCode != http.StatusCreated || resp.Status != "201 Created" {
+		t.Errorf("status = %d %q", resp.StatusCode, resp.Status)
+	}
+	if resp.Headers.Get("X-Reply") != "yes" {
+		t.Errorf("response header X-Reply = %q", resp.Headers.Get("X-Reply"))
+	}
+	if string(resp.Body) != "created" || resp.Size != 7 {
+		t.Errorf("response body = %q, size = %d", resp.Body, resp.Size)
+	}
+	if !strings.HasSuffix(resp.FinalURL, "/users/a%20b%2Fc/orders?fixed=1&tag=one+two&tag=%3Cx%3E&empty=") {
+		t.Errorf("final URL = %q", resp.FinalURL)
+	}
+}
+
+func TestDefaultBodyContentTypes(t *testing.T) {
+	cases := []struct {
+		name     string
+		body     workspace.Body
+		wantType string
+		wantBody string
+	}{
+		{name: "json", body: workspace.Body{Mode: workspace.BodyJSON, Text: `{"a":1}`}, wantType: "application/json", wantBody: `{"a":1}`},
+		{name: "text", body: workspace.Body{Mode: workspace.BodyText, Text: "hello"}, wantType: "text/plain; charset=utf-8", wantBody: "hello"},
+		{name: "none", body: workspace.Body{Mode: workspace.BodyNone}, wantType: "", wantBody: ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var (
+				mu      sync.Mutex
+				gotType string
+				gotBody string
+			)
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				raw, _ := io.ReadAll(r.Body)
+				mu.Lock()
+				gotType = r.Header.Get("Content-Type")
+				gotBody = string(raw)
+				mu.Unlock()
+				_, _ = w.Write([]byte("ok"))
+			}))
+			t.Cleanup(server.Close)
+			client := New(Options{})
+			spec := httpRequest("POST", server.URL)
+			spec.Body = tc.body
+			if _, err := client.Do(context.Background(), spec); err != nil {
+				t.Fatal(err)
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			if gotType != tc.wantType {
+				t.Errorf("Content-Type = %q, want %q", gotType, tc.wantType)
+			}
+			if gotBody != tc.wantBody {
+				t.Errorf("body = %q, want %q", gotBody, tc.wantBody)
+			}
+		})
+	}
+}
+
+func TestHostHeader(t *testing.T) {
+	var (
+		mu      sync.Mutex
+		gotHost string
+	)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		gotHost = r.Host
+		mu.Unlock()
+		_, _ = w.Write([]byte("ok"))
+	}))
+	t.Cleanup(server.Close)
+	spec := httpRequest("GET", server.URL)
+	spec.Headers = []workspace.KV{{Enabled: true, Key: "Host", Value: "api.example.test"}}
+	client := New(Options{})
+	if _, err := client.Do(context.Background(), spec); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if gotHost != "api.example.test" {
+		t.Errorf("Host = %q, want api.example.test", gotHost)
+	}
+}
+
+func TestCookieJar(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/set":
+			http.SetCookie(w, &http.Cookie{Name: "sid", Value: "abc", Path: "/"})
+			_, _ = w.Write([]byte("set"))
+		case "/get":
+			cookie, err := r.Cookie("sid")
+			if err != nil {
+				http.Error(w, "missing cookie", http.StatusBadRequest)
+				return
+			}
+			_, _ = w.Write([]byte(cookie.Value))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(server.Close)
+	client := New(Options{})
+	if _, err := client.Do(context.Background(), httpRequest("GET", server.URL+"/set")); err != nil {
+		t.Fatal(err)
+	}
+	resp, err := client.Do(context.Background(), httpRequest("GET", server.URL+"/get"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(resp.Body) != "abc" {
+		t.Fatalf("second request body = %q, want abc", resp.Body)
+	}
+}
+
+func TestRedirects(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/old":
+			http.Redirect(w, r, "/new", http.StatusFound)
+		case "/new":
+			_, _ = w.Write([]byte("done"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(server.Close)
+	client := New(Options{})
+	resp, err := client.Do(context.Background(), httpRequest("GET", server.URL+"/old"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(resp.Body) != "done" {
+		t.Errorf("body = %q, want done", resp.Body)
+	}
+	if resp.FinalURL != server.URL+"/new" {
+		t.Errorf("final URL = %q, want %s/new", resp.FinalURL, server.URL)
+	}
+	if len(resp.Redirects) != 1 || resp.Redirects[0] != server.URL+"/new" {
+		t.Errorf("redirects = %v", resp.Redirects)
+	}
+}
+
+func TestRedirectPreservesBodyOn307(t *testing.T) {
+	var (
+		mu     sync.Mutex
+		method string
+		body   string
+	)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/old":
+			http.Redirect(w, r, "/new", http.StatusTemporaryRedirect)
+		case "/new":
+			raw, _ := io.ReadAll(r.Body)
+			mu.Lock()
+			method = r.Method
+			body = string(raw)
+			mu.Unlock()
+			_, _ = w.Write([]byte("ok"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(server.Close)
+	spec := httpRequest("POST", server.URL+"/old")
+	spec.Body = workspace.Body{Mode: workspace.BodyJSON, Text: `{"ok":true}`}
+	client := New(Options{})
+	if _, err := client.Do(context.Background(), spec); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if method != "POST" || body != `{"ok":true}` {
+		t.Errorf("307 redirected request = %s %q, want POST body", method, body)
+	}
+}
+
+func TestRedirectLimit(t *testing.T) {
+	var requests int
+	var mu sync.Mutex
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		requests++
+		mu.Unlock()
+		http.Redirect(w, r, "/loop", http.StatusFound)
+	}))
+	t.Cleanup(server.Close)
+	client := New(Options{})
+	if _, err := client.Do(context.Background(), httpRequest("GET", server.URL+"/loop")); err == nil {
+		t.Fatal("redirect loop succeeded")
+	} else if !strings.Contains(err.Error(), "stopped after") {
+		t.Errorf("redirect error = %v", err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if requests > maxRedirects+1 {
+		t.Errorf("server handled %d requests, want at most %d", requests, maxRedirects+1)
+	}
+}
+
+func TestCancellation(t *testing.T) {
+	started := make(chan struct{})
+	release := make(chan struct{})
+	var once sync.Once
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		once.Do(func() { close(started) })
+		select {
+		case <-r.Context().Done():
+		case <-release:
+		}
+	}))
+	t.Cleanup(func() {
+		close(release)
+		server.Close()
+	})
+	client := New(Options{})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	errCh := make(chan error, 1)
+	go func() {
+		_, err := client.Do(ctx, httpRequest("GET", server.URL))
+		errCh <- err
+	}()
+	select {
+	case <-started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("request did not reach the server")
+	}
+	cancel()
+	select {
+	case err := <-errCh:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("cancel error = %v, want context.Canceled", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("request was not canceled")
+	}
+}
+
+func TestTimeout(t *testing.T) {
+	release := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-r.Context().Done():
+		case <-release:
+		}
+	}))
+	t.Cleanup(func() {
+		close(release)
+		server.Close()
+	})
+	client := New(Options{Timeout: 20 * time.Millisecond})
+	done := make(chan error, 1)
+	go func() {
+		_, err := client.Do(context.Background(), httpRequest("GET", server.URL))
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("timeout error = %v, want context.DeadlineExceeded", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("request did not time out")
+	}
+}
+
+func TestHTTPStatusIsNotAnError(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "nope", http.StatusInternalServerError)
+	}))
+	t.Cleanup(server.Close)
+	resp, err := New(Options{}).Do(context.Background(), httpRequest("GET", server.URL))
+	if err != nil {
+		t.Fatalf("Do returned an error for HTTP 500: %v", err)
+	}
+	if resp.StatusCode != http.StatusInternalServerError {
+		t.Errorf("status = %d, want 500", resp.StatusCode)
+	}
+	if string(resp.Body) != "nope\n" {
+		t.Errorf("body = %q", resp.Body)
+	}
+}
+
+func TestRejectsUnsupportedInputs(t *testing.T) {
+	cases := []struct {
+		name    string
+		spec    workspace.Request
+		wantErr error
+	}{
+		{
+			name:    "websocket",
+			spec:    workspace.Request{Kind: workspace.KindWebSocket, Method: "GET", URL: "http://example.test/"},
+			wantErr: ErrNotHTTP,
+		},
+		{
+			name:    "body",
+			spec:    workspace.Request{Kind: workspace.KindHTTP, Method: "POST", URL: "http://example.test/", Body: workspace.Body{Mode: workspace.BodyForm}},
+			wantErr: ErrUnsupportedBody,
+		},
+		{
+			name:    "auth",
+			spec:    workspace.Request{Kind: workspace.KindHTTP, Method: "GET", URL: "http://example.test/", Auth: workspace.Auth{Type: workspace.AuthBearer}},
+			wantErr: ErrUnsupportedAuth,
+		},
+		{
+			name:    "missing path parameter",
+			spec:    workspace.Request{Kind: workspace.KindHTTP, Method: "GET", URL: "http://example.test/users/{id}"},
+			wantErr: ErrMissingPathParam,
+		},
+		{
+			name: "unsupported scheme",
+			spec: workspace.Request{Kind: workspace.KindHTTP, Method: "GET", URL: "ftp://example.test/"},
+		},
+		{
+			name: "empty URL",
+			spec: workspace.Request{Kind: workspace.KindHTTP, Method: "GET"},
+		},
+		{
+			name: "invalid URL",
+			spec: workspace.Request{Kind: workspace.KindHTTP, Method: "GET", URL: "http://[::1"},
+		},
+	}
+	client := New(Options{})
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := client.Do(context.Background(), tc.spec)
+			if err == nil {
+				t.Fatal("Do succeeded, want an error")
+			}
+			if tc.wantErr != nil && !errors.Is(err, tc.wantErr) {
+				t.Fatalf("error = %v, want %v", err, tc.wantErr)
+			}
+		})
+	}
+}
