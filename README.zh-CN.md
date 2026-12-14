@@ -4,7 +4,7 @@
 
 WireReq 是一个用 Go 编写、基于 [MyGo](https://github.com/egoist/mygo) 原生界面的桌面 API 客户端，面向 HTTP 和 WebSocket 调试。目标是启动快、界面直接，并让请求数据留在本机。
 
-> **当前状态：M2 已完成。** HTTP 请求已经端到端可用，并支持环境变量、鉴权、保存的响应变体和历史记录。WebSocket 连接（M3）和 OpenAPI 导入（M4）是接下来的工作，第一个版本计划为 v0.1.0。
+> **当前状态：M3 已完成。** HTTP 和 WebSocket 会话已经端到端可用，并支持环境变量、鉴权、保存的响应变体和历史记录。OpenAPI 导入（M4）是接下来的工作，第一个版本计划为 v0.1.0。
 
 ## 界面预览
 
@@ -16,21 +16,21 @@ WireReq 是一个用 Go 编写、基于 [MyGo](https://github.com/egoist/mygo) �
 | --- | --- |
 | ![WireReq 环境管理](docs/screenshots/m2-env.png) | ![WireReq 历史记录](docs/screenshots/m2-history.png) |
 
-WebSocket 工作区外壳，连接能力将在 M3 接入：
+已连接的 WebSocket 工作区：
 
-![WireReq WebSocket 工作区](docs/screenshots/m2-ws.png)
+![WireReq WebSocket 工作区](docs/screenshots/m3-ws.png)
 
-## M2 已实现
+## M3 已实现
 
 - **HTTP：** 常用方法、路径和查询参数、请求头、JSON/文本/表单/multipart/二进制请求体、Bearer/Basic/API Key 鉴权、取消、重定向、Cookie 和响应查看。
 - **响应：** 状态栏、响应头、带语法高亮的文本响应体、保存的响应变体、响应正文的复制与保存文件、10 MiB 响应上限和截断提示，以及二进制响应的十六进制预览。
+- **WebSocket：** ws/wss 连接、请求头和逗号分隔的子协议、连接/取消/断开、文本/JSON 和通过文件路径发送的二进制消息、每次会话内存中的消息流、关闭码和关闭原因，以及环境变量插值。
 - **环境：** 支持 `{{名称}}` 插值的环境变量、保存在操作系统凭据存储中的密钥变量，以及当前环境的持久化。
 - **工作区：** 集合、请求标签页、本地自动保存，以及不保存请求头、请求体、鉴权信息或已解析敏感值的最近 100 条请求历史。
 - **原生界面：** 支持 Windows、macOS 和 Linux，首版界面语言为中文。
 
 ## 下一步
 
-- **WebSocket：** ws/wss 连接、请求头、文本和二进制消息、每次会话的消息记录和关闭信息。
 - **OpenAPI 导入：** 从本地文件或 URL 导入 OpenAPI 3.0 和 3.1。
 
 v0.1 暂不包含：脚本和断言、OAuth2 浏览器授权、GraphQL/gRPC、Mock Server、云同步和插件系统。

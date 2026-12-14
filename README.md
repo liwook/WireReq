@@ -4,7 +4,7 @@
 
 WireReq is a native desktop API client for HTTP and WebSocket, written in Go and built with [MyGo](https://github.com/egoist/mygo). It is meant to start quickly, stay out of the way, and keep request data on the local machine.
 
-> **Status: M2 complete.** HTTP requests work end to end, with environments, authentication, saved response variants, and history. WebSocket connections (M3) and OpenAPI import (M4) are next. The first release is planned as v0.1.0.
+> **Status: M3 complete.** HTTP and WebSocket sessions work end to end, with environments, authentication, saved response variants, and history. OpenAPI import (M4) is next. The first release is planned as v0.1.0.
 
 ## Preview
 
@@ -16,21 +16,21 @@ WireReq is a native desktop API client for HTTP and WebSocket, written in Go and
 | --- | --- |
 | ![WireReq environment manager](docs/screenshots/m2-env.png) | ![WireReq history](docs/screenshots/m2-history.png) |
 
-The WebSocket workspace shell, ready for connections in M3:
+The WebSocket workspace with a connected session:
 
-![WireReq WebSocket workspace](docs/screenshots/m2-ws.png)
+![WireReq WebSocket workspace](docs/screenshots/m3-ws.png)
 
-## What works in M2
+## What works in M3
 
 - **HTTP:** common methods, path and query parameters, headers, JSON/text/form/multipart/binary bodies, Bearer/Basic/API-key authentication, cancellation, redirects, cookies, and response inspection.
 - **Responses:** status line, headers, syntax-highlighted text bodies, saved response variants, response-body copy and file save, a 10 MiB response limit with truncation notice, and a hexadecimal preview for binary responses.
+- **WebSocket:** ws/wss connections with headers and comma-separated subprotocols, connect/cancel/disconnect, text/JSON and file-backed binary messages, an in-memory message stream per session, close code and reason, and environment interpolation.
 - **Environments:** variables with `{{name}}` interpolation across requests, secret variables in the operating system credential store, and active-environment persistence.
 - **Workspace:** collections, request tabs, local autosave, and request history that keeps the newest 100 records without headers, bodies, authentication material, or resolved secret values.
 - **Native UI** on Windows, macOS, and Linux. The first UI language is Chinese.
 
 ## Planned next
 
-- **WebSocket:** ws/wss connections, headers, text and binary messages, message history per session, and close information.
 - **OpenAPI import:** OpenAPI 3.0 and 3.1 from a local file or URL.
 
 Not planned for v0.1: scripts and assertions, OAuth2 browser flows, GraphQL/gRPC, a mock server, cloud sync, and plugins.
