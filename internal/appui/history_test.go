@@ -223,3 +223,86 @@ func TestHistoryDoesNotPersistSecrets(t *testing.T) {
 		}
 	}
 }
+
+func TestSanitizeHistoryURL(t *testing.T) {
+	cases := []struct {
+		name string
+		in   string
+		want string
+	}{
+		{
+			name: "absolute URL secrets",
+			in:   "https://user:pass@api.example.test:8443/v1/items?token=abc&x=1#frag",
+			want: "https://api.example.test:8443/v1/items",
+		},
+		{
+			name: "template URL unchanged",
+			in:   "{{apiBase}}/v1/login",
+			want: "{{apiBase}}/v1/login",
+		},
+		{
+			name: "template URL query and fragment",
+			in:   "{{apiBase}}/v1/login?token=abc#frag",
+			want: "{{apiBase}}/v1/login",
+		},
+		{
+			name: "empty URL",
+			in:   "",
+			want: "",
+		},
+		{
+			name: "malformed URL with query",
+			in:   "http://[::1?token=abc",
+			want: "http://[::1",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := sanitizeHistoryURL(tc.in); got != tc.want {
+				t.Errorf("sanitizeHistoryURL(%q) = %q, want %q", tc.in, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestHistoryRedactsURLSecrets(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	t.Cleanup(server.Close)
+
+	app, tt := newTestAppWithSecrets(t, newMemorySecrets())
+	login := app.requests[testLoginID]
+	login.url.Set(server.URL + "/v1/login?token=supersecret#frag")
+	tt.Frame()
+
+	if err := tt.Click("发送"); err != nil {
+		t.Fatal(err)
+	}
+	waitForUI(t, tt, "redacted history entry", func() bool {
+		return !login.sending.Peek() && len(app.history.Peek()) == 1
+	})
+
+	wantURL := server.URL + "/v1/login"
+	history := app.history.Peek()
+	if history[0].URL != wantURL {
+		t.Fatalf("history URL = %q, want %q", history[0].URL, wantURL)
+	}
+
+	loaded, err := app.store.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(loaded.Workspace.History) != 1 || loaded.Workspace.History[0].URL != wantURL {
+		t.Fatalf("persisted history = %+v, want URL %q", loaded.Workspace.History, wantURL)
+	}
+	raw, err := json.Marshal(loaded.Workspace.History)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, secret := range []string{"supersecret", "#frag"} {
+		if strings.Contains(string(raw), secret) {
+			t.Fatalf("persisted workspace contains %q: %s", secret, raw)
+		}
+	}
+}

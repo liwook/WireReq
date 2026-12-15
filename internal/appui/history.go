@@ -1,6 +1,8 @@
 package appui
 
 import (
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/liwook/WireReq/internal/httpengine"
@@ -8,6 +10,25 @@ import (
 )
 
 const maxHistoryEntries = 100
+
+func sanitizeHistoryURL(raw string) string {
+	if raw == "" {
+		return ""
+	}
+	parsed, err := url.Parse(raw)
+	if err == nil && (parsed.Scheme != "" || parsed.Host != "") {
+		parsed.User = nil
+		parsed.RawQuery = ""
+		parsed.ForceQuery = false
+		parsed.Fragment = ""
+		parsed.RawFragment = ""
+		return parsed.String()
+	}
+	if i := strings.IndexAny(raw, "?#"); i >= 0 {
+		return raw[:i]
+	}
+	return raw
+}
 
 type historySnapshot struct {
 	requestID string
@@ -44,7 +65,7 @@ func (a *App) recordHistory(snapshot historySnapshot, resp *httpengine.Response)
 			RequestID:  snapshot.requestID,
 			Name:       snapshot.name,
 			Method:     snapshot.method,
-			URL:        snapshot.url,
+			URL:        sanitizeHistoryURL(snapshot.url),
 			Status:     resp.StatusCode,
 			DurationMS: int(resp.Duration / time.Millisecond),
 			At:         snapshot.at,
