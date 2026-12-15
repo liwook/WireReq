@@ -8,12 +8,14 @@ WireReq is a native desktop API client for HTTP and WebSocket, written in Go and
 
 ## Preview
 
-| HTTP requests | Authentication |
-| --- | --- |
+
+| HTTP requests                                           | Authentication                                          |
+| ------------------------------------------------------- | ------------------------------------------------------- |
 | ![WireReq HTTP workspace](docs/screenshots/m2-http.png) | ![API key authentication](docs/screenshots/m2-auth.png) |
 
-| Environment manager | Request history |
-| --- | --- |
+
+| Environment manager                                         | Request history                                     |
+| ----------------------------------------------------------- | --------------------------------------------------- |
 | ![WireReq environment manager](docs/screenshots/m2-env.png) | ![WireReq history](docs/screenshots/m2-history.png) |
 
 The WebSocket workspace with a connected session:
@@ -42,14 +44,15 @@ Not planned for v0.1: scripts and assertions, OAuth2 browser flows, GraphQL/gRPC
 
 ## Roadmap
 
-| Milestone | Scope |
-| --- | --- |
-| M0 | Repository scaffold, toolchain, CI |
-| M1 | Native UI layout with in-memory sample data |
-| M2 | Working end-to-end HTTP requests |
-| M3 | WebSocket sessions |
-| M4 | OpenAPI import |
-| M5 | Polish, shortcuts, accessibility, packaging, and the v0.1.0 release |
+
+| Milestone | Scope                                                               |
+| --------- | ------------------------------------------------------------------- |
+| M0        | Repository scaffold, toolchain, CI                                  |
+| M1        | Native UI layout with in-memory sample data                         |
+| M2        | Working end-to-end HTTP requests                                    |
+| M3        | WebSocket sessions                                                  |
+| M4        | OpenAPI import                                                      |
+| M5        | Polish, shortcuts, accessibility, packaging, and the v0.1.0 release |
 
 ## Development
 
@@ -69,7 +72,7 @@ go tool mygo build    # package the app for this machine
 
 ## Contributing
 
-Small fixes and documentation improvements are welcome. For larger changes, please open an issue first. See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
+Small fixes and documentation improvements are welcome. For larger changes, please open an issue first. 
 
 ## License
 

@@ -8,12 +8,14 @@ WireReq 是一个用 Go 编写、基于 [MyGo](https://github.com/egoist/mygo) �
 
 ## 界面预览
 
-| HTTP 请求 | 鉴权 |
-| --- | --- |
+
+| HTTP 请求                                            | 鉴权                                          |
+| ---------------------------------------------------- | --------------------------------------------- |
 | ![WireReq HTTP 工作区](docs/screenshots/m2-http.png) | ![API Key 鉴权](docs/screenshots/m2-auth.png) |
 
-| 环境管理 | 请求历史 |
-| --- | --- |
+
+| 环境管理                                         | 请求历史                                             |
+| ------------------------------------------------ | ---------------------------------------------------- |
 | ![WireReq 环境管理](docs/screenshots/m2-env.png) | ![WireReq 历史记录](docs/screenshots/m2-history.png) |
 
 已连接的 WebSocket 工作区：
@@ -42,14 +44,15 @@ v0.1 暂不包含：脚本和断言、OAuth2 浏览器授权、GraphQL/gRPC、Mo
 
 ## 路线图
 
-| 阶段 | 内容 |
-| --- | --- |
-| M0 | 仓库骨架、工具链、CI |
-| M1 | 使用内存示例数据的原生 UI 布局 |
-| M2 | 端到端可用的 HTTP 请求 |
-| M3 | WebSocket 会话 |
-| M4 | OpenAPI 导入 |
-| M5 | 打磨、快捷键、无障碍、打包和 v0.1.0 发布 |
+
+| 阶段 | 内容                                     |
+| ---- | ---------------------------------------- |
+| M0   | 仓库骨架、工具链、CI                     |
+| M1   | 使用内存示例数据的原生 UI 布局           |
+| M2   | 端到端可用的 HTTP 请求                   |
+| M3   | WebSocket 会话                           |
+| M4   | OpenAPI 导入                             |
+| M5   | 打磨、快捷键、无障碍、打包和 v0.1.0 发布 |
 
 ## 开发
 
@@ -69,7 +72,7 @@ go tool mygo build    # 打包本平台的程序
 
 ## 贡献
 
-欢迎提交小修复和文档改进；较大的改动请先开 issue 讨论。参与方式见 [CONTRIBUTING.md](CONTRIBUTING.md)，安全问题见 [SECURITY.md](SECURITY.md)。
+欢迎提交小修复和文档改进；较大的改动请先开 issue 讨论。
 
 ## 许可证
 
