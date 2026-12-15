@@ -2,6 +2,8 @@ package appui
 
 import (
 	"context"
+	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -282,6 +284,50 @@ func (v *responseVariant) toWorkspace() workspace.ResponseVariant {
 		Redirects:   append([]string(nil), v.redirects...),
 		SavedAt:     v.savedAt,
 	}
+}
+
+func responseHeaderKV(headers http.Header) []workspace.KV {
+	out := make([]workspace.KV, 0, len(headers))
+	keys := make([]string, 0, len(headers))
+	for key := range headers {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		for _, value := range headers[key] {
+			out = append(out, workspace.KV{Enabled: true, Key: key, Value: value})
+		}
+	}
+	return out
+}
+
+func newStreamResponseVariant(id string, status int, contentType, finalURL string, headers []workspace.KV) *responseVariant {
+	buf := editor.NewBuffer("")
+	if lang := languageForContentType(contentType); lang != nil {
+		buf.SetLanguage(lang)
+	}
+	return &responseVariant{
+		id:          id,
+		status:      status,
+		contentType: contentType,
+		headers:     headers,
+		finalURL:    finalURL,
+		live:        true,
+		ed: &editor.State{
+			Buffer:       buf,
+			ReadOnly:     true,
+			SoftWrap:     true,
+			Label:        "响应正文",
+			NoActiveLine: true,
+		},
+	}
+}
+
+func (v *responseVariant) appendBody(text string) {
+	if v == nil || v.ed == nil || v.ed.Buffer == nil {
+		return
+	}
+	v.ed.Buffer.Edit(editor.Edit{Start: v.ed.Buffer.Len(), Text: text})
 }
 
 func languageForContentType(contentType string) *editor.Language {

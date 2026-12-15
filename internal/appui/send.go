@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"sort"
 	"strings"
 	"time"
 
@@ -107,7 +106,47 @@ func (a *App) sendRequest(req *request) {
 		at:        time.Now(),
 	}
 	go func() {
-		resp, err := a.httpClient.Do(ctx, spec)
+		var (
+			streamed     *responseVariant
+			pendingBytes int
+			lastPost     time.Time
+		)
+		resp, err := a.httpClient.DoStream(
+			ctx,
+			spec,
+			func(meta httpengine.StreamMeta) {
+				streamed = newStreamResponseVariant(
+					fmt.Sprintf("live-%d", seq),
+					meta.StatusCode,
+					meta.Headers.Get("Content-Type"),
+					meta.FinalURL,
+					responseHeaderKV(meta.Headers),
+				)
+				live := streamed
+				c.Post(func() {
+					if req.sendSeq != seq {
+						return
+					}
+					req.live.Set(live)
+					req.sendErr.Set("")
+					req.showLive.Set(true)
+				})
+			},
+			func(chunk []byte) error {
+				if streamed == nil {
+					return nil
+				}
+				streamed.appendBody(string(chunk))
+				pendingBytes += len(chunk)
+				now := time.Now()
+				if pendingBytes >= 32<<10 || now.Sub(lastPost) >= 50*time.Millisecond {
+					pendingBytes = 0
+					lastPost = now
+					c.Post(func() {})
+				}
+				return nil
+			},
+		)
 		cancel()
 		c.Post(func() {
 			if req.sendSeq != seq {
@@ -146,17 +185,6 @@ func (a *App) cancelRequest(req *request) {
 }
 
 func newLiveResponse(resp *httpengine.Response, seq int) *responseVariant {
-	headers := make([]workspace.KV, 0, len(resp.Headers))
-	keys := make([]string, 0, len(resp.Headers))
-	for key := range resp.Headers {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		for _, value := range resp.Headers[key] {
-			headers = append(headers, workspace.KV{Enabled: true, Key: key, Value: value})
-		}
-	}
 	variant := newResponseVariant(workspace.ResponseVariant{
 		ID:          fmt.Sprintf("live-%d", seq),
 		Status:      resp.StatusCode,
@@ -164,7 +192,7 @@ func newLiveResponse(resp *httpengine.Response, seq int) *responseVariant {
 		Size:        resp.Size,
 		Truncated:   resp.Truncated,
 		ContentType: resp.Headers.Get("Content-Type"),
-		Headers:     headers,
+		Headers:     responseHeaderKV(resp.Headers),
 		Body:        string(resp.Body),
 		FinalURL:    resp.FinalURL,
 		Redirects:   append([]string(nil), resp.Redirects...),
