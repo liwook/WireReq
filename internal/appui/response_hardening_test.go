@@ -66,7 +66,7 @@ func TestResponseTruncationUI(t *testing.T) {
 func TestBinaryResponsePreview(t *testing.T) {
 	payload := []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n', 0x00, 0x01, 0x02}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "image/png")
+		w.Header().Set("Content-Type", "application/octet-stream")
 		_, _ = w.Write(payload)
 	}))
 	t.Cleanup(server.Close)

@@ -349,6 +349,16 @@ func (a *App) responseView(req *request, variant *responseVariant, canShowLive b
 					OnClick(func() { variant.jsonFormatted.Set(!variant.jsonFormatted.Get()) }).
 					Style(responseLiveButtonStyle)
 			})
+			ui.Show(func() bool { return variant.canPreviewImage && variant.showHex != nil }, func() {
+				ui.Button(func() string {
+					if variant.showHex.Get() {
+						return "图片"
+					}
+					return "Hex"
+				}).Label("切换图片预览").Tooltip("切换图片预览与十六进制视图").
+					OnClick(func() { variant.showHex.Set(!variant.showHex.Get()) }).
+					Style(responseLiveButtonStyle)
+			})
 			ui.Button("复制").Label("复制响应正文").Tooltip("复制响应正文").
 				OnClick(func() { a.copyResponseBody(variant) }).
 				Style(responseLiveButtonStyle)
@@ -418,6 +428,9 @@ func responseEmptyState() {
 }
 
 func (a *App) responseBodyPanel(v *responseVariant) ui.Element {
+	if v.canPreviewImage {
+		return responseImagePanel(v)
+	}
 	if v.binary {
 		return responseBinaryPanel(v)
 	}
@@ -437,6 +450,57 @@ func (a *App) responseBodyPanel(v *responseVariant) ui.Element {
 	return panel
 }
 
+func responseImagePanel(v *responseVariant) ui.Element {
+	panel := ui.Column().Style(responseBodyFrameStyle)
+	panel.Children(func() {
+		if v.truncated {
+			ui.Box().Style(responseBodyBannerStyle).Children(func() {
+				ui.Text("响应内容超过上限，已截断显示。").Style(responseBodyBannerTextStyle)
+			})
+		}
+		ui.DynamicOn(func() bool { return v.showHex != nil && v.showHex.Get() }, func(showHex bool) {
+			if showHex {
+				responseHexSection(v)
+				return
+			}
+			src, err := v.imagePreview()
+			if err != nil {
+				ui.Column().Style(responseBinaryStyle).Children(func() {
+					ui.Text("图片预览不可用").Style(responseBinaryTitleStyle)
+					ui.Text(err.Error() + "，已回退到 Hex 预览。").Style(responseBodyBannerTextStyle)
+					responseHexPreview(v)
+				})
+				return
+			}
+			ui.Box().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0)).Children(func() {
+				ui.Image(func() ui.ImageSource { return src }).Style(s.Width(s.Fill), s.Height(s.Fill))
+			})
+		})
+	})
+	return panel
+}
+
+func responseHexSection(v *responseVariant) {
+	ui.Column().Style(responseBinaryStyle).Children(func() {
+		ui.Text("十六进制预览").Style(responseBinaryTitleStyle)
+		ui.Text(fmt.Sprintf("%s · %s", contentTypeLabel(v.contentType), formatBytes(v.size))).
+			Style(responseBinaryMetaStyle)
+		if v.body == "" {
+			ui.Text("空响应").Style(responseBinaryHintStyle)
+			return
+		}
+		ui.Text(fmt.Sprintf("以下为前 %d 字节的十六进制预览。", min(len(v.body), binaryPreviewBytes))).
+			Style(responseBinaryHintStyle)
+		responseHexPreview(v)
+	})
+}
+
+func responseHexPreview(v *responseVariant) ui.Element {
+	return ui.ScrollView().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0)).Children(func() {
+		ui.Text(hexPreview(v.body)).Style(responseHexStyle)
+	})
+}
+
 func responseBinaryPanel(v *responseVariant) ui.Element {
 	panel := ui.Column().Style(responseBodyFrameStyle)
 	panel.Children(func() {
@@ -453,9 +517,7 @@ func responseBinaryPanel(v *responseVariant) ui.Element {
 			}
 			ui.Text(fmt.Sprintf("以下为前 %d 字节的十六进制预览。", min(len(v.body), binaryPreviewBytes))).
 				Style(responseBinaryHintStyle)
-			ui.ScrollView().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0)).Children(func() {
-				ui.Text(hexPreview(v.body)).Style(responseHexStyle)
-			})
+			responseHexPreview(v)
 		})
 	})
 	return panel

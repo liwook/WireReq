@@ -21,6 +21,25 @@ func TestFormatJSONBody(t *testing.T) {
 	}
 }
 
+func TestIsImageResponse(t *testing.T) {
+	cases := []struct {
+		contentType string
+		want        bool
+	}{
+		{"image/png", true},
+		{"image/jpeg; charset=binary", true},
+		{"image/svg+xml", true},
+		{"application/json", false},
+		{"text/html", false},
+		{"", false},
+	}
+	for _, tc := range cases {
+		if got := isImageResponse(tc.contentType); got != tc.want {
+			t.Errorf("isImageResponse(%q) = %v, want %v", tc.contentType, got, tc.want)
+		}
+	}
+}
+
 func TestIsJSONResponse(t *testing.T) {
 	cases := []struct {
 		name        string

@@ -123,3 +123,11 @@ func isJSONResponse(contentType, body string) bool {
 	}
 	return json.Valid([]byte(body))
 }
+
+func isImageResponse(contentType string) bool {
+	mediaType := ""
+	if parsed, _, err := mime.ParseMediaType(contentType); err == nil {
+		mediaType = strings.ToLower(parsed)
+	}
+	return strings.HasPrefix(mediaType, "image/")
+}
