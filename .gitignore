@@ -5,3 +5,4 @@
 /WireReq.exe
 /debug.log
 mygo_windows_*.syso
+/coverage.out
