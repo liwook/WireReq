@@ -166,6 +166,8 @@ func newLiveResponse(resp *httpengine.Response, seq int) *responseVariant {
 		ContentType: resp.Headers.Get("Content-Type"),
 		Headers:     headers,
 		Body:        string(resp.Body),
+		FinalURL:    resp.FinalURL,
+		Redirects:   append([]string(nil), resp.Redirects...),
 	})
 	variant.live = true
 	return variant

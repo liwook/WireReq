@@ -220,6 +220,8 @@ type responseVariant struct {
 	contentType string
 	headers     []workspace.KV
 	body        string
+	finalURL    string
+	redirects   []string
 	binary      bool
 	truncated   bool
 	savedAt     time.Time
@@ -256,6 +258,8 @@ func newResponseVariant(v workspace.ResponseVariant) *responseVariant {
 		contentType: v.ContentType,
 		headers:     append([]workspace.KV(nil), v.Headers...),
 		body:        v.Body,
+		finalURL:    v.FinalURL,
+		redirects:   append([]string(nil), v.Redirects...),
 		binary:      binary,
 		truncated:   v.Truncated,
 		savedAt:     v.SavedAt,
@@ -274,6 +278,8 @@ func (v *responseVariant) toWorkspace() workspace.ResponseVariant {
 		ContentType: v.contentType,
 		Headers:     append([]workspace.KV(nil), v.headers...),
 		Body:        v.body,
+		FinalURL:    v.finalURL,
+		Redirects:   append([]string(nil), v.redirects...),
 		SavedAt:     v.savedAt,
 	}
 }

@@ -452,6 +452,9 @@ func responseBinaryPanel(v *responseVariant) ui.Element {
 func (a *App) responseHeadersPanel(v *responseVariant) ui.Element {
 	panel := ui.Box().Style(responseHeadersStyle)
 	panel.Children(func() {
+		for _, line := range redirectInfoLines(v) {
+			ui.Text(line).Style(responseMetaStyle).Style(s.Width(s.Fill))
+		}
 		ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 			for _, header := range v.headers {
 				ui.Row().Style(headerRowStyle).Children(func() {

@@ -162,3 +162,48 @@ func TestSavedAtTimestampRoundTrip(t *testing.T) {
 		t.Errorf("savedAt = %v, want %v", got, ts)
 	}
 }
+
+func TestRedirectMetadataRoundTrip(t *testing.T) {
+	dir := t.TempDir()
+	s, _ := Open(dir)
+	ws := testWorkspace()
+	ws.Collections[0].Requests[0].ResponseVariants = []workspace.ResponseVariant{{
+		ID:        "v1",
+		Name:      "成功",
+		Status:    200,
+		SavedAt:   time.Date(2026, 12, 14, 23, 45, 0, 0, time.UTC),
+		FinalURL:  "http://example.test/final",
+		Redirects: []string{"http://example.test/one", "http://example.test/final"},
+	}}
+	if err := s.Save(ws); err != nil {
+		t.Fatal(err)
+	}
+	res, err := s.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	variant := res.Workspace.Collections[0].Requests[0].ResponseVariants[0]
+	if variant.FinalURL != "http://example.test/final" {
+		t.Errorf("final URL = %q", variant.FinalURL)
+	}
+	if len(variant.Redirects) != 2 || variant.Redirects[1] != "http://example.test/final" {
+		t.Errorf("redirects = %v", variant.Redirects)
+	}
+}
+
+func TestOldWorkspaceLoadsWithoutRedirectMetadata(t *testing.T) {
+	dir := t.TempDir()
+	s, _ := Open(dir)
+	raw := []byte(`{"schemaVersion":1,"collections":[{"id":"col_1","name":"示例项目","requests":[{"id":"req_1","name":"登录","kind":"http","url":"http://example.test/","body":{"mode":"none"},"auth":{"type":"none"},"responseVariants":[{"id":"v1","name":"成功","status":200,"savedAt":"2026-01-01T00:00:00Z"}]}]}],"environments":[]}`)
+	if err := os.WriteFile(filepath.Join(dir, workspaceFile), raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	res, err := s.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	variant := res.Workspace.Collections[0].Requests[0].ResponseVariants[0]
+	if variant.FinalURL != "" || len(variant.Redirects) != 0 {
+		t.Fatalf("old variant gained redirect metadata: %+v", variant)
+	}
+}

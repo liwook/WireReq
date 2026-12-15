@@ -158,6 +158,8 @@ type ResponseVariant struct {
 	ContentType string    `json:"contentType,omitempty"`
 	Headers     []KV      `json:"headers,omitempty"`
 	Body        string    `json:"body,omitempty"`
+	FinalURL    string    `json:"finalUrl,omitempty"`
+	Redirects   []string  `json:"redirects,omitempty"`
 	SavedAt     time.Time `json:"savedAt"`
 }
 

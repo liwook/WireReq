@@ -2,6 +2,7 @@ package appui
 
 import (
 	"encoding/hex"
+	"fmt"
 	"mime"
 	"strings"
 )
@@ -79,4 +80,18 @@ func variantBodyPreview(v *responseVariant) string {
 		return "二进制响应"
 	}
 	return bodyPreview(v.body)
+}
+
+func redirectInfoLines(v *responseVariant) []string {
+	if v == nil || (v.finalURL == "" && len(v.redirects) == 0) {
+		return nil
+	}
+	lines := make([]string, 0, len(v.redirects)+1)
+	if v.finalURL != "" {
+		lines = append(lines, "最终 URL: "+v.finalURL)
+	}
+	for i, target := range v.redirects {
+		lines = append(lines, fmt.Sprintf("重定向 %d: %s", i+1, target))
+	}
+	return lines
 }
