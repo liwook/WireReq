@@ -81,5 +81,10 @@ func (a *App) reportSaveError(err error) {
 		return
 	}
 	a.lastSaveError = msg
+	a.logSaveError(err)
 	ui.Current().Toast("保存失败：" + msg)
+}
+
+func (a *App) logSaveError(err error) {
+	a.logger.Error("save workspace failed", "err", err)
 }

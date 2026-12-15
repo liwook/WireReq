@@ -150,6 +150,7 @@ func (a *App) importDocument() {
 			c.Post(func() {
 				a.importBusy.Set(false)
 				a.importError.Set("导入失败：" + err.Error())
+				a.logger.Error("import failed", "err", err)
 			})
 			return
 		}
@@ -172,6 +173,7 @@ func (a *App) importDocument() {
 			c.Post(func() {
 				a.importBusy.Set(false)
 				a.importError.Set("导入失败：" + err.Error())
+				a.logger.Error("import failed", "err", err)
 			})
 			return
 		}
@@ -186,12 +188,14 @@ func (a *App) finishImport(collection workspace.Collection, environment *workspa
 	a.importBusy.Set(false)
 	if count == 0 {
 		a.importError.Set("导入文件中没有可导入的请求")
+		a.logger.Warn("import contained no requests", "collection", collection.Name)
 		return
 	}
 	a.addImportedEnvironment(environment)
 	a.importError.Set("")
 	summary := fmt.Sprintf("已导入“%s”，%d 个请求", collection.Name, count)
 	if len(warnings) > 0 {
+		a.logger.Warn("import completed with warnings", "collection", collection.Name, "count", len(warnings))
 		withWarnings := fmt.Sprintf("%s，%d 条提示", summary, len(warnings))
 		a.importDone.Set(true)
 		a.importSummary.Set(withWarnings)

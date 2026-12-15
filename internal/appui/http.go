@@ -429,7 +429,7 @@ func responseEmptyState() {
 
 func (a *App) responseBodyPanel(v *responseVariant) ui.Element {
 	if v.canPreviewImage {
-		return responseImagePanel(v)
+		return a.responseImagePanel(v)
 	}
 	if v.binary {
 		return responseBinaryPanel(v)
@@ -450,7 +450,7 @@ func (a *App) responseBodyPanel(v *responseVariant) ui.Element {
 	return panel
 }
 
-func responseImagePanel(v *responseVariant) ui.Element {
+func (a *App) responseImagePanel(v *responseVariant) ui.Element {
 	panel := ui.Column().Style(responseBodyFrameStyle)
 	panel.Children(func() {
 		if v.truncated {
@@ -465,6 +465,10 @@ func responseImagePanel(v *responseVariant) ui.Element {
 			}
 			src, err := v.imagePreview()
 			if err != nil {
+				if !v.imageWarned {
+					v.imageWarned = true
+					a.logger.Warn("image preview failed", "contentType", v.contentType, "err", err)
+				}
 				ui.Column().Style(responseBinaryStyle).Children(func() {
 					ui.Text("图片预览不可用").Style(responseBinaryTitleStyle)
 					ui.Text(err.Error() + "，已回退到 Hex 预览。").Style(responseBodyBannerTextStyle)

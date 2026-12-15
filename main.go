@@ -1,23 +1,39 @@
 package main
 
 import (
+	"io"
 	"log"
+	"log/slog"
 	"os"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/liwook/WireReq/internal/appui"
+	"github.com/liwook/WireReq/internal/logging"
 )
 
 func main() {
+	var (
+		logger *slog.Logger
+		closer io.Closer
+	)
+
 	mygo.App.WhenReady(func() {
 		dir, err := mygo.App.Path(mygo.PathUserData)
 		if err != nil {
 			log.Fatal(err)
 		}
+
+		logger, closer, err = logging.New(dir)
+		if err != nil {
+			logger = slog.New(slog.NewTextHandler(os.Stderr, nil))
+			logger.Warn("file logger unavailable", "err", err)
+		}
+
 		var window *mygo.Window
 		app, err := appui.New(appui.Options{
 			DataDir: dir,
+			Logger:  logger,
 			SaveFile: func(suggestedName string, data []byte) (string, error) {
 				path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
 					Parent:      window,
@@ -34,6 +50,10 @@ func main() {
 			},
 		})
 		if err != nil {
+			logger.Error("create app failed", "err", err)
+			if closer != nil {
+				_ = closer.Close()
+			}
 			log.Fatal(err)
 		}
 		window = mygo.NewWindow(mygo.WindowOptions{
@@ -46,7 +66,17 @@ func main() {
 			Content:   ui.View(app.View),
 		})
 	})
+
 	if err := mygo.App.Run(); err != nil {
+		if logger != nil {
+			logger.Error("app run failed", "err", err)
+		}
+		if closer != nil {
+			_ = closer.Close()
+		}
 		log.Fatal(err)
+	}
+	if closer != nil {
+		_ = closer.Close()
 	}
 }

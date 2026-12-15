@@ -61,6 +61,7 @@ func (a *App) loadAuthSecrets() {
 		}
 	}
 	if failed > 0 {
+		a.logger.Warn("load auth secrets failed", "count", failed)
 		a.notice.Set(fmt.Sprintf("%d 个已保存的凭据无法读取，请检查系统凭据存储。", failed))
 	}
 }
@@ -91,6 +92,7 @@ func (a *App) flushAuthSecrets(req *request) {
 
 func (a *App) saveAuthSecrets(req *request) {
 	if err := a.writeAuthSecrets(req); err != nil {
+		a.logger.Error("save auth secret failed", "requestID", req.id, "err", err)
 		msg := "凭据保存失败：" + err.Error()
 		req.authError.Set(msg)
 		a.notice.Set(msg)
@@ -127,7 +129,9 @@ func (a *App) flushPendingAuthSecrets() {
 		}
 		req.authTimer()
 		req.authTimer = nil
-		_ = a.writeAuthSecrets(req)
+		if err := a.writeAuthSecrets(req); err != nil {
+			a.logger.Error("flush auth secrets failed", "requestID", req.id, "err", err)
+		}
 	}
 }
 
@@ -149,6 +153,7 @@ func (a *App) forgetRequestSecrets(requestIDs map[string]bool) {
 		}
 	}
 	if firstErr != nil {
+		a.logger.Warn("delete auth secrets failed", "err", firstErr)
 		a.notice.Set("凭据清理失败：" + firstErr.Error())
 	}
 }

@@ -238,6 +238,7 @@ type responseVariant struct {
 	imageSource     ui.ImageSource
 	imageErr        error
 	imageTried      bool
+	imageWarned     bool
 }
 
 func newResponseVariant(v workspace.ResponseVariant) *responseVariant {

@@ -35,6 +35,7 @@ func (a *App) saveResponseBody(v *responseVariant) {
 		c.Post(func() {
 			switch {
 			case err != nil:
+				a.logger.Error("save response failed", "name", name, "err", err)
 				a.notice.Set("保存响应失败：" + err.Error())
 			case path != "":
 				a.notice.Set("响应已保存到 " + path)

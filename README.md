@@ -74,6 +74,10 @@ go tool mygo build      # package the app for this machine
 
 CI runs formatting checks, tests with a coverage summary, `go vet`, MyGo vet, and a build on Linux, macOS, and Windows.
 
+## Logging
+
+WireReq writes warnings and errors to `<UserDataDir>/wirereq.log`, the same directory as `workspace.json`. The log rotates at 1 MB, keeps up to 3 backups, and retains files for 14 days. Logs never contain request or response bodies, header values, tokens, API keys, secret values, or full URLs. If file logging cannot be initialized, WireReq falls back to stderr.
+
 ## Contributing
 
 Small fixes and documentation improvements are welcome. For larger changes, please open an issue first. 

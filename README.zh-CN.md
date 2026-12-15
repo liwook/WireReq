@@ -74,6 +74,10 @@ go tool mygo build      # 打包本平台的程序
 
 CI 会在 Linux、macOS 和 Windows 上执行格式检查、带覆盖率汇总的测试、`go vet`、MyGo vet 和构建。
 
+## 日志
+
+WireReq 会把警告和错误写入 `<用户数据目录>/wirereq.log`，与 `workspace.json` 位于同一目录。日志文件超过 1 MB 时轮转，最多保留 3 个备份和 14 天。日志不会记录请求体、响应体、Header 值、Token、API Key、密钥值或完整 URL。如果文件日志初始化失败，WireReq 会退回输出到 stderr。
+
 ## 贡献
 
 欢迎提交小修复和文档改进；较大的改动请先开 issue 讨论。

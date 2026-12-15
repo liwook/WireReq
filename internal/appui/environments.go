@@ -33,6 +33,7 @@ func (a *App) loadEnvSecrets() {
 		}
 	}
 	if failed > 0 {
+		a.logger.Warn("load environment secrets failed", "count", failed)
 		a.notice.Set(fmt.Sprintf("%d 个环境变量凭据无法读取，请检查系统凭据存储。", failed))
 	}
 }
@@ -75,6 +76,7 @@ func (a *App) flushEnvSecrets(env *environment) {
 
 func (a *App) saveEnvSecrets(env *environment) {
 	if err := a.writeEnvSecrets(env); err != nil {
+		a.logger.Error("save environment secrets failed", "environmentID", env.id, "err", err)
 		msg := "环境凭据保存失败：" + err.Error()
 		env.secretError.Set(msg)
 		a.notice.Set(msg)
@@ -107,7 +109,9 @@ func (a *App) flushPendingEnvSecrets() {
 		}
 		env.secretTimer()
 		env.secretTimer = nil
-		_ = a.writeEnvSecrets(env)
+		if err := a.writeEnvSecrets(env); err != nil {
+			a.logger.Error("flush environment secrets failed", "environmentID", env.id, "err", err)
+		}
 	}
 }
 
@@ -155,6 +159,7 @@ func (a *App) deleteEnvironment(env *environment) {
 		a.env.Set(environments[0].id)
 	}
 	if firstErr != nil {
+		a.logger.Warn("delete environment secrets failed", "environmentID", env.id, "err", firstErr)
 		a.notice.Set("环境凭据清理失败：" + firstErr.Error())
 	}
 }
@@ -164,6 +169,7 @@ func (a *App) deleteEnvVariable(env *environment, variable *envVariable) {
 		return
 	}
 	if err := a.secretStore.Delete(secrets.EnvironmentKey(env.id, variable.id)); err != nil {
+		a.logger.Warn("delete environment variable secret failed", "environmentID", env.id, "err", err)
 		msg := "环境凭据清理失败：" + err.Error()
 		env.secretError.Set(msg)
 		a.notice.Set(msg)

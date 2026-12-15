@@ -10,6 +10,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/liwook/WireReq/internal/httpengine"
+	"github.com/liwook/WireReq/internal/logging"
 	"github.com/liwook/WireReq/internal/workspace"
 )
 
@@ -84,6 +85,11 @@ func (a *App) sendRequest(req *request) {
 	spec, err := a.sendSpec(req)
 	req.showLive.Set(true)
 	if err != nil {
+		a.logger.Warn("prepare request failed",
+			"requestID", req.id,
+			"url", logging.SafeURL(req.url.Peek()),
+			"err", err,
+		)
 		req.live.Set(nil)
 		req.sendErr.Set(err.Error())
 		req.sending.Set(false)
@@ -155,6 +161,14 @@ func (a *App) sendRequest(req *request) {
 			req.cancel = nil
 			req.sending.Set(false)
 			if err != nil {
+				if !errors.Is(err, context.Canceled) {
+					a.logger.Error("send request failed",
+						"requestID", req.id,
+						"method", spec.Method,
+						"url", logging.SafeURL(spec.URL),
+						"err", err,
+					)
+				}
 				req.live.Set(nil)
 				req.sendErr.Set(formatSendError(err))
 				req.showLive.Set(true)

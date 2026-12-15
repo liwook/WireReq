@@ -2,11 +2,13 @@ package appui
 
 import (
 	"errors"
+	"log/slog"
 	"slices"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liwook/WireReq/internal/httpengine"
+	"github.com/liwook/WireReq/internal/logging"
 	"github.com/liwook/WireReq/internal/secrets"
 	"github.com/liwook/WireReq/internal/store"
 	"github.com/liwook/WireReq/internal/workspace"
@@ -26,6 +28,8 @@ const (
 // workspace and its backup live; main passes MyGo's PathUserData.
 type Options struct {
 	DataDir string
+	// Logger receives warning and error records. Nil uses a discard logger.
+	Logger *slog.Logger
 	// Secrets is the credential store. Nil uses the operating system's
 	// credential store through MyGo. Tests pass a memory store.
 	Secrets secrets.Store
@@ -44,6 +48,7 @@ type App struct {
 	wsClient    *wsengine.Client
 	secretStore secrets.Store
 	saveFile    func(suggestedName string, data []byte) (string, error)
+	logger      *slog.Logger
 
 	mode          *ui.Signal[int]
 	notice        *ui.Signal[string]
@@ -150,6 +155,10 @@ func New(opts Options) (*App, error) {
 	if secretStore == nil {
 		secretStore = secrets.NewMyGo()
 	}
+	logger := opts.Logger
+	if logger == nil {
+		logger = logging.Discard()
+	}
 
 	collections, requests, expanded := buildRuntimeWorkspace(ws.Collections)
 	environments := buildRuntimeEnvironments(ws.Environments)
@@ -161,6 +170,7 @@ func New(opts Options) (*App, error) {
 		wsClient:        wsengine.New(wsengine.Options{}),
 		secretStore:     secretStore,
 		saveFile:        opts.SaveFile,
+		logger:          logger,
 		mode:            ui.NewSignal(modeHTTP),
 		notice:          ui.NewSignal(""),
 		sidebarTab:      ui.NewSignal(sidebarCollections),
