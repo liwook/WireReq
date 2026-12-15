@@ -1,6 +1,7 @@
 /build/
 /.mygo/
 /.cache/
+/.codebuddy/
 /WireReq
 /WireReq.exe
 /debug.log
