@@ -44,6 +44,11 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+
+      - name: Check the version
+        shell: bash
+        run: test "$GITHUB_REF_NAME" = "v$(jq -r .version mygo.json)"
+
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
