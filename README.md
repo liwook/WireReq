@@ -74,6 +74,19 @@ go tool mygo build      # package the app for this machine
 
 CI runs formatting checks, tests with a coverage summary, `go vet`, MyGo vet, and a build on Linux, macOS, and Windows.
 
+## Keyboard shortcuts
+
+`Ctrl` on Windows and Linux; `Cmd` on macOS:
+
+| Shortcut                    | Action                                                             |
+| --------------------------- | ------------------------------------------------------------------ |
+| `Ctrl/Cmd+N`                | New request                                                        |
+| `Ctrl/Cmd+Enter`            | Send the current HTTP request; send a WebSocket message when connected |
+| `Ctrl/Cmd+.` or `Esc`       | Cancel the HTTP request being sent or the WebSocket being connected |
+| `Ctrl/Cmd+1` / `Ctrl/Cmd+2` | Switch to the collections / history sidebar                       |
+| `Ctrl/Cmd+3`                | Open the environment manager                                      |
+| `Ctrl/Cmd+I`                | Open the import dialog                                            |
+
 ## Logging
 
 WireReq writes warnings and errors to `<UserDataDir>/wirereq.log`, the same directory as `workspace.json`. The log rotates at 1 MB, keeps up to 3 backups, and retains files for 14 days. Logs never contain request or response bodies, header values, tokens, API keys, secret values, or full URLs. If file logging cannot be initialized, WireReq falls back to stderr.

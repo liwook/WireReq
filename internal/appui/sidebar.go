@@ -22,7 +22,7 @@ func (a *App) sidebar() {
 			Style(searchStyle)
 
 		ui.Row().Style(sidebarTabsRowStyle).Children(func() {
-			ui.Tabs(a.sidebarTab, "集合", "历史").Style(sidebarTabsStyle)
+			ui.Tabs(a.sidebarTab, "集合", "历史").Label("侧栏视图").Style(sidebarTabsStyle)
 			ui.Button("+").Label("新建集合").Tooltip("新建集合").
 				OnClick(func() { a.addCollection() }).
 				Style(importButtonStyle).
