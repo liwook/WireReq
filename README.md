@@ -4,7 +4,7 @@
 
 WireReq is a native desktop API client for HTTP and WebSocket, written in Go and built with [MyGo](https://github.com/egoist/mygo). It is meant to start quickly, stay out of the way, and keep request data on the local machine.
 
-> **Status: M4 complete.** HTTP, WebSocket, and OpenAPI import work end to end, with environments, authentication, saved response variants, and history. Milestone M5 (polish and packaging) is next. The first release is planned as v0.1.0.
+> **Status: M4 complete, with HTTP response enhancements.** HTTP, WebSocket, and OpenAPI import work end to end, with environments, authentication, saved response variants, and history. HTTP responses now stream raw chunks, format JSON on demand, and preview images with a Hex fallback. Milestone M5 (polish and packaging) is next. The first release is planned as v0.1.0.
 
 ## Preview
 
@@ -26,14 +26,15 @@ The OpenAPI import dialog:
 
 ![WireReq OpenAPI import](docs/screenshots/m4-import.png)
 
-## What works in M4
+## What works
 
-- **HTTP:** common methods, path and query parameters, headers, JSON/text/form/multipart/binary bodies, Bearer/Basic/API-key authentication, cancellation, redirects, cookies, and response inspection.
-- **Responses:** status line, headers, syntax-highlighted text bodies, saved response variants, response-body copy and file save, a 10 MiB response limit with truncation notice, and a hexadecimal preview for binary responses.
+- **HTTP:** common methods, path and query parameters, headers, JSON/text/form/multipart/binary bodies, Bearer/Basic/API-key authentication, cancellation, redirects, cookies, raw streaming for chunked/SSE responses, and response inspection.
+- **Responses:** status line, headers, syntax-highlighted text bodies, raw streaming display, saved response variants, response-body copy and file save, a 10 MiB response limit with truncation notice, and a hexadecimal preview for binary responses.
+- **Response previews:** JSON formatting toggle, automatic image previews for PNG/JPEG/GIF/WebP/BMP/SVG, and a Hex fallback when an image cannot be decoded.
 - **WebSocket:** ws/wss connections with headers and comma-separated subprotocols, connect/cancel/disconnect, text/JSON and file-backed binary messages, an in-memory message stream per session, close code and reason, and environment interpolation.
 - **Environments:** variables with `{{name}}` interpolation across requests, secret variables in the operating system credential store, and active-environment persistence.
 - **OpenAPI import:** OpenAPI 3.0 and 3.1 JSON or YAML from a local file or HTTP(S) URL; each operation becomes an HTTP request with server-prefixed URLs, path/query/header parameters, and JSON request-body examples.
-- **Workspace:** collections, request tabs, local autosave, and request history that keeps the newest 100 records without headers, bodies, authentication material, or resolved secret values.
+- **Workspace:** collections, request tabs, local autosave, and request history that keeps the newest 100 records with URLs reduced to scheme/host/path and without headers, bodies, authentication material, or resolved secret values.
 - **Native UI** on Windows, macOS, and Linux. The first UI language is Chinese.
 
 ## Planned next
@@ -64,11 +65,13 @@ Requirements:
 The MyGo CLI is pinned in `go.mod` as a Go tool. Run it with `go tool mygo`; there is no need to install a global `mygo` binary.
 
 ```sh
-go tool mygo dev      # develop with live reload
-go test ./...         # headless UI and unit tests
-go tool mygo vet .    # Go and MyGo native-UI checks
-go tool mygo build    # package the app for this machine
+go tool mygo dev        # develop with live reload
+go test ./... -cover    # headless UI, unit tests, and coverage
+go tool mygo vet .      # Go and MyGo native-UI checks
+go tool mygo build      # package the app for this machine
 ```
+
+CI runs formatting checks, tests with a coverage summary, `go vet`, MyGo vet, and a build on Linux, macOS, and Windows.
 
 ## Contributing
 

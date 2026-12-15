@@ -4,7 +4,7 @@
 
 WireReq 是一个用 Go 编写、基于 [MyGo](https://github.com/egoist/mygo) 原生界面的桌面 API 客户端，面向 HTTP 和 WebSocket 调试。目标是启动快、界面直接，并让请求数据留在本机。
 
-> **当前状态：M4 已完成。** HTTP、WebSocket 和 OpenAPI 导入已经端到端可用，并支持环境变量、鉴权、保存的响应变体和历史记录。下一个阶段是 M5（打磨与打包），第一个版本计划为 v0.1.0。
+> **当前状态：M4 已完成，并增加 HTTP 响应增强。** HTTP、WebSocket 和 OpenAPI 导入已经端到端可用，并支持环境变量、鉴权、保存的响应变体和历史记录。HTTP 响应现在支持原始流式展示、JSON 格式化切换和图片自动预览，并提供 Hex 回退。下一个阶段是 M5（打磨与打包），第一个版本计划为 v0.1.0。
 
 ## 界面预览
 
@@ -26,14 +26,15 @@ OpenAPI 导入对话框：
 
 ![WireReq OpenAPI 导入](docs/screenshots/m4-import.png)
 
-## M4 已实现
+## 当前已实现
 
-- **HTTP：** 常用方法、路径和查询参数、请求头、JSON/文本/表单/multipart/二进制请求体、Bearer/Basic/API Key 鉴权、取消、重定向、Cookie 和响应查看。
-- **响应：** 状态栏、响应头、带语法高亮的文本响应体、保存的响应变体、响应正文的复制与保存文件、10 MiB 响应上限和截断提示，以及二进制响应的十六进制预览。
+- **HTTP：** 常用方法、路径和查询参数、请求头、JSON/文本/表单/multipart/二进制请求体、Bearer/Basic/API Key 鉴权、取消、重定向、Cookie、chunked/SSE 原始流式展示和响应查看。
+- **响应：** 状态栏、响应头、带语法高亮的文本响应体、原始流式展示、保存的响应变体、响应正文的复制与保存文件、10 MiB 响应上限和截断提示，以及二进制响应的十六进制预览。
+- **响应预览：** JSON 格式化切换、PNG/JPEG/GIF/WebP/BMP/SVG 自动图片预览，以及图片解码失败时的 Hex 回退。
 - **WebSocket：** ws/wss 连接、请求头和逗号分隔的子协议、连接/取消/断开、文本/JSON 和通过文件路径发送的二进制消息、每次会话内存中的消息流、关闭码和关闭原因，以及环境变量插值。
 - **环境：** 支持 `{{名称}}` 插值的环境变量、保存在操作系统凭据存储中的密钥变量，以及当前环境的持久化。
 - **OpenAPI 导入：** 从本地文件或 HTTP(S) URL 导入 OpenAPI 3.0/3.1 的 JSON 或 YAML；每个操作生成为一个 HTTP 请求，并带上 servers 前缀 URL、路径/查询/请求头参数和 JSON 请求体示例。
-- **工作区：** 集合、请求标签页、本地自动保存，以及不保存请求头、请求体、鉴权信息或已解析敏感值的最近 100 条请求历史。
+- **工作区：** 集合、请求标签页、本地自动保存，以及最近 100 条请求历史；历史 URL 只保留 scheme/host/path，且不保存请求头、请求体、鉴权信息或已解析敏感值。
 - **原生界面：** 支持 Windows、macOS 和 Linux，首版界面语言为中文。
 
 ## 下一步
@@ -64,11 +65,13 @@ v0.1 暂不包含：脚本和断言、OAuth2 浏览器授权、GraphQL/gRPC、Mo
 MyGo CLI 已经通过 `go.mod` 的 tool 依赖固定版本，直接用 `go tool mygo` 调用即可，不需要全局安装 `mygo`。
 
 ```sh
-go tool mygo dev      # 启动带实时重载的开发版本
-go test ./...         # 无窗口 UI 测试和单元测试
-go tool mygo vet .    # Go 与 MyGo 原生界面检查
-go tool mygo build    # 打包本平台的程序
+go tool mygo dev        # 启动带实时重载的开发版本
+go test ./... -cover    # 无窗口 UI 测试、单元测试和覆盖率
+go tool mygo vet .      # Go 与 MyGo 原生界面检查
+go tool mygo build      # 打包本平台的程序
 ```
+
+CI 会在 Linux、macOS 和 Windows 上执行格式检查、带覆盖率汇总的测试、`go vet`、MyGo vet 和构建。
 
 ## 贡献
 
