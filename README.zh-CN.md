@@ -4,7 +4,7 @@
 
 WireReq 是一个用 Go 编写、基于 [MyGo](https://github.com/egoist/mygo) 原生界面的桌面 API 客户端，面向 HTTP 和 WebSocket 调试。目标是启动快、界面直接，并让请求数据留在本机。
 
-> **当前状态：M4 已完成，并增加 HTTP 响应增强。** HTTP、WebSocket 和 OpenAPI / Postman 导入已经端到端可用，并支持环境变量、鉴权、保存的响应变体和历史记录。HTTP 响应现在支持原始流式展示、JSON 格式化切换和图片自动预览，并提供 Hex 回退。下一个阶段是 M5（打磨与打包），第一个版本计划为 v0.1.0。
+> **当前状态：v0.1.0 发布准备完成。** HTTP、WebSocket 和 OpenAPI / Postman 导入已经端到端可用，并支持环境变量、鉴权、保存的响应变体、历史记录、快捷键和界面无障碍标签。响应支持原始流式展示、JSON 格式化切换和图片自动预览，并提供 Hex 回退。Windows、macOS 和 Linux 安装包通过 GitHub Releases 发布。
 
 ## 界面预览
 
@@ -38,23 +38,7 @@ OpenAPI 导入对话框：
 - **工作区：** 集合、请求标签页、本地自动保存，以及最近 100 条请求历史；历史 URL 只保留 scheme/host/path，且不保存请求头、请求体、鉴权信息或已解析敏感值。
 - **原生界面：** 支持 Windows、macOS 和 Linux，首版界面语言为中文。
 
-## 下一步
-
-- **M5：** 打磨、快捷键、无障碍、打包，以及首个 v0.1.0 版本。
-
 v0.1 暂不包含：脚本和断言、OAuth2 浏览器授权、GraphQL/gRPC、Mock Server、云同步和插件系统。
-
-## 路线图
-
-
-| 阶段 | 内容                                     |
-| ---- | ---------------------------------------- |
-| M0   | 仓库骨架、工具链、CI                     |
-| M1   | 使用内存示例数据的原生 UI 布局           |
-| M2   | 端到端可用的 HTTP 请求                   |
-| M3   | WebSocket 会话                           |
-| M4   | API 文档导入（OpenAPI、Postman）         |
-| M5   | 打磨、快捷键、无障碍、打包和 v0.1.0 发布 |
 
 ## 开发
 
@@ -73,6 +57,13 @@ go tool mygo build      # 打包本平台的程序
 ```
 
 CI 会在 Linux、macOS 和 Windows 上执行格式检查、带覆盖率汇总的测试、`go vet`、MyGo vet 和构建。
+
+发布版本时，确保 `mygo.json` 中的版本号与标签一致，然后推送 `v*` 标签，GitHub Actions 会打包 Windows、macOS 和 Linux 产物并创建 GitHub Release：
+
+```sh
+git tag v0.1.0
+git push origin main v0.1.0
+```
 
 ## 快捷键
 

@@ -1,0 +1,96 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Package (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows/amd64
+            artifact: dist-windows-amd64
+            paths: |
+              build/windows-amd64/*-setup-*.exe
+          - os: macos-latest
+            platform: darwin/universal
+            artifact: dist-darwin-universal
+            paths: |
+              build/darwin-universal/*.dmg
+              build/darwin-universal/*.tar.gz
+          - os: ubuntu-latest
+            platform: linux/amd64
+            artifact: dist-linux-amd64
+            paths: |
+              build/linux-amd64/*.tar.gz
+              build/linux-amd64/*.deb
+              build/linux-amd64/*.rpm
+              build/linux-amd64/install.sh
+
+    env:
+      CGO_ENABLED: "0"
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+          cache-dependency-path: go.sum
+
+      - name: Build
+        run: go tool mygo build -platform ${{ matrix.platform }}
+
+      - name: Upload packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.paths }}
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+
+    steps:
+      - name: Download packages
+        uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create or update release
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(dist/*)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "no release assets were downloaded" >&2
+            exit 1
+          fi
+          printf '%s\n' "${files[@]}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${files[@]}" --clobber
+          else
+            gh release create "$TAG" "${files[@]}" --verify-tag --generate-notes --title "WireReq $TAG"
+          fi
