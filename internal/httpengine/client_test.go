@@ -737,8 +737,9 @@ func TestBinaryBody(t *testing.T) {
 }
 
 func TestMissingBodyFiles(t *testing.T) {
+	dir := t.TempDir()
 	spec := httpRequest("POST", "http://example.test/")
-	spec.Body = workspace.Body{Mode: workspace.BodyBinary, FilePath: filepath.Join(t.TempDir(), "missing.bin")}
+	spec.Body = workspace.Body{Mode: workspace.BodyBinary, FilePath: filepath.Join(dir, "missing.bin")}
 	if _, err := New(Options{}).Do(context.Background(), spec); err == nil {
 		t.Fatal("missing binary body file succeeded")
 	}
@@ -751,11 +752,21 @@ func TestMissingBodyFiles(t *testing.T) {
 	spec.Body = workspace.Body{
 		Mode: workspace.BodyMultipart,
 		Multipart: []workspace.MultipartPart{
-			{Enabled: true, Name: "upload", Kind: "file", FilePath: filepath.Join(t.TempDir(), "missing.txt")},
+			{Enabled: true, Name: "upload", Kind: "file", FilePath: filepath.Join(dir, "missing.txt")},
 		},
 	}
 	if _, err := New(Options{}).Do(context.Background(), spec); err == nil {
 		t.Fatal("missing multipart file succeeded")
+	}
+
+	spec.Body = workspace.Body{
+		Mode: workspace.BodyMultipart,
+		Multipart: []workspace.MultipartPart{
+			{Enabled: true, Name: "upload", Kind: "file", FilePath: dir},
+		},
+	}
+	if _, err := New(Options{}).Do(context.Background(), spec); err == nil || !strings.Contains(err.Error(), "not a regular file") {
+		t.Fatalf("directory as multipart file error = %v", err)
 	}
 
 	spec.Body = workspace.Body{
@@ -836,5 +847,143 @@ func TestRejectsUnsupportedInputs(t *testing.T) {
 				t.Fatalf("error = %v, want %v", err, tc.wantErr)
 			}
 		})
+	}
+}
+
+func TestHTTPSRequest(t *testing.T) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("secure"))
+	}))
+	t.Cleanup(server.Close)
+
+	client := New(Options{Transport: server.Client().Transport})
+	resp, err := client.Do(context.Background(), httpRequest("GET", server.URL))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(resp.Body) != "secure" {
+		t.Errorf("HTTPS body = %q, want secure", resp.Body)
+	}
+	if resp.Duration <= 0 {
+		t.Errorf("Duration = %v, want a positive value", resp.Duration)
+	}
+}
+
+func TestAPIKeyHostHeader(t *testing.T) {
+	var (
+		mu      sync.Mutex
+		gotHost string
+	)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		gotHost = r.Host
+		mu.Unlock()
+		_, _ = w.Write([]byte("ok"))
+	}))
+	t.Cleanup(server.Close)
+
+	spec := httpRequest("GET", server.URL)
+	spec.Auth = workspace.Auth{
+		Type:        workspace.AuthAPIKey,
+		APIKeyName:  "Host",
+		APIKeyValue: workspace.SensitiveValue{Value: "api.example.test"},
+		APIKeyIn:    workspace.APIKeyHeader,
+	}
+	if _, err := New(Options{}).Do(context.Background(), spec); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if gotHost != "api.example.test" {
+		t.Errorf("Host from API key = %q, want api.example.test", gotHost)
+	}
+}
+
+func TestInvalidAPIKeyLocation(t *testing.T) {
+	spec := httpRequest("GET", "http://example.test/")
+	spec.Auth = workspace.Auth{
+		Type:        workspace.AuthAPIKey,
+		APIKeyName:  "X-API-Key",
+		APIKeyValue: workspace.SensitiveValue{Value: "key-123"},
+		APIKeyIn:    workspace.APIKeyLocation("cookie"),
+	}
+	_, err := New(Options{}).Do(context.Background(), spec)
+	if err == nil {
+		t.Fatal("invalid API key location succeeded")
+	}
+	if !strings.Contains(err.Error(), `invalid API key location "cookie"`) {
+		t.Errorf("error = %v, want invalid API key location", err)
+	}
+}
+
+func TestClientDefaults(t *testing.T) {
+	client := New(Options{})
+	if client.timeout != DefaultTimeout {
+		t.Errorf("timeout = %v, want %v", client.timeout, DefaultTimeout)
+	}
+	if client.maxResponseBytes != DefaultMaxResponseBytes {
+		t.Errorf("maxResponseBytes = %d, want %d", client.maxResponseBytes, DefaultMaxResponseBytes)
+	}
+	if client.Jar() == nil {
+		t.Error("Jar() = nil, want an auto-created cookie jar")
+	}
+
+	disabled := New(Options{Timeout: -1, MaxResponseBytes: -1})
+	if disabled.timeout != -1 {
+		t.Errorf("disabled timeout = %v, want -1", disabled.timeout)
+	}
+	if disabled.maxResponseBytes != -1 {
+		t.Errorf("disabled maxResponseBytes = %d, want -1", disabled.maxResponseBytes)
+	}
+}
+
+func TestMultipartFileContentTypeInference(t *testing.T) {
+	dir := t.TempDir()
+	filePath := filepath.Join(dir, "payload.json")
+	if err := os.WriteFile(filePath, []byte(`{"a":1}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var (
+		mu          sync.Mutex
+		contentType string
+		body        string
+	)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := r.ParseMultipartForm(1 << 20); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		file, header, err := r.FormFile("upload")
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		defer file.Close()
+		raw, _ := io.ReadAll(file)
+		mu.Lock()
+		contentType = header.Header.Get("Content-Type")
+		body = string(raw)
+		mu.Unlock()
+		_, _ = w.Write([]byte("ok"))
+	}))
+	t.Cleanup(server.Close)
+
+	spec := httpRequest("POST", server.URL)
+	spec.Body = workspace.Body{
+		Mode: workspace.BodyMultipart,
+		Multipart: []workspace.MultipartPart{
+			{Enabled: true, Name: "upload", Kind: "file", FilePath: filePath},
+		},
+	}
+	if _, err := New(Options{}).Do(context.Background(), spec); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if contentType != "application/json" {
+		t.Errorf("inferred Content-Type = %q, want application/json", contentType)
+	}
+	if body != `{"a":1}` {
+		t.Errorf("upload body = %q", body)
 	}
 }
