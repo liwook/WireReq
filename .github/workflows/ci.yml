@@ -33,7 +33,7 @@ jobs:
         run: test -z "$(gofmt -l .)"
 
       - name: Test
-        run: go test ./... -coverprofile=coverage.out
+        run: go test ./... -coverprofile coverage.out
 
       - name: Coverage summary
         run: go tool cover -func coverage.out
