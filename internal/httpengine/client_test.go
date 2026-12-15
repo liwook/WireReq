@@ -987,3 +987,159 @@ func TestMultipartFileContentTypeInference(t *testing.T) {
 		t.Errorf("upload body = %q", body)
 	}
 }
+
+func TestDoStream(t *testing.T) {
+	firstReceived := make(chan struct{})
+	var once sync.Once
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Reply", "yes")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("one"))
+		if flusher, ok := w.(http.Flusher); ok {
+			flusher.Flush()
+		}
+		<-firstReceived
+		_, _ = w.Write([]byte("two"))
+		if flusher, ok := w.(http.Flusher); ok {
+			flusher.Flush()
+		}
+	}))
+	t.Cleanup(server.Close)
+
+	var (
+		mu     sync.Mutex
+		meta   StreamMeta
+		chunks []string
+	)
+	resp, err := New(Options{}).DoStream(
+		context.Background(),
+		httpRequest("GET", server.URL),
+		func(m StreamMeta) {
+			mu.Lock()
+			meta = m
+			mu.Unlock()
+		},
+		func(chunk []byte) error {
+			text := string(chunk)
+			mu.Lock()
+			chunks = append(chunks, text)
+			mu.Unlock()
+			if text == "one" {
+				once.Do(func() { close(firstReceived) })
+			}
+			return nil
+		},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(chunks) < 2 {
+		t.Fatalf("chunks = %v, want at least two reads", chunks)
+	}
+	if got := strings.Join(chunks, ""); got != "onetwo" {
+		t.Errorf("streamed body = %q, want onetwo", got)
+	}
+	if meta.StatusCode != http.StatusOK || meta.Headers.Get("X-Reply") != "yes" || meta.FinalURL != server.URL {
+		t.Errorf("stream meta = %+v", meta)
+	}
+	if string(resp.Body) != "onetwo" || resp.Size != 6 {
+		t.Errorf("final response = body %q size %d", resp.Body, resp.Size)
+	}
+}
+
+func TestDoStreamTruncation(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("abcdef"))
+		if flusher, ok := w.(http.Flusher); ok {
+			flusher.Flush()
+		}
+	}))
+	t.Cleanup(server.Close)
+
+	var streamed strings.Builder
+	resp, err := New(Options{MaxResponseBytes: 4}).DoStream(
+		context.Background(),
+		httpRequest("GET", server.URL),
+		nil,
+		func(chunk []byte) error {
+			_, _ = streamed.Write(chunk)
+			return nil
+		},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if streamed.String() != "abcd" {
+		t.Errorf("streamed body = %q, want abcd", streamed.String())
+	}
+	if string(resp.Body) != "abcd" || !resp.Truncated {
+		t.Errorf("final response = body %q truncated %v", resp.Body, resp.Truncated)
+	}
+}
+
+func TestDoStreamCancellation(t *testing.T) {
+	started := make(chan struct{})
+	release := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("first"))
+		if flusher, ok := w.(http.Flusher); ok {
+			flusher.Flush()
+		}
+		close(started)
+		select {
+		case <-r.Context().Done():
+		case <-release:
+		}
+	}))
+	t.Cleanup(func() {
+		close(release)
+		server.Close()
+	})
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	errCh := make(chan error, 1)
+	go func() {
+		_, err := New(Options{}).DoStream(ctx, httpRequest("GET", server.URL), nil, func(chunk []byte) error {
+			cancel()
+			return nil
+		})
+		errCh <- err
+	}()
+	select {
+	case <-started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("streaming request did not reach the server")
+	}
+	select {
+	case err := <-errCh:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("cancel error = %v, want context.Canceled", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("streaming request was not canceled")
+	}
+}
+
+func TestDoStreamChunkError(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("data"))
+		if flusher, ok := w.(http.Flusher); ok {
+			flusher.Flush()
+		}
+	}))
+	t.Cleanup(server.Close)
+
+	stop := errors.New("stop streaming")
+	_, err := New(Options{}).DoStream(
+		context.Background(),
+		httpRequest("GET", server.URL),
+		nil,
+		func(chunk []byte) error { return stop },
+	)
+	if !errors.Is(err, stop) {
+		t.Fatalf("chunk error = %v, want %v", err, stop)
+	}
+}

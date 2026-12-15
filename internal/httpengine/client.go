@@ -127,9 +127,39 @@ type Response struct {
 	Redirects []string
 }
 
+// StreamMeta is the response information available before the body is read.
+type StreamMeta struct {
+	StatusCode int
+	Status     string
+	Headers    http.Header
+	FinalURL   string
+}
+
 // Do sends spec and returns the completed response. HTTP status codes are not
 // errors: a 4xx or 5xx response is returned normally.
 func (c *Client) Do(ctx context.Context, spec workspace.Request) (*Response, error) {
+	return c.do(ctx, spec, nil, nil)
+}
+
+// DoStream sends spec and reports response metadata and raw body chunks as
+// they arrive. onMeta is called once after the response headers are received;
+// onChunk is called for each chunk of body bytes. Chunks are copies and are
+// safe for the caller to retain. HTTP status codes are not errors.
+func (c *Client) DoStream(
+	ctx context.Context,
+	spec workspace.Request,
+	onMeta func(StreamMeta),
+	onChunk func([]byte) error,
+) (*Response, error) {
+	return c.do(ctx, spec, onMeta, onChunk)
+}
+
+func (c *Client) do(
+	ctx context.Context,
+	spec workspace.Request,
+	onMeta func(StreamMeta),
+	onChunk func([]byte) error,
+) (*Response, error) {
 	if spec.Kind != "" && spec.Kind != workspace.KindHTTP {
 		return nil, fmt.Errorf("%w: %s", ErrNotHTTP, spec.Kind)
 	}
@@ -167,21 +197,73 @@ func (c *Client) Do(ctx context.Context, spec workspace.Request) (*Response, err
 	}
 	defer resp.Body.Close()
 
+	if onMeta != nil {
+		onMeta(StreamMeta{
+			StatusCode: resp.StatusCode,
+			Status:     resp.Status,
+			Headers:    resp.Header.Clone(),
+			FinalURL:   resp.Request.URL.String(),
+		})
+	}
+
 	var body []byte
 	truncated := false
-	if c.maxResponseBytes > 0 {
-		body, err = io.ReadAll(io.LimitReader(resp.Body, c.maxResponseBytes+1))
-		if err == nil && int64(len(body)) > c.maxResponseBytes {
-			truncated = true
-			body = body[:c.maxResponseBytes]
+	if onChunk == nil {
+		if c.maxResponseBytes > 0 {
+			body, err = io.ReadAll(io.LimitReader(resp.Body, c.maxResponseBytes+1))
+			if err == nil && int64(len(body)) > c.maxResponseBytes {
+				truncated = true
+				body = body[:c.maxResponseBytes]
+			}
+		} else {
+			body, err = io.ReadAll(resp.Body)
+		}
+		if err != nil {
+			return nil, fmt.Errorf("httpengine: read response body: %w", err)
 		}
 	} else {
-		body, err = io.ReadAll(resp.Body)
+		const streamChunkSize = 32 << 10
+		buf := make([]byte, streamChunkSize)
+		remaining := c.maxResponseBytes
+		for {
+			readSize := len(buf)
+			if remaining >= 0 && int64(readSize) > remaining {
+				readSize = int(remaining)
+			}
+			if readSize == 0 {
+				extra := make([]byte, 1)
+				n, readErr := resp.Body.Read(extra)
+				if n > 0 {
+					truncated = true
+				}
+				if readErr != nil {
+					if readErr == io.EOF {
+						break
+					}
+					return nil, fmt.Errorf("httpengine: read response body: %w", readErr)
+				}
+				continue
+			}
+			n, readErr := resp.Body.Read(buf[:readSize])
+			if n > 0 {
+				chunk := append([]byte(nil), buf[:n]...)
+				body = append(body, chunk...)
+				if remaining >= 0 {
+					remaining -= int64(n)
+				}
+				if chunkErr := onChunk(chunk); chunkErr != nil {
+					return nil, fmt.Errorf("httpengine: stream chunk: %w", chunkErr)
+				}
+			}
+			if readErr != nil {
+				if readErr == io.EOF {
+					break
+				}
+				return nil, fmt.Errorf("httpengine: read response body: %w", readErr)
+			}
+		}
 	}
 	duration := time.Since(started)
-	if err != nil {
-		return nil, fmt.Errorf("httpengine: read response body: %w", err)
-	}
 	headers := resp.Header.Clone()
 	return &Response{
 		StatusCode: resp.StatusCode,
