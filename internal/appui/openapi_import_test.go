@@ -42,6 +42,53 @@ const importTestSpec = `{
   }
 }`
 
+func TestOpenAPIImportDropFile(t *testing.T) {
+	app, tt := newTestApp(t)
+	before := len(app.collections)
+	path := filepath.Join(t.TempDir(), "dropped.yaml")
+	if err := os.WriteFile(path, []byte(importTestSpec), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click("导入集合"); err != nil {
+		t.Fatal(err)
+	}
+	if !tt.HasText("也可以把 OpenAPI 文件拖到这里") {
+		t.Fatal("drop target hint is not shown")
+	}
+	field, ok := tt.AccessByRole(ui.RoleTextField, "OpenAPI 文件或 URL")
+	if !ok {
+		t.Fatal("source field not found")
+	}
+	at := ui.Point{X: field.Bounds.X + field.Bounds.W/2, Y: field.Bounds.Y + field.Bounds.H/2}
+
+	if !tt.DropFiles(at, path, path) {
+		t.Fatal("dialog did not accept multiple dropped files")
+	}
+	if got := app.importError.Peek(); got != "一次只能拖入一个 OpenAPI 文件" {
+		t.Fatalf("multi-file error = %q", got)
+	}
+	if got := app.importSource.Peek(); got != "" {
+		t.Fatalf("source after multi-file drop = %q, want empty", got)
+	}
+
+	if !tt.DropFiles(at, path) {
+		t.Fatal("dialog did not accept the dropped file")
+	}
+	if got := app.importSource.Peek(); got != path {
+		t.Fatalf("source after drop = %q, want %q", got, path)
+	}
+	if got := app.importError.Peek(); got != "" {
+		t.Fatalf("import error after drop = %q", got)
+	}
+
+	if err := tt.Click("导入"); err != nil {
+		t.Fatal(err)
+	}
+	waitForUI(t, tt, "dropped OpenAPI imported", func() bool {
+		return len(app.collections) == before+1 && !app.importOpen.Peek()
+	})
+}
+
 func TestOpenAPIImportDialog(t *testing.T) {
 	app, tt := newTestApp(t)
 	before := len(app.collections)

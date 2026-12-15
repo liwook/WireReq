@@ -297,7 +297,14 @@ var (
 	wsComposeHintStyle = s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 	wsHeaderPanelStyle = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Gap(10))
 
-	importDialogStyle     = s.Of(s.Width(s.Fill), s.Gap(10))
+	importDialogStyle   = s.Of(s.Width(s.Fill), s.Gap(10))
+	importDropZoneStyle = s.Of(
+		s.Width(s.Fill), s.Padding(10), s.Radius(8),
+		s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+	)
+	importDropZoneHotStyle = s.Of(
+		importDropZoneStyle, s.BorderWidth(2), s.BorderColor(s.Palette.Accent),
+	)
 	envManagerStyle       = s.Of(s.Width(s.Fill), s.Height(520), s.Gap(10))
 	envManagerHeaderStyle = s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(8))
 	envManagerTitleStyle  = s.Of(s.FontSize(15), s.FontWeight(s.Bold))

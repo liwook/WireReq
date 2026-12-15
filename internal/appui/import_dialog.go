@@ -18,11 +18,33 @@ const maxOpenAPISourceBytes = 10 << 20
 
 func (a *App) openImportDialog() {
 	a.importError.Set("")
+	a.importDragOver.Set(false)
 	a.importOpen.Set(true)
 }
 
+func (a *App) acceptImportFiles(files []string) {
+	a.importDragOver.Set(false)
+	if a.importBusy.Peek() || len(files) == 0 {
+		return
+	}
+	if len(files) != 1 {
+		a.importError.Set("一次只能拖入一个 OpenAPI 文件")
+		return
+	}
+	path := strings.TrimSpace(files[0])
+	if path == "" {
+		a.importError.Set("拖入的文件路径为空")
+		return
+	}
+	a.importSource.Set(path)
+	a.importError.Set("")
+}
+
 func (a *App) importDialog() {
-	ui.Dialog(a.importOpen, func(_ ui.Element) {
+	ui.Dialog(a.importOpen, func(panel ui.Element) {
+		panel.
+			OnFileDragOver(a.importDragOver.Set).
+			OnFileDrop(func(files []string) { a.acceptImportFiles(files) })
 		ui.Column().Style(importDialogStyle).Children(func() {
 			ui.Text("导入 OpenAPI").Style(envManagerTitleStyle)
 			ui.Text("支持本地文件路径或 HTTP(S) URL，OpenAPI 3.0 / 3.1 的 JSON 或 YAML。").
@@ -35,6 +57,18 @@ func (a *App) importDialog() {
 				Label("OpenAPI 文件或 URL").
 				Style(s.Width(s.Fill), s.MinWidth(0)).
 				Disabled(func() bool { return a.importBusy.Get() })
+			ui.Box().
+				Style(s.Dynamic(func() s.Attr {
+					if a.importDragOver.Get() {
+						return importDropZoneHotStyle
+					}
+					return importDropZoneStyle
+				})).
+				OnFileDragOver(a.importDragOver.Set).
+				OnFileDrop(func(files []string) { a.acceptImportFiles(files) }).
+				Children(func() {
+					ui.Text("也可以把 OpenAPI 文件拖到这里").Style(paramsHintStyle)
+				})
 			ui.Text("正在导入…").Style(paramsHintStyle).
 				Hidden(func() bool { return !a.importBusy.Get() })
 			ui.Text(a.importError).Style(fieldErrorStyle).Selectable().

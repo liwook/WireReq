@@ -72,10 +72,11 @@ type App struct {
 	envDeleteOpen   *ui.Signal[bool]
 	envDeleteTarget *ui.Signal[*environment]
 
-	importOpen   *ui.Signal[bool]
-	importSource *ui.Signal[string]
-	importError  *ui.Signal[string]
-	importBusy   *ui.Signal[bool]
+	importOpen     *ui.Signal[bool]
+	importSource   *ui.Signal[string]
+	importError    *ui.Signal[string]
+	importBusy     *ui.Signal[bool]
+	importDragOver *ui.Signal[bool]
 
 	httpTabs     *ui.Signal[[]*request]
 	httpSelected *ui.Signal[int]
@@ -183,6 +184,7 @@ func New(opts Options) (*App, error) {
 		importSource:    ui.NewSignal(""),
 		importError:     ui.NewSignal(""),
 		importBusy:      ui.NewSignal(false),
+		importDragOver:  ui.NewSignal(false),
 	}
 	a.indexTree()
 
