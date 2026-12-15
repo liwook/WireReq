@@ -1,6 +1,7 @@
 package appui
 
 import (
+	"encoding/base64"
 	"fmt"
 	"mime"
 	"strings"
@@ -14,8 +15,8 @@ func (a *App) copyResponseBody(v *responseVariant) {
 	}
 	clipboard := ui.Current().Clipboard()
 	if v.binary {
-		clipboard.SetText(hexPreview(v.body))
-		a.notice.Set("已复制二进制响应的十六进制预览")
+		clipboard.SetText(base64.StdEncoding.EncodeToString([]byte(v.body)))
+		a.notice.Set("已复制二进制响应的 Base64 文本")
 		return
 	}
 	clipboard.SetText(v.body)
