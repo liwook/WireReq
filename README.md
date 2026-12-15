@@ -4,7 +4,7 @@
 
 WireReq is a native desktop API client for HTTP and WebSocket, written in Go and built with [MyGo](https://github.com/egoist/mygo). It is meant to start quickly, stay out of the way, and keep request data on the local machine.
 
-> **Status: M4 complete, with HTTP response enhancements.** HTTP, WebSocket, and OpenAPI import work end to end, with environments, authentication, saved response variants, and history. HTTP responses now stream raw chunks, format JSON on demand, and preview images with a Hex fallback. Milestone M5 (polish and packaging) is next. The first release is planned as v0.1.0.
+> **Status: M4 complete, with HTTP response enhancements.** HTTP, WebSocket, and OpenAPI / Postman import work end to end, with environments, authentication, saved response variants, and history. HTTP responses now stream raw chunks, format JSON on demand, and preview images with a Hex fallback. Milestone M5 (polish and packaging) is next. The first release is planned as v0.1.0.
 
 ## Preview
 
@@ -34,6 +34,7 @@ The OpenAPI import dialog:
 - **WebSocket:** ws/wss connections with headers and comma-separated subprotocols, connect/cancel/disconnect, text/JSON and file-backed binary messages, an in-memory message stream per session, close code and reason, and environment interpolation.
 - **Environments:** variables with `{{name}}` interpolation across requests, secret variables in the operating system credential store, and active-environment persistence.
 - **OpenAPI import:** OpenAPI 3.0 and 3.1 JSON or YAML from a local file or HTTP(S) URL; each operation becomes an HTTP request with server-prefixed URLs, path/query/header parameters, and JSON request-body examples.
+- **Postman import:** Postman Collection v2.1 JSON from a local file or HTTP(S) URL, with automatic format detection and drag-and-drop. Folders, requests, query parameters, headers, body modes, auth inheritance, response examples, and collection variables are imported; variables create an environment, while scripts and unsupported fields are skipped with warnings.
 - **Workspace:** collections, request tabs, local autosave, and request history that keeps the newest 100 records with URLs reduced to scheme/host/path and without headers, bodies, authentication material, or resolved secret values.
 - **Native UI** on Windows, macOS, and Linux. The first UI language is Chinese.
 
@@ -52,7 +53,7 @@ Not planned for v0.1: scripts and assertions, OAuth2 browser flows, GraphQL/gRPC
 | M1        | Native UI layout with in-memory sample data                         |
 | M2        | Working end-to-end HTTP requests                                    |
 | M3        | WebSocket sessions                                                  |
-| M4        | OpenAPI import                                                      |
+| M4        | API document import (OpenAPI, Postman)                              |
 | M5        | Polish, shortcuts, accessibility, packaging, and the v0.1.0 release |
 
 ## Development
