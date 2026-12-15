@@ -52,10 +52,10 @@ func TestOpenAPIImportDropFile(t *testing.T) {
 	if err := tt.Click("导入集合"); err != nil {
 		t.Fatal(err)
 	}
-	if !tt.HasText("也可以把 OpenAPI 文件拖到这里") {
+	if !tt.HasText("也可以把 OpenAPI 或 Postman 文件拖到这里") {
 		t.Fatal("drop target hint is not shown")
 	}
-	field, ok := tt.AccessByRole(ui.RoleTextField, "OpenAPI 文件或 URL")
+	field, ok := tt.AccessByRole(ui.RoleTextField, "OpenAPI 或 Postman 文件或 URL")
 	if !ok {
 		t.Fatal("source field not found")
 	}
@@ -64,7 +64,7 @@ func TestOpenAPIImportDropFile(t *testing.T) {
 	if !tt.DropFiles(at, path, path) {
 		t.Fatal("dialog did not accept multiple dropped files")
 	}
-	if got := app.importError.Peek(); got != "一次只能拖入一个 OpenAPI 文件" {
+	if got := app.importError.Peek(); got != "一次只能拖入一个导入文件" {
 		t.Fatalf("multi-file error = %q", got)
 	}
 	if got := app.importSource.Peek(); got != "" {
@@ -99,13 +99,13 @@ func TestOpenAPIImportDialog(t *testing.T) {
 	if err := tt.Click("导入集合"); err != nil {
 		t.Fatal(err)
 	}
-	if !tt.HasText("导入 OpenAPI") {
+	if !tt.HasText("导入 API 文档") {
 		t.Fatal("import dialog is not shown")
 	}
-	assertFieldInsideDialog(t, tt, "OpenAPI 文件或 URL")
+	assertFieldInsideDialog(t, tt, "OpenAPI 或 Postman 文件或 URL")
 	app.importSource.Set(path)
 	tt.Frame()
-	if info, ok := tt.AccessByRole(ui.RoleTextField, "OpenAPI 文件或 URL"); !ok || info.Value != path {
+	if info, ok := tt.AccessByRole(ui.RoleTextField, "OpenAPI 或 Postman 文件或 URL"); !ok || info.Value != path {
 		t.Fatalf("source field = %+v, ok=%v", info, ok)
 	}
 	if err := tt.Click("导入"); err != nil {
@@ -196,7 +196,7 @@ func TestOpenAPIImportErrorStaysInDialog(t *testing.T) {
 	}
 }
 
-func TestLoadOpenAPISourceURL(t *testing.T) {
+func TestLoadImportSourceURL(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/spec.json" {
 			http.NotFound(w, r)
@@ -206,14 +206,14 @@ func TestLoadOpenAPISourceURL(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 
-	data, err := loadOpenAPISource(server.URL + "/spec.json")
+	data, err := loadImportSource(server.URL + "/spec.json")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if string(data) != importTestSpec {
 		t.Fatal("downloaded spec does not match")
 	}
-	if _, err := loadOpenAPISource(server.URL + "/missing"); err == nil {
+	if _, err := loadImportSource(server.URL + "/missing"); err == nil {
 		t.Fatal("missing URL did not fail")
 	}
 }

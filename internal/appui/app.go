@@ -77,6 +77,9 @@ type App struct {
 	importError    *ui.Signal[string]
 	importBusy     *ui.Signal[bool]
 	importDragOver *ui.Signal[bool]
+	importDone     *ui.Signal[bool]
+	importSummary  *ui.Signal[string]
+	importWarnings *ui.Signal[string]
 
 	httpTabs     *ui.Signal[[]*request]
 	httpSelected *ui.Signal[int]
@@ -185,6 +188,9 @@ func New(opts Options) (*App, error) {
 		importError:     ui.NewSignal(""),
 		importBusy:      ui.NewSignal(false),
 		importDragOver:  ui.NewSignal(false),
+		importDone:      ui.NewSignal(false),
+		importSummary:   ui.NewSignal(""),
+		importWarnings:  ui.NewSignal(""),
 	}
 	a.indexTree()
 

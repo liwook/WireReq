@@ -11,24 +11,34 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liwook/WireReq/internal/openapi"
+	"github.com/liwook/WireReq/internal/postman"
 	"github.com/liwook/WireReq/internal/workspace"
 )
 
-const maxOpenAPISourceBytes = 10 << 20
+const maxImportSourceBytes = 10 << 20
 
 func (a *App) openImportDialog() {
 	a.importError.Set("")
 	a.importDragOver.Set(false)
+	a.importDone.Set(false)
+	a.importSummary.Set("")
+	a.importWarnings.Set("")
 	a.importOpen.Set(true)
+}
+
+func (a *App) closeImportDialog() {
+	a.importOpen.Set(false)
+	a.importBusy.Set(false)
+	a.importDragOver.Set(false)
 }
 
 func (a *App) acceptImportFiles(files []string) {
 	a.importDragOver.Set(false)
-	if a.importBusy.Peek() || len(files) == 0 {
+	if a.importBusy.Peek() || a.importDone.Peek() || len(files) == 0 {
 		return
 	}
 	if len(files) != 1 {
-		a.importError.Set("一次只能拖入一个 OpenAPI 文件")
+		a.importError.Set("一次只能拖入一个导入文件")
 		return
 	}
 	path := strings.TrimSpace(files[0])
@@ -46,17 +56,17 @@ func (a *App) importDialog() {
 			OnFileDragOver(a.importDragOver.Set).
 			OnFileDrop(func(files []string) { a.acceptImportFiles(files) })
 		ui.Column().Style(importDialogStyle).Children(func() {
-			ui.Text("导入 OpenAPI").Style(envManagerTitleStyle)
-			ui.Text("支持本地文件路径或 HTTP(S) URL，OpenAPI 3.0 / 3.1 的 JSON 或 YAML。").
+			ui.Text("导入 API 文档").Style(envManagerTitleStyle)
+			ui.Text("支持本地文件路径或 HTTP(S) URL，OpenAPI 3.0 / 3.1 与 Postman Collection v2.1。").
 				Style(paramsHintStyle)
-			ui.Text("文档没有 servers 时，导入的请求 URL 只保留路径。").
+			ui.Text("OpenAPI 文档没有 servers 时，导入的请求 URL 只保留路径。").
 				Style(paramsHintStyle)
-			ui.Text("OpenAPI 文件或 URL").Style(bodyModeLabelStyle)
+			ui.Text("OpenAPI 或 Postman 文件或 URL").Style(bodyModeLabelStyle)
 			ui.TextInput(a.importSource).
 				Placeholder("文件路径或 URL").
-				Label("OpenAPI 文件或 URL").
+				Label("OpenAPI 或 Postman 文件或 URL").
 				Style(s.Width(s.Fill), s.MinWidth(0)).
-				Disabled(func() bool { return a.importBusy.Get() })
+				Disabled(func() bool { return a.importBusy.Get() || a.importDone.Get() })
 			ui.Box().
 				Style(s.Dynamic(func() s.Attr {
 					if a.importDragOver.Get() {
@@ -67,23 +77,46 @@ func (a *App) importDialog() {
 				OnFileDragOver(a.importDragOver.Set).
 				OnFileDrop(func(files []string) { a.acceptImportFiles(files) }).
 				Children(func() {
-					ui.Text("也可以把 OpenAPI 文件拖到这里").Style(paramsHintStyle)
+					ui.Text("也可以把 OpenAPI 或 Postman 文件拖到这里").Style(paramsHintStyle)
 				})
 			ui.Text("正在导入…").Style(paramsHintStyle).
 				Hidden(func() bool { return !a.importBusy.Get() })
 			ui.Text(a.importError).Style(fieldErrorStyle).Selectable().
 				Hidden(func() bool { return a.importError.Get() == "" })
+			ui.Show(func() bool { return a.importDone.Get() }, func() {
+				ui.Text(a.importSummary).Style(importSummaryStyle)
+				ui.Show(func() bool { return a.importWarnings.Get() != "" }, func() {
+					ui.Text("导入提示：").Style(bodyModeLabelStyle)
+					ui.ScrollView().Style(importWarningListStyle).Children(func() {
+						ui.Text(a.importWarnings).Style(paramsHintStyle).Selectable()
+					})
+				})
+			})
 			ui.Row().Style(bodyToolbarStyle).Children(func() {
 				ui.Spacer()
-				ui.Button("取消").Label("取消").
-					Disabled(func() bool { return a.importBusy.Get() }).
-					OnClick(func() { a.importOpen.Set(false) })
-				ui.PrimaryButton(func() string { return importActionLabel(a.importBusy.Get()) }).
-					Label(func() string { return importActionLabel(a.importBusy.Get()) }).
+				ui.Show(func() bool { return !a.importDone.Get() }, func() {
+					ui.Button("取消").Label("取消").
+						Disabled(func() bool { return a.importBusy.Get() }).
+						OnClick(func() { a.closeImportDialog() })
+				})
+				primaryLabel := func() string {
+					if a.importDone.Get() {
+						return "关闭"
+					}
+					return importActionLabel(a.importBusy.Get())
+				}
+				ui.PrimaryButton(primaryLabel).
+					Label(primaryLabel).
 					Disabled(func() bool {
-						return a.importBusy.Get() || strings.TrimSpace(a.importSource.Get()) == ""
+						return a.importBusy.Get() || (!a.importDone.Get() && strings.TrimSpace(a.importSource.Get()) == "")
 					}).
-					OnClick(func() { a.importOpenAPI() })
+					OnClick(func() {
+						if a.importDone.Peek() {
+							a.closeImportDialog()
+							return
+						}
+						a.importDocument()
+					})
 			})
 		})
 	})
@@ -96,24 +129,41 @@ func importActionLabel(busy bool) string {
 	return "导入"
 }
 
-func (a *App) importOpenAPI() {
-	if a.importBusy.Peek() {
+func (a *App) importDocument() {
+	if a.importBusy.Peek() || a.importDone.Peek() {
 		return
 	}
 	source := strings.TrimSpace(a.importSource.Peek())
 	if source == "" {
-		a.importError.Set("请输入 OpenAPI 文件路径或 URL")
+		a.importError.Set("请输入 API 文档文件路径或 URL")
 		return
 	}
 	a.importBusy.Set(true)
 	a.importError.Set("")
+	a.importDone.Set(false)
+	a.importSummary.Set("")
+	a.importWarnings.Set("")
 	c := ui.Current()
 	go func() {
-		data, err := loadOpenAPISource(source)
+		data, err := loadImportSource(source)
 		if err != nil {
 			c.Post(func() {
 				a.importBusy.Set(false)
 				a.importError.Set("导入失败：" + err.Error())
+			})
+			return
+		}
+		if postman.Detect(data) {
+			result, err := postman.Import(data)
+			if err != nil {
+				c.Post(func() {
+					a.importBusy.Set(false)
+					a.importError.Set("导入失败：" + err.Error())
+				})
+				return
+			}
+			c.Post(func() {
+				a.finishImport(result.Collection, result.Environment, result.Warnings)
 			})
 			return
 		}
@@ -126,21 +176,57 @@ func (a *App) importOpenAPI() {
 			return
 		}
 		c.Post(func() {
-			a.finishImport(collection)
+			a.finishImport(collection, nil, nil)
 		})
 	}()
 }
 
-func (a *App) finishImport(collection workspace.Collection) {
+func (a *App) finishImport(collection workspace.Collection, environment *workspace.Environment, warnings []string) {
 	count := a.addImportedCollection(collection)
 	a.importBusy.Set(false)
 	if count == 0 {
-		a.importError.Set("OpenAPI 文件中没有可导入的请求")
+		a.importError.Set("导入文件中没有可导入的请求")
 		return
 	}
+	a.addImportedEnvironment(environment)
 	a.importError.Set("")
+	summary := fmt.Sprintf("已导入“%s”，%d 个请求", collection.Name, count)
+	if len(warnings) > 0 {
+		withWarnings := fmt.Sprintf("%s，%d 条提示", summary, len(warnings))
+		a.importDone.Set(true)
+		a.importSummary.Set(withWarnings)
+		a.importWarnings.Set(strings.Join(warnings, "\n"))
+		a.notice.Set(withWarnings)
+		return
+	}
 	a.importOpen.Set(false)
-	a.notice.Set(fmt.Sprintf("已导入“%s”，%d 个请求", collection.Name, count))
+	a.notice.Set(summary)
+}
+
+func (a *App) addImportedEnvironment(model *workspace.Environment) {
+	if model == nil {
+		return
+	}
+	name := strings.TrimSpace(model.Name)
+	if name == "" {
+		name = "导入环境"
+	}
+	used := make(map[string]bool)
+	for _, env := range a.envs.Peek() {
+		used[env.name.Peek()] = true
+	}
+	finalName := name
+	for n := 2; used[finalName]; n++ {
+		finalName = fmt.Sprintf("%s (%d)", name, n)
+	}
+	copy := *model
+	copy.ID = workspace.NewID("env")
+	copy.Name = finalName
+	env := environmentFromModel(copy)
+	environments := append([]*environment(nil), a.envs.Peek()...)
+	environments = append(environments, env)
+	a.envs.Set(environments)
+	a.env.Set(env.id)
 }
 
 func (a *App) addImportedCollection(collection workspace.Collection) int {
@@ -163,28 +249,28 @@ func (a *App) addImportedCollection(collection workspace.Collection) int {
 	return len(requests)
 }
 
-func loadOpenAPISource(source string) ([]byte, error) {
+func loadImportSource(source string) ([]byte, error) {
 	if isHTTPURL(source) {
 		request, err := http.NewRequest(http.MethodGet, source, nil)
 		if err != nil {
-			return nil, fmt.Errorf("下载 OpenAPI 文件失败：%w", err)
+			return nil, fmt.Errorf("下载文档失败：%w", err)
 		}
 		request.Header.Set("User-Agent", "WireReq")
 		client := &http.Client{Timeout: 30 * time.Second}
 		response, err := client.Do(request)
 		if err != nil {
-			return nil, fmt.Errorf("下载 OpenAPI 文件失败：%w", err)
+			return nil, fmt.Errorf("下载文档失败：%w", err)
 		}
 		defer response.Body.Close()
 		if response.StatusCode < 200 || response.StatusCode >= 300 {
-			return nil, fmt.Errorf("下载 OpenAPI 文件失败：HTTP %s", response.Status)
+			return nil, fmt.Errorf("下载文档失败：HTTP %s", response.Status)
 		}
-		data, err := io.ReadAll(io.LimitReader(response.Body, maxOpenAPISourceBytes+1))
+		data, err := io.ReadAll(io.LimitReader(response.Body, maxImportSourceBytes+1))
 		if err != nil {
 			return nil, fmt.Errorf("读取下载内容失败：%w", err)
 		}
-		if len(data) > maxOpenAPISourceBytes {
-			return nil, fmt.Errorf("下载内容超过 %s 上限", formatBytes(maxOpenAPISourceBytes))
+		if len(data) > maxImportSourceBytes {
+			return nil, fmt.Errorf("下载内容超过 %s 上限", formatBytes(maxImportSourceBytes))
 		}
 		return data, nil
 	}
@@ -195,8 +281,8 @@ func loadOpenAPISource(source string) ([]byte, error) {
 	if info.IsDir() {
 		return nil, fmt.Errorf("读取文件失败：%s 是目录", source)
 	}
-	if info.Size() > maxOpenAPISourceBytes {
-		return nil, fmt.Errorf("文件超过 %s 上限", formatBytes(maxOpenAPISourceBytes))
+	if info.Size() > maxImportSourceBytes {
+		return nil, fmt.Errorf("文件超过 %s 上限", formatBytes(maxImportSourceBytes))
 	}
 	data, err := os.ReadFile(source)
 	if err != nil {

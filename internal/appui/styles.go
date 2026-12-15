@@ -305,6 +305,12 @@ var (
 	importDropZoneHotStyle = s.Of(
 		importDropZoneStyle, s.BorderWidth(2), s.BorderColor(s.Palette.Accent),
 	)
+	importSummaryStyle     = s.Of(s.FontSize(12), s.TextColor(s.Palette.Text))
+	importWarningListStyle = s.Of(
+		s.Width(s.Fill), s.Height(140), s.Padding(8), s.Radius(8),
+		s.Background(s.Palette.Background),
+		s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+	)
 	envManagerStyle       = s.Of(s.Width(s.Fill), s.Height(520), s.Gap(10))
 	envManagerHeaderStyle = s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(8))
 	envManagerTitleStyle  = s.Of(s.FontSize(15), s.FontWeight(s.Bold))
