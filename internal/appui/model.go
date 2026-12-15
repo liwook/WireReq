@@ -214,21 +214,25 @@ func multipartKindName(kind string) string {
 }
 
 type responseVariant struct {
-	id          string
-	name        string
-	status      int
-	duration    int
-	size        int
-	contentType string
-	headers     []workspace.KV
-	body        string
-	finalURL    string
-	redirects   []string
-	binary      bool
-	truncated   bool
-	savedAt     time.Time
-	live        bool
-	ed          *editor.State
+	id            string
+	name          string
+	status        int
+	duration      int
+	size          int
+	contentType   string
+	headers       []workspace.KV
+	body          string
+	finalURL      string
+	redirects     []string
+	binary        bool
+	truncated     bool
+	savedAt       time.Time
+	live          bool
+	ed            *editor.State
+	canFormatJSON bool
+	jsonFormatted *ui.Signal[bool]
+	formattedEd   *editor.State
+	formatTried   bool
 }
 
 func newResponseVariant(v workspace.ResponseVariant) *responseVariant {
@@ -252,20 +256,22 @@ func newResponseVariant(v workspace.ResponseVariant) *responseVariant {
 		size = len(v.Body)
 	}
 	return &responseVariant{
-		id:          v.ID,
-		name:        v.Name,
-		status:      v.Status,
-		duration:    v.DurationMS,
-		size:        size,
-		contentType: v.ContentType,
-		headers:     append([]workspace.KV(nil), v.Headers...),
-		body:        v.Body,
-		finalURL:    v.FinalURL,
-		redirects:   append([]string(nil), v.Redirects...),
-		binary:      binary,
-		truncated:   v.Truncated,
-		savedAt:     v.SavedAt,
-		ed:          ed,
+		id:            v.ID,
+		name:          v.Name,
+		status:        v.Status,
+		duration:      v.DurationMS,
+		size:          size,
+		contentType:   v.ContentType,
+		headers:       append([]workspace.KV(nil), v.Headers...),
+		body:          v.Body,
+		finalURL:      v.FinalURL,
+		redirects:     append([]string(nil), v.Redirects...),
+		binary:        binary,
+		truncated:     v.Truncated,
+		savedAt:       v.SavedAt,
+		ed:            ed,
+		canFormatJSON: isJSONResponse(v.ContentType, v.Body),
+		jsonFormatted: ui.NewSignal(false),
 	}
 }
 
@@ -307,12 +313,13 @@ func newStreamResponseVariant(id string, status int, contentType, finalURL strin
 		buf.SetLanguage(lang)
 	}
 	return &responseVariant{
-		id:          id,
-		status:      status,
-		contentType: contentType,
-		headers:     headers,
-		finalURL:    finalURL,
-		live:        true,
+		id:            id,
+		status:        status,
+		contentType:   contentType,
+		headers:       headers,
+		finalURL:      finalURL,
+		live:          true,
+		jsonFormatted: ui.NewSignal(false),
 		ed: &editor.State{
 			Buffer:       buf,
 			ReadOnly:     true,
@@ -328,6 +335,33 @@ func (v *responseVariant) appendBody(text string) {
 		return
 	}
 	v.ed.Buffer.Edit(editor.Edit{Start: v.ed.Buffer.Len(), Text: text})
+}
+
+func (v *responseVariant) formattedEditor(formatted bool) *editor.State {
+	if v == nil {
+		return nil
+	}
+	if v.ed == nil || !formatted {
+		return v.ed
+	}
+	if !v.formatTried {
+		v.formatTried = true
+		if formatted, ok := formatJSONBody(v.body); ok {
+			buf := editor.NewBuffer(formatted)
+			buf.SetLanguage(editor.LanguageNamed("JSON"))
+			v.formattedEd = &editor.State{
+				Buffer:       buf,
+				ReadOnly:     true,
+				SoftWrap:     true,
+				Label:        "响应正文",
+				NoActiveLine: true,
+			}
+		}
+	}
+	if v.formattedEd != nil {
+		return v.formattedEd
+	}
+	return v.ed
 }
 
 func languageForContentType(contentType string) *editor.Language {

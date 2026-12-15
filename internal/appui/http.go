@@ -339,6 +339,16 @@ func (a *App) responseView(req *request, variant *responseVariant, canShowLive b
 		ui.Row().Style(responseTabsRowStyle).Children(func() {
 			ui.Tabs(req.responseTab, "Body", "Headers").Label("响应内容")
 			ui.Spacer()
+			ui.Show(func() bool { return variant.canFormatJSON && variant.ed != nil }, func() {
+				ui.Button(func() string {
+					if variant.jsonFormatted.Get() {
+						return "原始"
+					}
+					return "格式化"
+				}).Label("切换 JSON 格式化").Tooltip("切换 JSON 格式化显示").
+					OnClick(func() { variant.jsonFormatted.Set(!variant.jsonFormatted.Get()) }).
+					Style(responseLiveButtonStyle)
+			})
 			ui.Button("复制").Label("复制响应正文").Tooltip("复制响应正文").
 				OnClick(func() { a.copyResponseBody(variant) }).
 				Style(responseLiveButtonStyle)
@@ -419,7 +429,9 @@ func (a *App) responseBodyPanel(v *responseVariant) ui.Element {
 			})
 		}
 		ui.Box().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0)).Children(func() {
-			editor.View(v.ed).Style(s.Width(s.Fill), s.Height(s.Fill))
+			ui.DynamicOn(func() bool { return v.jsonFormatted != nil && v.jsonFormatted.Get() }, func(formatted bool) {
+				editor.View(v.formattedEditor(formatted)).Style(s.Width(s.Fill), s.Height(s.Fill))
+			})
 		})
 	})
 	return panel

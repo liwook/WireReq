@@ -1,7 +1,9 @@
 package appui
 
 import (
+	"bytes"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"mime"
 	"strings"
@@ -94,4 +96,30 @@ func redirectInfoLines(v *responseVariant) []string {
 		lines = append(lines, fmt.Sprintf("重定向 %d: %s", i+1, target))
 	}
 	return lines
+}
+
+func formatJSONBody(body string) (string, bool) {
+	if !json.Valid([]byte(body)) {
+		return "", false
+	}
+	var buf bytes.Buffer
+	if err := json.Indent(&buf, []byte(body), "", "  "); err != nil {
+		return "", false
+	}
+	return buf.String(), true
+}
+
+func isJSONResponse(contentType, body string) bool {
+	mediaType := ""
+	if parsed, _, err := mime.ParseMediaType(contentType); err == nil {
+		mediaType = strings.ToLower(parsed)
+	}
+	if strings.Contains(mediaType, "json") || strings.HasSuffix(mediaType, "+json") {
+		return true
+	}
+	trimmed := strings.TrimSpace(body)
+	if !strings.HasPrefix(trimmed, "{") && !strings.HasPrefix(trimmed, "[") {
+		return false
+	}
+	return json.Valid([]byte(body))
 }

@@ -1,0 +1,84 @@
+package appui
+
+import (
+	"testing"
+
+	"github.com/liwook/WireReq/internal/workspace"
+)
+
+func TestFormatJSONBody(t *testing.T) {
+	in := `{"a":1,"b":[true]}`
+	want := "{\n  \"a\": 1,\n  \"b\": [\n    true\n  ]\n}"
+	got, ok := formatJSONBody(in)
+	if !ok {
+		t.Fatal("formatJSONBody rejected valid JSON")
+	}
+	if got != want {
+		t.Errorf("formatted JSON = %q, want %q", got, want)
+	}
+	if _, ok := formatJSONBody("{bad"); ok {
+		t.Error("formatJSONBody accepted invalid JSON")
+	}
+}
+
+func TestIsJSONResponse(t *testing.T) {
+	cases := []struct {
+		name        string
+		contentType string
+		body        string
+		want        bool
+	}{
+		{name: "json content type", contentType: "application/json; charset=utf-8", body: "{}", want: true},
+		{name: "vendor json content type", contentType: "application/vnd.api+json", body: `{"a":1}`, want: true},
+		{name: "json body without content type", contentType: "text/plain", body: `{"a":1}`, want: true},
+		{name: "invalid json body", contentType: "text/plain", body: `{"a":`, want: false},
+		{name: "text response", contentType: "text/plain", body: "hello", want: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := isJSONResponse(tc.contentType, tc.body); got != tc.want {
+				t.Errorf("isJSONResponse = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestJSONFormatToggleUI(t *testing.T) {
+	app, tt := newTestApp(t)
+	login := app.requests[testLoginID]
+	variant := newResponseVariant(workspace.ResponseVariant{
+		ID:          "compact-json",
+		Name:        "紧凑 JSON",
+		Status:      200,
+		ContentType: "application/json",
+		Body:        `{"a":1,"b":[true]}`,
+	})
+	login.showLive.Set(false)
+	login.selected.Set(variant)
+	tt.Frame()
+	if !variant.canFormatJSON {
+		t.Fatal("selected response is not marked as JSON")
+	}
+	raw := variant.body
+
+	if err := tt.Click("格式化"); err != nil {
+		t.Fatal(err)
+	}
+	if !variant.jsonFormatted.Get() {
+		t.Fatal("JSON format toggle was not enabled")
+	}
+	formatted := variant.formattedEditor(true).Buffer.String()
+	if formatted == raw {
+		t.Error("formatted editor still shows the raw body")
+	}
+	if variant.body != raw {
+		t.Errorf("formatting changed the raw body: %q", variant.body)
+	}
+
+	if err := tt.Click("复制响应正文"); err != nil {
+		t.Fatal(err)
+	}
+	if got := tt.Clipboard(); got != raw {
+		t.Errorf("clipboard after formatting = %q, want raw body %q", got, raw)
+	}
+}
