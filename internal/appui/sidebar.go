@@ -28,7 +28,7 @@ func (a *App) sidebar() {
 				Style(importButtonStyle).
 				Hidden(func() bool { return a.sidebarTab.Get() != sidebarCollections })
 			ui.Button("导入集合").Label("导入集合").
-				Tooltip("从 OpenAPI 或 Postman 文件或 URL 导入集合").
+				Tooltip(shortcutTooltip("从 OpenAPI 或 Postman 文件或 URL 导入集合", ui.Cmd, ui.KeyI)).
 				OnClick(func() { a.openImportDialog() }).
 				Style(importButtonStyle).
 				Hidden(func() bool { return a.sidebarTab.Get() != sidebarCollections })
@@ -44,7 +44,7 @@ func (a *App) sidebar() {
 			ui.SelectNamed(a.env, a.environmentIDs, a.environmentName).
 				Label("环境").
 				Style(envSelectStyle)
-			ui.Button("管理").Label("管理环境").Tooltip("管理环境").
+			ui.Button("管理").Label("管理环境").Tooltip(shortcutTooltip("管理环境", ui.Cmd, ui.Key3)).
 				OnClick(func() { a.envManagerOpen.Set(true) }).
 				Style(importButtonStyle)
 		})

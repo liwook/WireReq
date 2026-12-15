@@ -39,11 +39,11 @@ func (a *App) httpRequest(req *request) {
 			ui.TextInput(req.url).Placeholder("输入请求 URL").Label("请求 URL").Style(requestURLStyle)
 			ui.Show(func() bool { return !req.sending.Get() },
 				func() {
-					ui.PrimaryButton("发送").Label("发送").Tooltip("发送请求").
+					ui.PrimaryButton("发送").Label("发送").Tooltip(shortcutTooltip("发送请求", ui.Cmd, ui.KeyEnter)).
 						OnClick(func() { a.sendRequest(req) }).Style(requestSendStyle)
 				},
 				func() {
-					ui.Button("取消").Label("取消").Tooltip("取消本次请求").
+					ui.Button("取消").Label("取消").Tooltip(shortcutTooltip("取消本次请求", ui.Cmd, ui.KeyPeriod)).
 						OnClick(func() { a.cancelRequest(req) }).Style(requestSendStyle)
 				})
 		})

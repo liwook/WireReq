@@ -357,6 +357,7 @@ func (a *App) View() {
 	})
 
 	ui.Column().Style(rootStyle).Children(func() {
+		a.installShortcuts()
 		ui.Split(a.sidebarWidth, a.sidebar, a.workbench).
 			Limits(ui.SplitLimits{FirstMin: 220, FirstMax: 380}).
 			Reset(sidebarWidthDefault).

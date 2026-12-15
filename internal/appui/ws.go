@@ -92,7 +92,7 @@ func (a *App) wsMessagesPanel(req *request) ui.Element {
 			ui.Row().Style(wsComposerToolbarStyle).Children(func() {
 				ui.Spacer()
 				ui.PrimaryButton("发送").Label("发送").
-					Tooltip(func() string { return wsSendTooltip(req) }).
+					Tooltip(func() string { return shortcutTooltip(wsSendTooltip(req), ui.Cmd, ui.KeyEnter) }).
 					Disabled(func() bool {
 						return req.wsState.Get() != wsConnected || req.wsSending.Get()
 					}).
