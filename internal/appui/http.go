@@ -35,7 +35,11 @@ func (a *App) httpMain(req *request) {
 func (a *App) httpRequest(req *request) {
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background)).Children(func() {
 		ui.Row().Style(requestBarStyle).Children(func() {
-			ui.Select(req.method, httpMethods).Label("请求方法").Style(requestMethodStyle)
+			methodSelect := ui.Select(req.method, httpMethods).Label("请求方法").Style(requestMethodStyle)
+			methodSelect.Style(s.Dynamic(func() s.Attr {
+				c := methodColor(req.method.Get())
+				return s.Of(s.Background(c.Alpha(0.10)), s.BorderColor(c), s.TextColor(c))
+			}))
 			ui.TextInput(req.url).Placeholder("输入请求 URL").Label("请求 URL").Style(requestURLStyle)
 			ui.Show(func() bool { return !req.sending.Get() },
 				func() {

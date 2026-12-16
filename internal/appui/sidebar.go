@@ -143,7 +143,7 @@ func (a *App) historyList() {
 				Style(historyCardStyle)
 			row.Children(func() {
 				ui.Row().Style(historyTopStyle).Children(func() {
-					methodBadge(func() string { return entry.Method })
+					neutralBadge(func() string { return entry.Method })
 					ui.Text(entry.Name).Style(historyNameStyle, s.Grow(1), s.MinWidth(0))
 					statusBadge(entry.Status)
 				})

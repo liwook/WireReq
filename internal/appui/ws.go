@@ -11,7 +11,7 @@ import (
 func (a *App) wsWorkspace(req *request) {
 	ui.Column().Style(wsPageStyle).Children(func() {
 		ui.Row().Style(wsConnectionBarStyle).Children(func() {
-			methodBadge(func() string { return "WS" })
+			neutralBadge(func() string { return "WS" })
 			urlInput := ui.TextInput(req.url).Placeholder("ws:// 或 wss://").Label("WebSocket 地址")
 			urlInput.Disabled(func() bool { return req.wsState.Get() != wsDisconnected })
 			urlInput.Style(wsURLStyle)

@@ -29,19 +29,17 @@ var (
 func methodColor(method string) s.Color {
 	switch strings.ToUpper(method) {
 	case "GET":
-		return s.Palette.Success
+		return s.LightDark(s.Hex("#16a34a"), s.Hex("#4ade80"))
 	case "POST":
-		return s.Palette.Accent
+		return s.LightDark(s.Hex("#d97706"), s.Hex("#fbbf24"))
 	case "PUT":
-		return s.Palette.Warning
+		return s.LightDark(s.Hex("#2563eb"), s.Hex("#60a5fa"))
 	case "PATCH":
-		return purple
+		return s.LightDark(s.Hex("#c026d3"), s.Hex("#e879f9"))
 	case "DELETE":
-		return s.Palette.Danger
+		return s.LightDark(s.Hex("#dc2626"), s.Hex("#f87171"))
 	case "WS":
-		return purple
-	case "HEAD", "OPTIONS":
-		return cyan
+		return s.LightDark(s.Hex("#0d9488"), s.Hex("#2dd4bf"))
 	default:
 		return s.Palette.TextMuted
 	}
@@ -57,6 +55,17 @@ func methodBadge(method func() string) ui.Element {
 		ui.Text(func() string { return method() }).Style(methodBadgeText).Style(s.Dynamic(func() s.Attr {
 			return s.TextColor(methodColor(method()))
 		}))
+	})
+	return badge
+}
+
+// neutralBadge keeps history and WebSocket rows neutral: method color is
+// reserved for the collection tree and the Method selector.
+func neutralBadge(text func() string) ui.Element {
+	badge := ui.Box().Style(methodBadgeBase)
+	badge.Style(s.Background(s.Palette.Surface), s.TextColor(s.Palette.TextMuted))
+	badge.Children(func() {
+		ui.Text(text).Style(methodBadgeText).Style(s.TextColor(s.Palette.TextMuted))
 	})
 	return badge
 }

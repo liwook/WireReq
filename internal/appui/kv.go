@@ -34,7 +34,7 @@ func kvRowView(list *kvList, row *kvRow) {
 			if row.enabled.Get() {
 				return s.Attr{}
 			}
-			return s.Opacity(0.45)
+			return s.Opacity(0.7)
 		})).
 		Children(func() {
 			ui.Box().Style(kvCheckCellStyle).Children(func() {
