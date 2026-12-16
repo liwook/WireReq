@@ -118,6 +118,11 @@ var (
 	panelFillStyle      = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Gap(8))
 	paramsTypeStyle     = s.Of(s.Height(28), s.NoShrink(true))
 	paramsHintStyle     = s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+	countBadgeStyle     = s.Of(
+		s.Height(16), s.Padding(0, 5), s.Radius(8),
+		s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+		s.TextColor(s.Palette.TextMuted), s.FontSize(10), s.NoShrink(true),
+	)
 
 	kvTableStyle = s.Of(
 		s.Width(s.Fill), s.Grow(1), s.MinHeight(0),
@@ -133,23 +138,25 @@ var (
 	kvRowStyle = s.Of(
 		s.Width(s.Fill), s.Height(36), s.Align(s.Center),
 		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border),
+		s.FocusWithin(s.Background(accentTint), s.BorderColor(accentStrong)),
 	)
 	kvScrollStyle = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0))
 	kvInputStyle  = s.Of(
 		s.Height(36), s.MinHeight(36), s.MinWidth(0),
-		s.Background(s.Palette.Background), s.BorderWidth(0), s.Radius(0),
+		s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Transparent), s.Radius(4),
 		s.Padding(6, 8),
 		s.TextColor(bodyTextColor),
-		s.Focused(s.Background(s.Palette.Surface)),
+		s.Focused(s.BorderColor(accentBorder), s.Background(accentTint)),
 	)
 	kvHeaderTextStyle   = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.NoWrap(true))
 	kvCheckCellStyle    = s.Of(s.Width(32), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center))
 	kvActionCellStyle   = s.Of(s.Width(76), s.NoShrink(true), s.Align(s.Center), s.Justify(s.End), s.Padding(0, 6, 0, 0))
 	kvDeleteButtonStyle = s.Of(
-		s.Width(28), s.Height(28), s.Padding(0),
+		s.Width(28), s.Height(28), s.Padding(0), s.Radius(4),
 		s.Background(s.Transparent), s.BorderWidth(0),
-		s.TextColor(s.Palette.TextMuted),
-		s.Hover(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Danger)),
+		s.TextColor(s.Palette.BorderStrong),
+		s.Hover(s.Background(accentTint), s.TextColor(s.Palette.Danger)),
+		s.Focused(s.Background(accentTint), s.TextColor(s.Palette.Danger)),
 	)
 	kvAddButtonStyle = s.Of(
 		s.Padding(3, 7), s.Height(26), s.FontSize(12), s.NoShrink(true),

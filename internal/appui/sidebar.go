@@ -94,10 +94,15 @@ func (a *App) collectionTree() {
 				}
 				ui.Text(n.name).Style(treeRowNameStyle, s.FontWeight(s.Semibold), s.SingleLine(true))
 				ui.Spacer()
-				ui.Text(func() string {
+				ui.Show(func() bool {
 					_ = a.treeRev.Get()
-					return fmt.Sprintf("%d", countRequests(n))
-				}).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+					return countRequests(n) > 0
+				}, func() {
+					ui.Text(func() string {
+						_ = a.treeRev.Get()
+						return fmt.Sprintf("%d", countRequests(n))
+					}).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+				})
 			})
 			row.ContextMenu(func(m *ui.Menu) { a.treeContextMenu(n, m) })
 		},

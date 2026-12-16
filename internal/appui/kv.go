@@ -46,7 +46,7 @@ func kvRowView(list *kvList, row *kvRow) {
 			ui.TextInput(row.value).Placeholder("Value").Label("Value").
 				Style(kvInputStyle, s.Grow(1.5))
 			ui.Box().Style(kvActionCellStyle).Children(func() {
-				ui.Button("×").Label("删除这一行").Tooltip("删除这一行").
+				ui.Button("−").Label("删除这一行").Tooltip("删除这一行").
 					OnClick(func() { list.remove(row.id) }).Style(kvDeleteButtonStyle)
 			})
 		})

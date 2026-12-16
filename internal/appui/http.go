@@ -13,6 +13,34 @@ var httpMethods = []string{"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPT
 
 var bodyModeOptions = []string{bodyJSON, bodyText, bodyForm, bodyMultipart, bodyBinary, bodyNone}
 
+func enabledKVRows(list *kvList) int {
+	n := 0
+	for _, row := range list.rows.Get() {
+		if row.enabled.Get() {
+			n++
+		}
+	}
+	return n
+}
+
+func requestSectionCount(req *request, section int) int {
+	switch section {
+	case 0:
+		return enabledKVRows(req.params) + enabledKVRows(req.pathParams)
+	case 1:
+		return enabledKVRows(req.headers)
+	case 2:
+		if req.bodyMode.Get() != bodyNone {
+			return 1
+		}
+	case 3:
+		if req.authType.Get() != authNone {
+			return 1
+		}
+	}
+	return 0
+}
+
 func (a *App) httpWorkspace(req *request) {
 	ui.Split(a.variantWidth,
 		func() { a.httpMain(req) },
@@ -53,7 +81,17 @@ func (a *App) httpRequest(req *request) {
 		})
 
 		ui.Row().Style(optionTabsRowStyle).Children(func() {
-			ui.Tabs(req.section, "Params", "Headers", "Body", "Auth").Label("请求配置")
+			tabs := ui.Tabs(req.section, "Params", "Headers", "Body", "Auth")
+			tabs.Label("请求配置")
+			for section := range 4 {
+				index := section
+				tabs.Choice(index).Children(func() {
+					ui.Show(func() bool { return requestSectionCount(req, index) > 0 }, func() {
+						ui.Text(func() string { return fmt.Sprintf("%d", requestSectionCount(req, index)) }).
+							Style(countBadgeStyle)
+					})
+				})
+			}
 		})
 
 		ui.Box().Style(requestContentStyle).Children(func() {

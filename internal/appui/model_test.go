@@ -37,6 +37,41 @@ func TestKVListRoundTrip(t *testing.T) {
 	}
 }
 
+func TestRequestSectionCount(t *testing.T) {
+	req := requestFromModel(workspace.Request{ID: "count"})
+	req.params = newKVList("count-query", []workspace.KV{
+		{Enabled: true, Key: "a", Value: "1"},
+		{Enabled: false, Key: "b", Value: "2"},
+	})
+	req.pathParams = newKVList("count-path", []workspace.KV{
+		{Enabled: true, Key: "id", Value: "3"},
+	})
+	req.headers = newKVList("count-header", []workspace.KV{
+		{Enabled: true, Key: "X-A", Value: "1"},
+		{Enabled: false, Key: "X-B", Value: "2"},
+	})
+	if got := requestSectionCount(req, 0); got != 2 {
+		t.Errorf("Params count = %d, want 2", got)
+	}
+	if got := requestSectionCount(req, 1); got != 1 {
+		t.Errorf("Headers count = %d, want 1", got)
+	}
+	if got := requestSectionCount(req, 2); got != 0 {
+		t.Errorf("Body count = %d, want 0", got)
+	}
+	if got := requestSectionCount(req, 3); got != 0 {
+		t.Errorf("Auth count = %d, want 0", got)
+	}
+	req.bodyMode.Set(bodyJSON)
+	req.authType.Set(authBearer)
+	if got := requestSectionCount(req, 2); got != 1 {
+		t.Errorf("Body count with a mode = %d, want 1", got)
+	}
+	if got := requestSectionCount(req, 3); got != 1 {
+		t.Errorf("Auth count with a type = %d, want 1", got)
+	}
+}
+
 func TestRequestModelRoundTrip(t *testing.T) {
 	var source workspace.Request
 	fixture := testWorkspaceData()
