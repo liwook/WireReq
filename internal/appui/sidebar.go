@@ -22,8 +22,12 @@ func (a *App) sidebar() {
 			Style(searchStyle)
 
 		ui.Row().Style(sidebarTabsRowStyle).Children(func() {
-			ui.Tabs(a.sidebarTab, "集合", "历史").Label("侧栏视图").Style(sidebarTabsStyle)
-			ui.Button("+").Label("新建集合").Tooltip("新建集合").
+			sidebarTabs := ui.Tabs(a.sidebarTab, "集合", "历史")
+			sidebarTabs.Label("侧栏视图")
+			sidebarTabs.Style(sidebarTabsStyle)
+			sidebarTabs.Choice(0).Tooltip(shortcutTooltip("集合", ui.Cmd, ui.Key1))
+			sidebarTabs.Choice(1).Tooltip(shortcutTooltip("历史", ui.Cmd, ui.Key2))
+			ui.Button("+").Label("新建集合").Tooltip("左栏 +：新建集合（标签条 +：新建请求）").
 				OnClick(func() { a.addCollection() }).
 				Style(importButtonStyle).
 				Hidden(func() bool { return a.sidebarTab.Get() != sidebarCollections })
@@ -58,7 +62,6 @@ func (a *App) sidebarBrand() {
 		})
 		ui.Text("WireReq").Style(brandNameStyle)
 		ui.Spacer()
-		ui.Text("API 客户端").Style(brandSubStyle)
 	})
 }
 

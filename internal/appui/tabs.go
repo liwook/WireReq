@@ -37,7 +37,8 @@ func (a *App) tabStrip() {
 				})
 			})
 		})
-		ui.Button("+").Label("新建请求").Tooltip(shortcutTooltip("新建请求", ui.Cmd, ui.KeyN)).
+		ui.Button("+").Label("新建请求").
+			Tooltip(shortcutTooltip("标签条 +：新建请求（左栏 +：新建集合）", ui.Cmd, ui.KeyN)).
 			OnClick(func() { a.newRequest(mode) }).Style(newTabButtonStyle)
 		ui.Spacer()
 	})

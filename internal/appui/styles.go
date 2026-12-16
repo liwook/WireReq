@@ -32,7 +32,6 @@ var (
 		s.NoShrink(true),
 	)
 	brandNameStyle = s.Of(s.FontSize(17), s.FontWeight(s.Bold))
-	brandSubStyle  = s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 
 	sidebarTabsRowStyle = s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(4))
 	sidebarTabsStyle    = s.Of(s.Grow(1), s.NoShrink(false), s.Gap(2))

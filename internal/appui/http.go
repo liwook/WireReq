@@ -75,7 +75,8 @@ func (a *App) httpRequest(req *request) {
 						OnClick(func() { a.sendRequest(req) }).Style(requestSendStyle)
 				},
 				func() {
-					ui.Button("取消").Label("取消").Tooltip(shortcutTooltip("取消本次请求", ui.Cmd, ui.KeyPeriod)).
+					ui.Button("取消").Label("取消").
+						Tooltip(shortcutTooltip("取消本次请求", ui.Cmd, ui.KeyPeriod) + " 或 " + ui.ShortcutText(0, ui.KeyEscape)).
 						OnClick(func() { a.cancelRequest(req) }).Style(requestSendStyle)
 				})
 		})
