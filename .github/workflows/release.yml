@@ -78,6 +78,9 @@ jobs:
       TAG: ${{ github.ref_name }}
 
     steps:
+      - name: Check out notes
+        uses: actions/checkout@v7
+
       - name: Download packages
         uses: actions/download-artifact@v8
         with:
