@@ -1,6 +1,7 @@
 package appui
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -45,7 +46,8 @@ func (a *App) tabStrip() {
 func (a *App) modeSwitch() {
 	switchControl := ui.Segmented(a.mode, "HTTP", "WS")
 	switchControl.Label("请求模式")
-	switchControl.Choice(0).Label("HTTP 模式")
-	switchControl.Choice(1).Label("WS 模式")
+	activeStyle := s.Checked(s.Background(accentTint), s.TextColor(accentStrong), s.FontWeight(s.Semibold))
+	switchControl.Choice(0).Label("HTTP 模式").Style(activeStyle)
+	switchControl.Choice(1).Label("WS 模式").Style(activeStyle)
 	switchControl.Style(modeSwitchStyle)
 }

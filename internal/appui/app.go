@@ -345,8 +345,33 @@ func activeTab(tabs *ui.Signal[[]*request], selected *ui.Signal[int]) *ui.Memo[*
 	})
 }
 
+// purpleThemes returns the light and dark themes with the accent set to
+// purple. SetThemes keeps the desktop appearance switch working while every
+// built-in control (primary buttons, check boxes, focus rings, tab underlines)
+// follows the new accent.
+func purpleThemes() (*ui.Theme, *ui.Theme) {
+	light := ui.LightTheme()
+	light.Accent = s.Hex("#7c3aed")
+	light.AccentHover = s.Hex("#6d28d9")
+	light.AccentPressed = s.Hex("#5b21b6")
+	light.AccentText = s.Hex("#ffffff")
+	light.Selection = s.RGBA(124, 58, 237, 0.16)
+	light.Focus = s.RGBA(124, 58, 237, 0.55)
+
+	dark := ui.DarkTheme()
+	dark.Accent = s.Hex("#a78bfa")
+	dark.AccentHover = s.Hex("#8b5cf6")
+	dark.AccentPressed = s.Hex("#7c3aed")
+	dark.AccentText = s.Hex("#111827")
+	dark.Selection = s.RGBA(167, 139, 250, 0.24)
+	dark.Focus = s.RGBA(167, 139, 250, 0.65)
+	return light, dark
+}
+
 // View returns the content of the window. It is called once for the window.
 func (a *App) View() {
+	light, dark := purpleThemes()
+	ui.Current().SetThemes(light, dark)
 	a.installWatchers()
 	a.installAutosave()
 	a.installSecretNotice()

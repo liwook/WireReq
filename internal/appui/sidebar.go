@@ -75,11 +75,17 @@ func (a *App) collectionPanel() {
 }
 
 func (a *App) collectionTree() {
-	ui.Tree(a.filteredTree,
+	tree := ui.Tree(a.filteredTree,
 		func(n *treeNode) string { return n.id },
 		func(n *treeNode) []*treeNode { return n.children },
 		func(n *treeNode, treeRow ui.TreeRow) {
-			treeRow.Element().Label(n.name)
+			rowElement := treeRow.Element()
+			rowElement.Label(n.name)
+			rowElement.Draw(func(p *ui.Painter, box ui.Rect) {
+				if treeRow.Selected() {
+					p.Fill(ui.Rect{X: box.X, Y: box.Y + 3, W: 3, H: box.H - 6}, accentStrong, 1.5)
+				}
+			})
 			row := ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(7)).Children(func() {
 				if n.request != nil {
 					methodBadge(func() string { return n.request.method.Get() })
@@ -106,6 +112,8 @@ func (a *App) collectionTree() {
 		}).
 		Label("集合树").
 		Style(treeStyle)
+	tree.SelectionColor(accentTint)
+	tree.SelectionTextColor(accentStrong)
 }
 
 func (a *App) historyPanel() {

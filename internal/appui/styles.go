@@ -3,8 +3,12 @@ package appui
 import s "github.com/egoist/mygo/style"
 
 var (
-	purple = s.LightDark(s.Hex("#7c3aed"), s.Hex("#a78bfa"))
-	cyan   = s.LightDark(s.Hex("#0891b2"), s.Hex("#22d3ee"))
+	purple       = s.LightDark(s.Hex("#7c3aed"), s.Hex("#a78bfa"))
+	cyan         = s.LightDark(s.Hex("#0891b2"), s.Hex("#22d3ee"))
+	accentStrong = purple
+	accentTint   = s.LightDark(s.Hex("#ede9fe"), s.Hex("#2e1065"))
+	accentBorder = s.LightDark(s.Hex("#c4b5fd"), s.Hex("#6d28d9"))
+	accentHover  = s.LightDark(s.Hex("#6d28d9"), s.Hex("#8b5cf6"))
 
 	rootStyle = s.Of(
 		s.Width(s.Fill),
