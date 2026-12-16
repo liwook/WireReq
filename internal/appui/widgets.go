@@ -139,6 +139,42 @@ func statusBadge(code int) ui.Element {
 		})
 }
 
+// variantDisplayName is the one label used for a saved variant in the card
+// and its accessible name. A variant name already carries the status code
+// (for example "200 OK"), so rendering statusLabel as well duplicates it.
+func variantDisplayName(v *responseVariant) string {
+	if v == nil {
+		return ""
+	}
+	if v.name != "" {
+		return v.name
+	}
+	return statusLabel(v.status)
+}
+
+// variantNameNote is the extra name shown beside the status line. When the
+// name is just the status label, the status line already says it.
+func variantNameNote(v *responseVariant) string {
+	name := variantDisplayName(v)
+	status := statusLabel(v.status)
+	if name == status {
+		return ""
+	}
+	if rest := strings.TrimPrefix(name, status); rest != name {
+		return strings.TrimSpace(rest)
+	}
+	return name
+}
+
+// responseMetaText joins response metadata rows, adding the content type only
+// when the response declares one. An absent type never surfaces as "未知".
+func responseMetaText(contentType string, parts ...string) string {
+	if strings.TrimSpace(contentType) != "" {
+		parts = append(parts, contentTypeLabel(contentType))
+	}
+	return strings.Join(parts, " · ")
+}
+
 func tag(text string, color s.Color) ui.Element {
 	return tagValue(text, color)
 }

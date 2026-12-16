@@ -8,6 +8,34 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+func TestCanSaveCurrentResponseStates(t *testing.T) {
+	req := &request{
+		live:     ui.NewSignal[*responseVariant](nil),
+		sending:  ui.NewSignal(false),
+		sendErr:  ui.NewSignal(""),
+		selected: ui.NewSignal[*responseVariant](nil),
+		showLive: ui.NewSignal(false),
+	}
+	if canSaveCurrentResponse(req) {
+		t.Fatal("empty response state must not be saveable")
+	}
+	live := &responseVariant{status: 200, body: "ok"}
+	req.live.Set(live)
+	if !canSaveCurrentResponse(req) {
+		t.Fatal("live response must be saveable")
+	}
+	req.showLive.Set(false)
+	req.selected.Set(live)
+	if canSaveCurrentResponse(req) {
+		t.Fatal("saved variant view must not be saveable")
+	}
+	req.showLive.Set(true)
+	live.binary = true
+	if canSaveCurrentResponse(req) {
+		t.Fatal("binary response must not be saveable")
+	}
+}
+
 func TestSaveCurrentResponseAsVariant(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

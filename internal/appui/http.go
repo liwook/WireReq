@@ -381,8 +381,10 @@ func responseStatusBar(req *request, v *responseVariant, canShowLive bool) {
 		ui.Text(formatDuration(v.duration)).Style(responseMetaStyle)
 		inlineDivider()
 		ui.Text(formatBytes(v.size)).Style(responseMetaStyle)
-		inlineDivider()
-		ui.Text(contentTypeLabel(v.contentType)).Style(responseMetaStyle)
+		ui.Show(func() bool { return strings.TrimSpace(v.contentType) != "" }, func() {
+			inlineDivider()
+			ui.Text(contentTypeLabel(v.contentType)).Style(responseMetaStyle)
+		})
 		if v.truncated {
 			inlineDivider()
 			tag("已截断", s.Palette.Warning)
@@ -399,8 +401,8 @@ func responseStatusBar(req *request, v *responseVariant, canShowLive bool) {
 				Style(responseLiveButtonStyle)
 		}
 		tag("示例", s.Palette.TextMuted)
-		if v.name != "" {
-			ui.Text(v.name).Style(responseMetaStyle)
+		if name := variantNameNote(v); name != "" {
+			ui.Text(name).Style(responseMetaStyle)
 		}
 	})
 }
@@ -487,8 +489,7 @@ func (a *App) responseImagePanel(v *responseVariant) ui.Element {
 func responseHexSection(v *responseVariant) {
 	ui.Column().Style(responseBinaryStyle).Children(func() {
 		ui.Text("十六进制预览").Style(responseBinaryTitleStyle)
-		ui.Text(fmt.Sprintf("%s · %s", contentTypeLabel(v.contentType), formatBytes(v.size))).
-			Style(responseBinaryMetaStyle)
+		ui.Text(responseMetaText(v.contentType, formatBytes(v.size))).Style(responseBinaryMetaStyle)
 		if v.body == "" {
 			ui.Text("空响应").Style(responseBinaryHintStyle)
 			return
@@ -576,7 +577,7 @@ func (a *App) variantList(req *request) {
 	ui.ScrollView().Style(variantsListStyle).Children(func() {
 		ui.For(req.variants, func(v *responseVariant) string { return v.id }, func(v *responseVariant) {
 			card := ui.ButtonBase().
-				Label(statusLabel(v.status) + " " + v.name).
+				Label(variantDisplayName(v)).
 				OnClick(func() {
 					req.selected.Set(v)
 					req.showLive.Set(false)
@@ -590,11 +591,9 @@ func (a *App) variantList(req *request) {
 			}))
 			card.Children(func() {
 				ui.Row().Style(variantCardRowStyle).Children(func() {
-					statusBadge(v.status)
-					ui.Text(v.name).Style(variantNameStyle, s.Grow(1), s.MinWidth(0))
+					ui.Text(variantDisplayName(v)).Style(variantNameStyle, s.Grow(1), s.MinWidth(0))
 				})
-				ui.Text(fmt.Sprintf("%s · %s · %s",
-					formatDuration(v.duration), formatBytes(v.size), contentTypeLabel(v.contentType))).
+				ui.Text(responseMetaText(v.contentType, formatDuration(v.duration), formatBytes(v.size))).
 					Style(variantMetaStyle)
 				ui.Text(variantBodyPreview(v)).Style(variantMetaStyle, s.SingleLine(true))
 			})

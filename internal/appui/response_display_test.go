@@ -62,6 +62,51 @@ func TestIsJSONResponse(t *testing.T) {
 	}
 }
 
+func TestVariantDisplayAvoidsDuplicateStatus(t *testing.T) {
+	cases := []struct {
+		name   string
+		status int
+		raw    string
+		label  string
+		note   string
+	}{
+		{name: "status name", status: 200, raw: "200 OK", label: "200 OK", note: ""},
+		{name: "numbered status name", status: 200, raw: "200 OK (2)", label: "200 OK (2)", note: "(2)"},
+		{name: "custom name", status: 200, raw: "成功", label: "成功", note: "成功"},
+		{name: "empty name", status: 201, raw: "", label: "201 Created", note: ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			v := &responseVariant{status: tc.status, name: tc.raw}
+			if got := variantDisplayName(v); got != tc.label {
+				t.Errorf("variantDisplayName = %q, want %q", got, tc.label)
+			}
+			if got := variantNameNote(v); got != tc.note {
+				t.Errorf("variantNameNote = %q, want %q", got, tc.note)
+			}
+		})
+	}
+}
+
+func TestResponseMetaTextOmitsUnknownContentType(t *testing.T) {
+	cases := []struct {
+		name        string
+		contentType string
+		want        string
+	}{
+		{name: "empty", contentType: "", want: "10 ms · 128 B"},
+		{name: "blank", contentType: "   ", want: "10 ms · 128 B"},
+		{name: "json", contentType: "application/json", want: "10 ms · 128 B · JSON"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := responseMetaText(tc.contentType, "10 ms", "128 B"); got != tc.want {
+				t.Errorf("responseMetaText = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestJSONFormatToggleUI(t *testing.T) {
 	app, tt := newTestApp(t)
 	login := app.requests[testLoginID]
