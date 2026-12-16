@@ -94,8 +94,17 @@ jobs:
             exit 1
           fi
           printf '%s\n' "${files[@]}"
+          notes="docs/releases/${TAG}.md"
+          if [ -f "$notes" ]; then
+            notes_args=(--notes-file "$notes")
+          else
+            notes_args=(--generate-notes)
+          fi
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${files[@]}" --clobber
+            if [ -f "$notes" ]; then
+              gh release edit "$TAG" --notes-file "$notes"
+            fi
           else
-            gh release create "$TAG" "${files[@]}" --verify-tag --generate-notes --title "WireReq $TAG"
+            gh release create "$TAG" "${files[@]}" --verify-tag "${notes_args[@]}" --title "WireReq $TAG"
           fi
