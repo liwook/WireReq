@@ -42,13 +42,7 @@ func requestSectionCount(req *request, section int) int {
 }
 
 func (a *App) httpWorkspace(req *request) {
-	ui.Split(a.variantWidth,
-		func() { a.httpMain(req) },
-		func() { a.httpVariants(req) },
-	).Second().
-		Limits(ui.SplitLimits{FirstMin: 480, SecondMin: 290, SecondMax: 460}).
-		Reset(variantWidthDefault).
-		Style(s.Width(s.Fill), s.Height(s.Fill))
+	a.httpMain(req)
 }
 
 func (a *App) httpMain(req *request) {
@@ -353,22 +347,81 @@ func savedVariantShown(req *request, v *responseVariant) bool {
 
 func (a *App) httpResponse(req *request) {
 	ui.DynamicOn(func() responseViewState { return responseState(req) }, func(state responseViewState) {
-		switch state.view {
-		case responseLoadingView:
-			responseLoadingState()
-		case responseErrorView:
-			responseErrorState(state.err)
-		case responseLiveView:
-			a.responseView(req, state.live, false)
-		case responseSavedView:
-			if state.saved == nil {
-				responseEmptyState()
-				return
-			}
-			a.responseView(req, state.saved, state.canShowLive)
-		default:
-			responseEmptyState()
+		ui.Column().Style(responseStyle).Children(func() {
+			a.responseToolbar(req, state)
+			ui.Box().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0)).Children(func() {
+				switch state.view {
+				case responseLoadingView:
+					responseLoadingState()
+				case responseErrorView:
+					responseErrorState(state.err)
+				case responseLiveView:
+					a.responseView(req, state.live, false)
+				case responseSavedView:
+					if state.saved == nil {
+						responseEmptyState()
+						return
+					}
+					a.responseView(req, state.saved, state.canShowLive)
+				default:
+					responseEmptyState()
+				}
+			})
+		})
+	})
+}
+
+func (a *App) responseToolbar(req *request, state responseViewState) {
+	var variant *responseVariant
+	switch state.view {
+	case responseLiveView:
+		variant = state.live
+	case responseSavedView:
+		variant = state.saved
+	}
+	ui.Column().Style(s.Width(s.Fill), s.NoShrink(true)).Children(func() {
+		if variant != nil {
+			responseStatusBar(req, variant, state.canShowLive)
 		}
+		ui.Row().Style(responseTabsRowStyle).Children(func() {
+			ui.Tabs(req.responseTab, "Body", "Headers").Label("响应内容")
+			ui.Spacer()
+			ui.Button("保存当前响应").Label("保存当前响应").
+				Disabled(func() bool { return !canSaveCurrentResponse(req) }).
+				Tooltip(func() string { return variantSaveHint(req) }).
+				OnClick(func() { a.saveCurrentResponse(req) }).
+				Style(responseLiveButtonStyle)
+			a.variantMenuButton(req)
+			if variant != nil {
+				ui.Show(func() bool { return variant.canFormatJSON && variant.ed != nil }, func() {
+					ui.Button(func() string {
+						if variant.jsonFormatted.Get() {
+							return "原始"
+						}
+						return "格式化"
+					}).Label("切换 JSON 格式化").Tooltip("切换 JSON 格式化显示").
+						OnClick(func() { variant.jsonFormatted.Set(!variant.jsonFormatted.Get()) }).
+						Style(responseLiveButtonStyle)
+				})
+				ui.Show(func() bool { return variant.canPreviewImage && variant.showHex != nil }, func() {
+					ui.Button(func() string {
+						if variant.showHex.Get() {
+							return "图片"
+						}
+						return "Hex"
+					}).Label("切换图片预览").Tooltip("切换图片预览与十六进制视图").
+						OnClick(func() { variant.showHex.Set(!variant.showHex.Get()) }).
+						Style(responseLiveButtonStyle)
+				})
+				ui.Button("复制").Label("复制响应正文").Tooltip("复制响应正文").
+					OnClick(func() { a.copyResponseBody(variant) }).
+					Style(responseLiveButtonStyle)
+				ui.Button("保存文件").Label("保存响应正文").Tooltip("保存响应正文").
+					Disabled(func() bool { return a.saveFile == nil }).
+					OnClick(func() { a.saveResponseBody(variant) }).
+					Style(responseLiveButtonStyle)
+			}
+		})
 	})
 }
 
@@ -377,43 +430,9 @@ func (a *App) responseView(req *request, variant *responseVariant, canShowLive b
 		responseEmptyState()
 		return
 	}
-	ui.Column().Style(responseStyle).Children(func() {
-		responseStatusBar(req, variant, canShowLive)
-		ui.Row().Style(responseTabsRowStyle).Children(func() {
-			ui.Tabs(req.responseTab, "Body", "Headers").Label("响应内容")
-			ui.Spacer()
-			ui.Show(func() bool { return variant.canFormatJSON && variant.ed != nil }, func() {
-				ui.Button(func() string {
-					if variant.jsonFormatted.Get() {
-						return "原始"
-					}
-					return "格式化"
-				}).Label("切换 JSON 格式化").Tooltip("切换 JSON 格式化显示").
-					OnClick(func() { variant.jsonFormatted.Set(!variant.jsonFormatted.Get()) }).
-					Style(responseLiveButtonStyle)
-			})
-			ui.Show(func() bool { return variant.canPreviewImage && variant.showHex != nil }, func() {
-				ui.Button(func() string {
-					if variant.showHex.Get() {
-						return "图片"
-					}
-					return "Hex"
-				}).Label("切换图片预览").Tooltip("切换图片预览与十六进制视图").
-					OnClick(func() { variant.showHex.Set(!variant.showHex.Get()) }).
-					Style(responseLiveButtonStyle)
-			})
-			ui.Button("复制").Label("复制响应正文").Tooltip("复制响应正文").
-				OnClick(func() { a.copyResponseBody(variant) }).
-				Style(responseLiveButtonStyle)
-			ui.Button("保存文件").Label("保存响应正文").Tooltip("保存响应正文").
-				Disabled(func() bool { return a.saveFile == nil }).
-				OnClick(func() { a.saveResponseBody(variant) }).
-				Style(responseLiveButtonStyle)
-		})
-		ui.Box().Style(responseContentStyle).Children(func() {
-			a.responseBodyPanel(variant).Hidden(func() bool { return req.responseTab.Get() != 0 })
-			a.responseHeadersPanel(variant).Hidden(func() bool { return req.responseTab.Get() != 1 })
-		})
+	ui.Box().Style(responseContentStyle).Children(func() {
+		a.responseBodyPanel(variant).Hidden(func() bool { return req.responseTab.Get() != 0 })
+		a.responseHeadersPanel(variant).Hidden(func() bool { return req.responseTab.Get() != 1 })
 	})
 }
 
@@ -589,58 +608,29 @@ func (a *App) responseHeadersPanel(v *responseVariant) ui.Element {
 	return panel
 }
 
-func (a *App) httpVariants(req *request) {
-	ui.Column().Style(variantsPanelStyle).Children(func() {
-		ui.Row().Style(variantsHeaderStyle).Children(func() {
-			ui.Text("状态变体").Style(variantsTitleStyle)
-			ui.Spacer()
-			tagValue(func() string { return fmt.Sprintf("%d", len(req.variants.Get())) }, s.Palette.TextMuted)
-		})
-		ui.Text("保存的响应示例").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
-
-		ui.Box().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0)).Children(func() {
-			ui.Show(func() bool { return len(req.variants.Get()) == 0 },
-				func() {
-					emptyState("◫", "还没有响应变体", "发送请求后，可将响应保存为变体。")
-				},
-				func() {
-					a.variantList(req)
-				})
-		})
-
-		ui.Button("保存当前响应").Label("保存当前响应").
-			Disabled(func() bool { return !canSaveCurrentResponse(req) }).
-			Tooltip(func() string { return variantSaveHint(req) }).
-			OnClick(func() { a.saveCurrentResponse(req) }).
-			Style(s.Width(s.Fill), s.NoShrink(false))
+func (a *App) variantMenuButton(req *request) {
+	button := ui.Button("").Label("状态变体").Tooltip("查看保存的响应变体").
+		Style(variantMenuButtonStyle)
+	button.Children(func() {
+		ui.Text("◷").Style(variantMenuGlyphStyle)
 	})
-}
-
-func (a *App) variantList(req *request) {
-	ui.ScrollView().Style(variantsListStyle).Children(func() {
-		ui.For(req.variants, func(v *responseVariant) string { return v.id }, func(v *responseVariant) {
-			card := ui.ButtonBase().
-				Label(variantDisplayName(v)).
+	button.Menu(func(m *ui.Menu) {
+		if hasLiveState(req) {
+			m.Item("实时响应").Checked(req.showLive.Peek()).OnClick(func() { req.showLive.Set(true) })
+			m.Separator()
+		}
+		if len(req.variants.Get()) == 0 {
+			m.Item("还没有保存的响应变体").Disabled(true)
+			return
+		}
+		for _, v := range req.variants.Peek() {
+			variant := v
+			m.Item(variantDisplayName(variant)).Checked(savedVariantShown(req, variant)).
 				OnClick(func() {
-					req.selected.Set(v)
+					req.selected.Set(variant)
 					req.showLive.Set(false)
-				}).
-				Style(variantCardStyle)
-			card.Style(s.Dynamic(func() s.Attr {
-				if savedVariantShown(req, v) {
-					return variantCardSelectedStyle
-				}
-				return s.Attr{}
-			}))
-			card.Children(func() {
-				ui.Row().Style(variantCardRowStyle).Children(func() {
-					ui.Text(variantDisplayName(v)).Style(variantNameStyle, s.Grow(1), s.MinWidth(0))
 				})
-				ui.Text(responseMetaText(v.contentType, formatDuration(v.duration), formatBytes(v.size))).
-					Style(variantMetaStyle)
-				ui.Text(variantBodyPreview(v)).Style(variantMetaStyle, s.SingleLine(true))
-			})
-		})
+		}
 	})
 }
 

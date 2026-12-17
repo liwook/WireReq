@@ -236,27 +236,17 @@ var (
 	headerKeyStyle   = s.Of(s.Width(180), s.FontSize(12), s.NoShrink(true), s.TextColor(s.Palette.TextMuted))
 	headerValueStyle = s.Of(s.Grow(1), s.FontSize(12), s.Font("monospace"))
 
-	variantsPanelStyle = s.Of(
-		s.Width(s.Fill), s.Height(s.Fill), s.Padding(14), s.Gap(10),
-		s.Background(s.Palette.Surface),
+	sectionHeaderStyle     = s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(8))
+	sectionTitleStyle      = s.Of(s.FontSize(15), s.FontWeight(s.Semibold))
+	sectionMetaStyle       = s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+	variantMenuButtonStyle = s.Of(
+		s.Width(24), s.Height(24), s.Padding(0), s.Radius(6),
+		s.Background(s.Transparent), s.TextColor(s.Palette.TextMuted),
+		s.Hover(s.Background(accentTint), s.TextColor(accentStrong)),
+		s.Focused(s.Background(accentTint), s.TextColor(accentStrong)),
+		s.NoShrink(true),
 	)
-	variantsHeaderStyle = s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(8))
-	variantsTitleStyle  = s.Of(s.FontSize(15), s.FontWeight(s.Semibold))
-	variantsListStyle   = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Gap(8))
-	variantCardStyle    = s.Of(
-		s.Width(s.Fill), s.Direction(s.Vertical), s.Align(s.Start), s.Justify(s.Start),
-		s.Gap(6), s.Padding(10), s.Radius(8),
-		s.Background(s.Palette.Background),
-		s.BorderWidth(1), s.BorderColor(s.Palette.Border),
-		s.Hover(s.Background(s.Palette.SurfaceHover)),
-	)
-	variantCardSelectedStyle = s.Of(
-		s.BorderColor(s.Palette.Accent),
-		s.Background(s.Palette.Accent.Alpha(0.08)),
-	)
-	variantCardRowStyle = s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(8))
-	variantNameStyle    = s.Of(s.FontSize(13), s.FontWeight(s.Semibold), s.SingleLine(true))
-	variantMetaStyle    = s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+	variantMenuGlyphStyle = s.Of(s.FontSize(15), s.LineHeight(1))
 
 	historyListStyle = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Gap(6))
 	historyCardStyle = s.Of(

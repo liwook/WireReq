@@ -20,7 +20,6 @@ const (
 	sidebarHistory     = 1
 
 	requestHeightDefault = 356
-	variantWidthDefault  = 336
 	sidebarWidthDefault  = 264
 )
 
@@ -57,7 +56,6 @@ type App struct {
 	env           *ui.Signal[string]
 	sidebarWidth  *ui.Signal[float32]
 	requestHeight *ui.Signal[float32]
-	variantWidth  *ui.Signal[float32]
 
 	collections  []*treeNode
 	nodes        map[string]*treeNode
@@ -178,7 +176,6 @@ func New(opts Options) (*App, error) {
 		env:             ui.NewSignal(activeEnv),
 		sidebarWidth:    ui.NewSignal[float32](sidebarWidthDefault),
 		requestHeight:   ui.NewSignal[float32](requestHeightDefault),
-		variantWidth:    ui.NewSignal[float32](variantWidthDefault),
 		collections:     collections,
 		nodes:           map[string]*treeNode{},
 		requests:        requests,

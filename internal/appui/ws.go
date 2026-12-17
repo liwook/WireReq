@@ -50,8 +50,8 @@ func (a *App) wsWorkspace(req *request) {
 func (a *App) wsMessagesPanel(req *request) ui.Element {
 	panel := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(8))
 	panel.Children(func() {
-		ui.Row().Style(variantsHeaderStyle).Children(func() {
-			ui.Text("消息流").Style(variantsTitleStyle)
+		ui.Row().Style(sectionHeaderStyle).Children(func() {
+			ui.Text("消息流").Style(sectionTitleStyle)
 			ui.Spacer()
 			ui.Text(func() string { return fmt.Sprintf("%d 条", len(req.messages.Get())) }).
 				Style(responseMetaStyle)
@@ -131,10 +131,10 @@ func wsMessageView(msg *wsMessage) {
 			ui.Text(label).Style(s.FontSize(12), s.TextColor(color))
 			tag(msg.kind, wsTypeColor(msg.kind))
 			if msg.size > 0 {
-				ui.Text(formatBytes(msg.size)).Style(variantMetaStyle)
+				ui.Text(formatBytes(msg.size)).Style(sectionMetaStyle)
 			}
 			ui.Spacer()
-			ui.Text(msg.at).Style(variantMetaStyle)
+			ui.Text(msg.at).Style(sectionMetaStyle)
 		})
 		ui.Text(msg.content).Style(wsMessageCodeStyle).Selectable()
 	})

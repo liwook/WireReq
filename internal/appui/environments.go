@@ -236,7 +236,7 @@ func (a *App) environmentDialog() {
 					ui.Text("环境名称").Style(fieldLabelStyle)
 					ui.TextInput(env.name).Label("环境名称").Style(s.Width(s.Fill))
 					ui.Row().Style(envVariableToolbarStyle).Children(func() {
-						ui.Text("变量").Style(variantsTitleStyle)
+						ui.Text("变量").Style(sectionTitleStyle)
 						ui.Spacer()
 						ui.Button("+ 添加变量").Label("添加变量").OnClick(func() { env.addVariable() }).
 							Style(kvAddButtonStyle)

@@ -18,7 +18,7 @@ func TestInitialLayout(t *testing.T) {
 	if got := app.treeSelected.Peek(); got != testLoginID {
 		t.Fatalf("tree selection = %q, want %s", got, testLoginID)
 	}
-	for _, want := range []string{"WireReq", "登录成功", "200 OK", "状态变体"} {
+	for _, want := range []string{"WireReq", "登录成功", "200 OK", "保存当前响应"} {
 		if !tt.HasText(want) {
 			t.Errorf("missing %q in initial view", want)
 		}
@@ -47,18 +47,12 @@ func TestModeSwitchUsesIndependentWebSocketView(t *testing.T) {
 			t.Errorf("missing %q in WebSocket mode", want)
 		}
 	}
-	if tt.HasText("状态变体") {
-		t.Error("HTTP status-variant panel is still visible in WebSocket mode")
-	}
 
 	if err := tt.Click("HTTP 模式"); err != nil {
 		t.Fatal(err)
 	}
 	if app.mode.Peek() != modeHTTP {
 		t.Fatalf("mode = %d, want HTTP", app.mode.Peek())
-	}
-	if !tt.HasText("状态变体") {
-		t.Error("HTTP status-variant panel did not come back")
 	}
 	if got := app.treeSelected.Peek(); got != testLoginID {
 		t.Errorf("tree selection = %q, want %s", got, testLoginID)
@@ -102,7 +96,10 @@ func TestOpenRequestFromTree(t *testing.T) {
 
 func TestSelectSavedResponseVariant(t *testing.T) {
 	app, tt := newTestApp(t)
-	if err := tt.Click("用户名或密码错误"); err != nil {
+	if err := tt.Click("状态变体"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("用户名或密码错误"); err != nil {
 		t.Fatal(err)
 	}
 	login := app.requests[testLoginID]
@@ -142,8 +139,11 @@ func TestNewRequest(t *testing.T) {
 	if !tt.HasText("未命名请求") {
 		t.Error("new tab title is not shown")
 	}
-	if !tt.HasText("还没有响应变体") {
-		t.Error("empty variants state is not shown for a new request")
+	if err := tt.Click("状态变体"); err != nil {
+		t.Fatal(err)
+	}
+	if !hasMenuItem(tt, "还没有保存的响应变体") {
+		t.Errorf("empty variants state is not in the menu: %v", tt.Menu())
 	}
 }
 

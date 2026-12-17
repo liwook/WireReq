@@ -126,7 +126,10 @@ func TestSendShowsLoadingThenLiveResponse(t *testing.T) {
 	login.responseTab.Set(0)
 	tt.Frame()
 
-	if err := tt.Click("用户名或密码错误"); err != nil {
+	if err := tt.Click("状态变体"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("用户名或密码错误"); err != nil {
 		t.Fatal(err)
 	}
 	if login.showLive.Peek() {
