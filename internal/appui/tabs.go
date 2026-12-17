@@ -31,12 +31,29 @@ func (a *App) tabStrip() {
 	ui.Row().Style(tabStripStyle).Children(func() {
 		parts := ui.TabsBase(selected)
 		parts.List.Style(tabListStyle).Scrollbars(false)
+		parts.Reorder(func(from, to int) {
+			list := tabs.Peek()
+			moved := ui.MoveItems(list, []int{from}, to)
+			tabs.Set(moved)
+			cur := selected.Peek()
+			if cur == from {
+				if to > from {
+					selected.Set(to - 1)
+				} else {
+					selected.Set(to)
+				}
+			} else if from < cur && to > cur {
+				selected.Set(cur - 1)
+			} else if from > cur && to <= cur {
+				selected.Set(cur + 1)
+			}
+		})
 		parts.OnClose(func(index int) {
 			a.closeTab(mode, index)
 		})
 		parts.List.Children(func() {
 			ui.For(tabs, func(req *request) string { return req.id }, func(req *request) {
-				tab := parts.Tab().Label(req.name).Tooltip(req.name).Style(tabItemStyle)
+				tab := parts.Tab().Label(req.name).Tooltip(req.name).Style(tabItemStyle).Group()
 				tab.Children(func() {
 					ui.Text(req.name).Style(tabTextStyle)
 					parts.CloseButton().Style(tabCloseButtonStyle).Children(func() {
