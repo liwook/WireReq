@@ -100,12 +100,13 @@ var (
 	)
 	tabCloseGlyphStyle  = s.Of(s.FontSize(15), s.LineHeight(1))
 	settingsButtonStyle = s.Of(
-		s.Width(32), s.Height(32), s.Padding(0), s.NoShrink(true), s.Radius(6),
-		s.Background(s.Transparent), s.TextColor(s.Palette.TextMuted),
-		s.Hover(s.Background(accentTint), s.TextColor(accentStrong)),
-		s.Focused(s.Background(accentTint), s.TextColor(accentStrong)),
+		s.Width(30), s.Height(30), s.Padding(0), s.NoShrink(true), s.Radius(7),
+		s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+		s.TextColor(accentStrong),
+		s.Hover(s.Background(accentTint)),
+		s.Focused(s.Background(accentTint)),
 	)
-	settingsGlyphStyle = s.Of(s.FontSize(17), s.LineHeight(1))
+	settingsGlyphStyle = s.Of(s.FontSize(16), s.LineHeight(1))
 	newTabButtonStyle  = s.Of(
 		s.Width(32), s.Height(32), s.Padding(0), s.NoShrink(true),
 		s.Background(s.Palette.Background),

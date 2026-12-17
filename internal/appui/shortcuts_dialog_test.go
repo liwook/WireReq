@@ -9,7 +9,7 @@ func TestShortcutsDialogFromSettings(t *testing.T) {
 	if err := tt.Click("设置"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem("快捷键说明"); err != nil {
+	if err := tt.Click("快捷键说明"); err != nil {
 		t.Fatal(err)
 	}
 	if !app.shortcutsOpen.Peek() {

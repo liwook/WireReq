@@ -1,6 +1,7 @@
 package appui
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -20,10 +21,17 @@ func (a *App) settingsButton() {
 	button.Children(func() {
 		ui.Text("⚙").Style(settingsGlyphStyle)
 	})
-	button.Menu(func(menu *ui.Menu) {
-		menu.Item("快捷键说明").OnClick(func() { a.shortcutsOpen.Set(true) })
-		menu.Item("导入集合").Shortcut(ui.Cmd, ui.KeyI).
+	button.PopoverMenuButton(func(menu *ui.Menu) {
+		menu.MaxWidth(280)
+		menu.Item("快捷键说明").Icon(keyboardMenuIcon).
+			OnClick(func() { a.shortcutsOpen.Set(true) })
+		menu.Separator()
+		menu.Item("导入集合").Icon(importMenuIcon).Shortcut(ui.Cmd, ui.KeyI).
 			OnClick(func() { a.openImportDialog() })
+	}, ui.PopoverMenuButtonOptions{
+		Placement: ui.Placement{Align: s.End},
+		Panel:     s.Of(s.Width(260), s.Radius(10), s.Padding(4)),
+		Item:      s.Of(s.Height(34), s.Padding(0, 10)),
 	})
 }
 

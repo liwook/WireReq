@@ -160,7 +160,7 @@ func openImportFromSettings(t *testing.T, tt *ui.Tester) {
 	if err := tt.Click("设置"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem("导入集合"); err != nil {
+	if err := tt.Click("导入集合"); err != nil {
 		t.Fatal(err)
 	}
 }
