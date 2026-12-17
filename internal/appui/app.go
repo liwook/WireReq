@@ -159,7 +159,7 @@ func New(opts Options) (*App, error) {
 		logger = logging.Discard()
 	}
 
-	collections, requests, expanded := buildRuntimeWorkspace(ws.Collections)
+	collections, requests, _ := buildRuntimeWorkspace(ws.Collections)
 	environments := buildRuntimeEnvironments(ws.Environments)
 	history := buildRuntimeHistory(ws.History, requests)
 
@@ -183,7 +183,7 @@ func New(opts Options) (*App, error) {
 		envs:            ui.NewSignalFunc(environments, nil),
 		history:         ui.NewSignalFunc(history, nil),
 		treeRev:         ui.NewSignal(0),
-		treeExpanded:    ui.NewSet(expanded...),
+		treeExpanded:    ui.NewSet[string](),
 		renameTarget:    ui.NewSignal[*treeNode](nil),
 		renameDraft:     ui.NewSignal(""),
 		deleteOpen:      ui.NewSignal(false),
@@ -217,6 +217,20 @@ func New(opts Options) (*App, error) {
 
 	a.httpActive = activeTab(a.httpTabs, a.httpSelected)
 	a.wsActive = activeTab(a.wsTabs, a.wsSelected)
+
+	var active *request
+	if a.mode.Peek() == modeWS {
+		active = a.wsActive.Peek()
+	} else {
+		active = a.httpActive.Peek()
+	}
+	if active != nil {
+		if node := a.nodes[active.id]; node != nil {
+			a.expandTo(node)
+		}
+	} else if len(a.collections) > 0 {
+		a.treeExpanded.Add(a.collections[0].id)
+	}
 
 	a.filteredTree = ui.NewMemoFunc(func() []*treeNode {
 		_ = a.treeRev.Get()
@@ -446,6 +460,9 @@ func (a *App) installWatchers() {
 		return ""
 	}, func(id, _ string) {
 		if a.treeSelected.Peek() != id {
+			if node := a.nodes[id]; node != nil {
+				a.expandTo(node)
+			}
 			a.treeSelected.Set(id)
 		}
 	})
@@ -491,8 +508,11 @@ func (a *App) openRequest(req *request) {
 	if a.mode.Peek() != req.kind {
 		a.mode.Set(req.kind)
 	}
-	if a.inTree(req.id) && a.treeSelected.Peek() != req.id {
-		a.treeSelected.Set(req.id)
+	if node := a.nodes[req.id]; node != nil {
+		a.expandTo(node)
+		if a.treeSelected.Peek() != req.id {
+			a.treeSelected.Set(req.id)
+		}
 	}
 }
 

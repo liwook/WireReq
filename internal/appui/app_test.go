@@ -61,6 +61,16 @@ func newHTTPRequest(t *testing.T, tt *ui.Tester) {
 	}
 }
 
+func TestStartupDoesNotExpandEveryCollection(t *testing.T) {
+	app, _ := newTestAppAt(t, writeTestWorkspace(t, testWorkspaceData()), false)
+	if !app.treeExpanded.PeekHas("collection-sample") {
+		t.Fatal("first collection should be expanded when no tab is restored")
+	}
+	if app.treeExpanded.PeekHas("folder-users") || app.treeExpanded.PeekHas("folder-orders") {
+		t.Fatal("folders should stay collapsed on a fresh startup")
+	}
+}
+
 func TestSessionRestoresTabsSelectionModeAndSection(t *testing.T) {
 	app, tt := newTestApp(t)
 	login := app.requests[testLoginID]
