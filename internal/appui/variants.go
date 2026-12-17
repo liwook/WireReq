@@ -8,7 +8,7 @@ import (
 )
 
 func canSaveCurrentResponse(req *request) bool {
-	if req == nil || req.ephemeral {
+	if req == nil {
 		return false
 	}
 	state := responseState(req)
@@ -53,7 +53,7 @@ func nextVariantName(req *request, status int) string {
 }
 
 func (a *App) saveCurrentResponse(req *request) {
-	if req == nil || a.requests[req.id] != req {
+	if req == nil || (!req.ephemeral && a.requests[req.id] != req) {
 		return
 	}
 	if responseState(req).view != responseLiveView {

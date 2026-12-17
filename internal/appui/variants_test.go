@@ -10,11 +10,12 @@ import (
 
 func TestCanSaveCurrentResponseStates(t *testing.T) {
 	req := &request{
-		live:     ui.NewSignal[*responseVariant](nil),
-		sending:  ui.NewSignal(false),
-		sendErr:  ui.NewSignal(""),
-		selected: ui.NewSignal[*responseVariant](nil),
-		showLive: ui.NewSignal(false),
+		live:      ui.NewSignal[*responseVariant](nil),
+		sending:   ui.NewSignal(false),
+		sendErr:   ui.NewSignal(""),
+		selected:  ui.NewSignal[*responseVariant](nil),
+		showLive:  ui.NewSignal(false),
+		ephemeral: true,
 	}
 	if canSaveCurrentResponse(req) {
 		t.Fatal("empty response state must not be saveable")
