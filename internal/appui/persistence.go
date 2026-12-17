@@ -45,7 +45,45 @@ func (a *App) snapshotWorkspace() workspace.Workspace {
 	for _, entry := range a.history.Get() {
 		ws.History = append(ws.History, entry.HistoryEntry)
 	}
+	ws.Session = a.sessionSnapshot()
 	return ws
+}
+
+func (a *App) sessionSnapshot() workspace.Session {
+	session := workspace.Session{Mode: "http"}
+	if a.mode.Get() == modeWS {
+		session.Mode = "ws"
+	}
+	collect := func(list []*request) []workspace.SessionTab {
+		out := make([]workspace.SessionTab, 0, len(list))
+		for _, req := range list {
+			if req == nil || req.ephemeral {
+				continue
+			}
+			out = append(out, workspace.SessionTab{RequestID: req.id, Section: req.section.Get()})
+		}
+		return out
+	}
+	httpList := a.httpTabs.Get()
+	wsList := a.wsTabs.Get()
+	session.HTTPTabs = collect(httpList)
+	session.WSTabs = collect(wsList)
+	session.HTTPSelected = selectedInSession(httpList, a.httpSelected.Get(), session.HTTPTabs)
+	session.WSSelected = selectedInSession(wsList, a.wsSelected.Get(), session.WSTabs)
+	return session
+}
+
+func selectedInSession(list []*request, selected int, saved []workspace.SessionTab) int {
+	if selected < 0 || selected >= len(list) || len(saved) == 0 {
+		return 0
+	}
+	id := list[selected].id
+	for i, tab := range saved {
+		if tab.RequestID == id {
+			return i
+		}
+	}
+	return 0
 }
 
 func (a *App) snapshotJSON() string {

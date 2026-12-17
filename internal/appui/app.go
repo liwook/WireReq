@@ -202,10 +202,16 @@ func New(opts Options) (*App, error) {
 	a.indexTree()
 
 	a.treeSelected = ui.NewSignal("")
-	a.httpTabs = ui.NewSignalFunc([]*request{}, nil)
-	a.httpSelected = ui.NewSignal(0)
-	a.wsTabs = ui.NewSignalFunc([]*request{}, nil)
-	a.wsSelected = ui.NewSignal(0)
+	httpTabs, httpSelected := restoreSessionTabs(loaded.Workspace.Session.HTTPTabs, loaded.Workspace.Session.HTTPSelected, requests)
+	wsTabs, wsSelected := restoreSessionTabs(loaded.Workspace.Session.WSTabs, loaded.Workspace.Session.WSSelected, requests)
+	a.httpTabs = ui.NewSignalFunc(httpTabs, nil)
+	a.httpSelected = ui.NewSignal(httpSelected)
+	a.wsTabs = ui.NewSignalFunc(wsTabs, nil)
+	a.wsSelected = ui.NewSignal(wsSelected)
+
+	if loaded.Workspace.Session.Mode == "ws" {
+		a.mode = ui.NewSignal(modeWS)
+	}
 
 	a.httpActive = activeTab(a.httpTabs, a.httpSelected)
 	a.wsActive = activeTab(a.wsTabs, a.wsSelected)
@@ -329,6 +335,36 @@ func (a *App) environmentByID(id string) *environment {
 
 func (a *App) activeEnvironment() *environment {
 	return a.environmentByID(a.env.Get())
+}
+
+func restoreSessionTabs(saved []workspace.SessionTab, selected int, requests map[string]*request) ([]*request, int) {
+	tabs := make([]*request, 0, len(saved))
+	for _, tab := range saved {
+		req := requests[tab.RequestID]
+		if req == nil {
+			continue
+		}
+		section := tab.Section
+		if section < 0 || section > 3 {
+			section = 0
+		}
+		req.section.Set(section)
+		tabs = append(tabs, req)
+	}
+	return tabs, clampSessionIndex(selected, len(tabs))
+}
+
+func clampSessionIndex(index, length int) int {
+	if length == 0 {
+		return 0
+	}
+	if index < 0 {
+		return 0
+	}
+	if index >= length {
+		return length - 1
+	}
+	return index
 }
 
 func activeTab(tabs *ui.Signal[[]*request], selected *ui.Signal[int]) *ui.Memo[*request] {

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/liwook/WireReq/internal/workspace"
 )
 
 func TestInitialLayout(t *testing.T) {
@@ -57,6 +58,61 @@ func newHTTPRequest(t *testing.T, tt *ui.Tester) {
 	}
 	if err := tt.ChooseMenuItem("新建 HTTP 请求"); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestSessionRestoresTabsSelectionModeAndSection(t *testing.T) {
+	app, tt := newTestApp(t)
+	login := app.requests[testLoginID]
+	login.section.Set(3)
+	captcha := app.requests[testCaptchaID]
+	app.httpTabs.Set([]*request{captcha, login})
+	app.httpSelected.Set(1)
+	app.mode.Set(modeWS)
+	tt.Frame()
+
+	reloaded, err := New(Options{DataDir: app.store.Dir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reloaded.mode.Peek() != modeWS {
+		t.Fatalf("restored mode = %d, want WS", reloaded.mode.Peek())
+	}
+	if got := len(reloaded.httpTabs.Peek()); got != 2 {
+		t.Fatalf("restored http tabs = %d, want 2", got)
+	}
+	if got := reloaded.httpSelected.Peek(); got != 1 {
+		t.Fatalf("restored selection = %d, want 1", got)
+	}
+	if got := reloaded.requests[testLoginID].section.Peek(); got != 3 {
+		t.Fatalf("restored section = %d, want 3", got)
+	}
+}
+
+func TestSessionSkipsDeletedRequests(t *testing.T) {
+	app, _ := newTestApp(t)
+	loaded, err := app.store.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ws := loaded.Workspace
+	ws.Session = workspace.Session{
+		Mode:         "http",
+		HTTPTabs:     []workspace.SessionTab{{RequestID: testLoginID}, {RequestID: "missing"}},
+		HTTPSelected: 1,
+	}
+	if err := app.store.Save(ws); err != nil {
+		t.Fatal(err)
+	}
+	reloaded, err := New(Options{DataDir: app.store.Dir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := len(reloaded.httpTabs.Peek()); got != 1 {
+		t.Fatalf("restored tabs = %d, want 1 after skipping a missing request", got)
+	}
+	if got := reloaded.httpSelected.Peek(); got != 0 {
+		t.Fatalf("clamped selection = %d, want 0", got)
 	}
 }
 

@@ -50,6 +50,24 @@ type Workspace struct {
 	Environments      []Environment  `json:"environments"`
 	ActiveEnvironment string         `json:"activeEnvironment,omitempty"`
 	History           []HistoryEntry `json:"history,omitempty"`
+	Session           Session        `json:"session,omitempty"`
+}
+
+// SessionTab is one restored tab: the request it refers to and the config
+// section that was open. Ephemeral history tabs are never included.
+type SessionTab struct {
+	RequestID string `json:"requestId"`
+	Section   int    `json:"section,omitempty"`
+}
+
+// Session records the UI work state to restore on the next launch. Response
+// bodies and the live/saved view are deliberately not persisted.
+type Session struct {
+	Mode         string       `json:"mode,omitempty"`
+	HTTPTabs     []SessionTab `json:"httpTabs,omitempty"`
+	WSTabs       []SessionTab `json:"wsTabs,omitempty"`
+	HTTPSelected int          `json:"httpSelected,omitempty"`
+	WSSelected   int          `json:"wsSelected,omitempty"`
 }
 
 // Collection is a top-level group of requests and folders.
