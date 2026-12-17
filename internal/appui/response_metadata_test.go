@@ -63,20 +63,19 @@ func TestRedirectInfoLines(t *testing.T) {
 		{name: "nil variant", variant: nil, want: nil},
 		{name: "no metadata", variant: &responseVariant{}, want: nil},
 		{
-			name: "final URL only",
+			name: "final URL only is not shown",
 			variant: &responseVariant{
 				finalURL: "http://example.test/final",
 			},
-			want: []string{"最终 URL: http://example.test/final"},
+			want: nil,
 		},
 		{
-			name: "final URL and redirects",
+			name: "redirects without final URL",
 			variant: &responseVariant{
 				finalURL:  "http://example.test/final",
 				redirects: []string{"http://example.test/one", "http://example.test/final"},
 			},
 			want: []string{
-				"最终 URL: http://example.test/final",
 				"重定向 1: http://example.test/one",
 				"重定向 2: http://example.test/final",
 			},
@@ -117,11 +116,13 @@ func TestRedirectMetadataShownInHeadersPanel(t *testing.T) {
 	req.responseTab.Set(1)
 	tt.Frame()
 	for _, want := range []string{
-		"最终 URL: " + server.URL + "/new",
 		"重定向 1: " + server.URL + "/new",
 	} {
 		if !tt.HasText(want) {
 			t.Errorf("Headers panel does not show %q", want)
 		}
+	}
+	if tt.HasText("最终 URL:") {
+		t.Error("Headers panel still shows the final URL line")
 	}
 }

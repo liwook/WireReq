@@ -85,13 +85,10 @@ func variantBodyPreview(v *responseVariant) string {
 }
 
 func redirectInfoLines(v *responseVariant) []string {
-	if v == nil || (v.finalURL == "" && len(v.redirects) == 0) {
+	if v == nil || len(v.redirects) == 0 {
 		return nil
 	}
-	lines := make([]string, 0, len(v.redirects)+1)
-	if v.finalURL != "" {
-		lines = append(lines, "最终 URL: "+v.finalURL)
-	}
+	lines := make([]string, 0, len(v.redirects))
 	for i, target := range v.redirects {
 		lines = append(lines, fmt.Sprintf("重定向 %d: %s", i+1, target))
 	}
