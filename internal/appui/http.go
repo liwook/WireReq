@@ -384,7 +384,13 @@ func (a *App) responseToolbar(req *request, state responseViewState) {
 			responseStatusBar(req, variant, state.canShowLive)
 		}
 		ui.Row().Style(responseTabsRowStyle).Children(func() {
-			ui.Tabs(req.responseTab, "Body", "Headers").Label("响应内容")
+			tabs := ui.Tabs(req.responseTab, "Body", "Headers")
+			tabs.Label("响应内容")
+			if variant != nil && len(variant.headers) > 0 {
+				tabs.Choice(1).Children(func() {
+					ui.Text(fmt.Sprintf("%d", len(variant.headers))).Style(countBadgeStyle)
+				})
+			}
 			ui.Spacer()
 			ui.Button("保存当前响应").Label("保存当前响应").
 				Disabled(func() bool { return !canSaveCurrentResponse(req) }).
