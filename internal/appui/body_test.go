@@ -24,9 +24,7 @@ func chooseBodyMode(t *testing.T, tt *ui.Tester, want string) {
 
 func TestBodyTypePanelsAndPersistence(t *testing.T) {
 	app, tt := newEmptyTestApp(t)
-	if err := tt.Click("新建请求"); err != nil {
-		t.Fatal(err)
-	}
+	newHTTPRequest(t, tt)
 	req := app.httpActive.Peek()
 	if req == nil {
 		t.Fatal("new request was not opened")

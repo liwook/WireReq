@@ -31,11 +31,38 @@ func TestInitialLayout(t *testing.T) {
 	}
 }
 
-func TestModeSwitchUsesIndependentWebSocketView(t *testing.T) {
-	app, tt := newTestApp(t)
-	if err := tt.Click("WS 模式"); err != nil {
+func clickTreeRequest(t *testing.T, tt *ui.Tester, name string) {
+	t.Helper()
+	info, ok := tt.AccessByRole(ui.RoleTreeItem, name)
+	if !ok {
+		t.Fatalf("tree item %q not found", name)
+	}
+	tt.ClickAt(ui.Point{X: info.Bounds.X + info.Bounds.W/2, Y: info.Bounds.Y + info.Bounds.H/2})
+}
+
+func switchToWS(t *testing.T, tt *ui.Tester) {
+	t.Helper()
+	clickTreeRequest(t, tt, "WebSocket 连接")
+}
+
+func switchToHTTP(t *testing.T, tt *ui.Tester) {
+	t.Helper()
+	clickTreeRequest(t, tt, "登录")
+}
+
+func newHTTPRequest(t *testing.T, tt *ui.Tester) {
+	t.Helper()
+	if err := tt.Click("新建"); err != nil {
 		t.Fatal(err)
 	}
+	if err := tt.ChooseMenuItem("新建 HTTP 请求"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestModeSwitchUsesIndependentWebSocketView(t *testing.T) {
+	app, tt := newTestApp(t)
+	switchToWS(t, tt)
 	if app.mode.Peek() != modeWS {
 		t.Fatalf("mode = %d, want WS", app.mode.Peek())
 	}
@@ -48,9 +75,7 @@ func TestModeSwitchUsesIndependentWebSocketView(t *testing.T) {
 		}
 	}
 
-	if err := tt.Click("HTTP 模式"); err != nil {
-		t.Fatal(err)
-	}
+	switchToHTTP(t, tt)
 	if app.mode.Peek() != modeHTTP {
 		t.Fatalf("mode = %d, want HTTP", app.mode.Peek())
 	}
@@ -116,9 +141,7 @@ func TestSelectSavedResponseVariant(t *testing.T) {
 
 func TestNewRequest(t *testing.T) {
 	app, tt := newTestApp(t)
-	if err := tt.Click("新建请求"); err != nil {
-		t.Fatal(err)
-	}
+	newHTTPRequest(t, tt)
 	list := app.httpTabs.Peek()
 	if len(list) != 4 {
 		t.Fatalf("open tabs = %d, want 4", len(list))
@@ -266,9 +289,7 @@ func TestRequestSectionTabs(t *testing.T) {
 
 func TestWebSocketHeadersTab(t *testing.T) {
 	app, tt := newTestApp(t)
-	if err := tt.Click("WS 模式"); err != nil {
-		t.Fatal(err)
-	}
+	switchToWS(t, tt)
 	if err := tt.Click("Headers"); err != nil {
 		t.Fatal(err)
 	}
@@ -326,9 +347,7 @@ func TestFirstRunCreatesDefaultWorkspace(t *testing.T) {
 
 func TestNewRequestAutosavesAndReloads(t *testing.T) {
 	app, tt := newEmptyTestApp(t)
-	if err := tt.Click("新建请求"); err != nil {
-		t.Fatal(err)
-	}
+	newHTTPRequest(t, tt)
 	tt.Frame()
 	req := app.httpActive.Peek()
 	if req == nil {
@@ -442,11 +461,19 @@ func TestContextMenusOfferNodeActions(t *testing.T) {
 	tt.CloseMenu()
 }
 
-func TestNewCollectionFolderAndRename(t *testing.T) {
-	app, tt := newEmptyTestApp(t)
-	if err := tt.Click("新建集合"); err != nil {
+func newCollection(t *testing.T, tt *ui.Tester) {
+	t.Helper()
+	if err := tt.Click("新建"); err != nil {
 		t.Fatal(err)
 	}
+	if err := tt.ChooseMenuItem("新建集合"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestNewCollectionFolderAndRename(t *testing.T) {
+	app, tt := newEmptyTestApp(t)
+	newCollection(t, tt)
 	if got := len(app.collections); got != 2 {
 		t.Fatalf("collections = %d, want 2", got)
 	}
@@ -636,13 +663,9 @@ func TestDeleteRequestFromContextMenu(t *testing.T) {
 
 func TestDeleteCollectionAndLastCollectionGuard(t *testing.T) {
 	app, tt := newEmptyTestApp(t)
-	if err := tt.Click("新建集合"); err != nil {
-		t.Fatal(err)
-	}
+	newCollection(t, tt)
 	collection := app.collections[1]
-	if err := tt.Click("新建请求"); err != nil {
-		t.Fatal(err)
-	}
+	newHTTPRequest(t, tt)
 	req := app.httpActive.Peek()
 	if req == nil {
 		t.Fatal("request was not created in the new collection")

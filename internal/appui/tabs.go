@@ -1,7 +1,6 @@
 package appui
 
 import (
-	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -12,8 +11,17 @@ func (a *App) topBar() {
 				a.tabStrip()
 			})
 		})
-		a.modeSwitch()
 	})
+}
+
+// newItemMenu fills the shared menu opened by the tab-bar and sidebar plus
+// buttons. New request modes are listed first so a future protocol such as
+// gRPC can be added here without changing either button.
+func (a *App) newItemMenu(menu *ui.Menu) {
+	menu.Item("新建 HTTP 请求").OnClick(func() { a.newRequest(modeHTTP) })
+	menu.Item("新建 WS 连接").OnClick(func() { a.newRequest(modeWS) })
+	menu.Separator()
+	menu.Item("新建集合").OnClick(func() { a.addCollection() })
 }
 
 func (a *App) tabStrip() {
@@ -37,18 +45,10 @@ func (a *App) tabStrip() {
 				})
 			})
 		})
-		ui.Button("+").Label("新建请求").
-			Tooltip(shortcutTooltip("标签条 +：新建请求（左栏 +：新建集合）", ui.Cmd, ui.KeyN)).
-			OnClick(func() { a.newRequest(mode) }).Style(newTabButtonStyle)
+		ui.Button("+").Label("新建").
+			Tooltip(shortcutTooltip("新建 HTTP 请求 / WS 连接 / 集合", ui.Cmd, ui.KeyN)).
+			Style(newTabButtonStyle).
+			Menu(a.newItemMenu)
 		ui.Spacer()
 	})
-}
-
-func (a *App) modeSwitch() {
-	switchControl := ui.Segmented(a.mode, "HTTP", "WS")
-	switchControl.Label("请求模式")
-	activeStyle := s.Checked(s.Background(accentTint), s.TextColor(accentStrong), s.FontWeight(s.Semibold))
-	switchControl.Choice(0).Label("HTTP 模式").Style(activeStyle)
-	switchControl.Choice(1).Label("WS 模式").Style(activeStyle)
-	switchControl.Style(modeSwitchStyle)
 }

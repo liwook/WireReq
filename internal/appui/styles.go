@@ -33,10 +33,17 @@ var (
 	)
 	brandNameStyle = s.Of(s.FontSize(17), s.FontWeight(s.Bold))
 
-	sidebarTabsRowStyle = s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(4))
-	sidebarTabsStyle    = s.Of(s.Grow(1), s.NoShrink(false), s.Gap(2))
-	importButtonStyle   = s.Of(s.Padding(3, 9), s.Height(28), s.FontSize(12), s.NoShrink(true))
-	searchStyle         = s.Of(s.Width(s.Fill))
+	sidebarTabsRowStyle   = s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(4))
+	sidebarTabsStyle      = s.Of(s.Grow(1), s.NoShrink(false), s.Gap(2))
+	importButtonStyle     = s.Of(s.Padding(3, 9), s.Height(28), s.FontSize(12), s.NoShrink(true))
+	searchRowStyle        = s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(6))
+	searchStyle           = s.Of(s.Width(s.Fill))
+	sidebarNewButtonStyle = s.Of(
+		s.Width(28), s.Height(28), s.Padding(0), s.Radius(6),
+		s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true),
+		s.Background(accentTint), s.TextColor(accentStrong),
+		s.Hover(s.Background(accentBorder)),
+	)
 
 	sidebarPanelStyle = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0))
 
@@ -98,7 +105,6 @@ var (
 		s.TextColor(s.Palette.TextMuted),
 		s.Hover(s.Background(s.Palette.SurfaceHover)),
 	)
-	modeSwitchStyle = s.Of(s.NoShrink(true), s.Height(32))
 
 	workbenchContentStyle = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0))
 	httpWorkspaceStyle    = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background))

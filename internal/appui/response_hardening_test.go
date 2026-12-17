@@ -22,9 +22,7 @@ func TestResponseTruncationUI(t *testing.T) {
 
 	app, tt := newEmptyTestApp(t)
 	app.httpClient = httpengine.New(httpengine.Options{UserAgent: "WireReq", MaxResponseBytes: 8})
-	if err := tt.Click("新建请求"); err != nil {
-		t.Fatal(err)
-	}
+	newHTTPRequest(t, tt)
 	req := app.httpActive.Peek()
 	req.url.Set(server.URL)
 	tt.Frame()
@@ -72,9 +70,7 @@ func TestBinaryResponsePreview(t *testing.T) {
 	t.Cleanup(server.Close)
 
 	app, tt := newEmptyTestApp(t)
-	if err := tt.Click("新建请求"); err != nil {
-		t.Fatal(err)
-	}
+	newHTTPRequest(t, tt)
 	req := app.httpActive.Peek()
 	req.url.Set(server.URL)
 	tt.Frame()

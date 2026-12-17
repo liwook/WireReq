@@ -46,9 +46,7 @@ func TestSaveCurrentResponseAsVariant(t *testing.T) {
 	t.Cleanup(server.Close)
 
 	app, tt := newEmptyTestApp(t)
-	if err := tt.Click("新建请求"); err != nil {
-		t.Fatal(err)
-	}
+	newHTTPRequest(t, tt)
 	req := app.httpActive.Peek()
 	if req == nil {
 		t.Fatal("new request was not opened")

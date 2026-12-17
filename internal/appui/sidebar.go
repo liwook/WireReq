@@ -11,15 +11,21 @@ import (
 func (a *App) sidebar() {
 	ui.Column().Style(sidebarStyle).Children(func() {
 		a.sidebarBrand()
-		ui.SearchField(a.query).
-			Placeholder(func() string {
-				if a.sidebarTab.Get() == sidebarHistory {
-					return "搜索历史"
-				}
-				return "搜索集合和请求"
-			}).
-			Label("搜索").
-			Style(searchStyle)
+		ui.Row().Style(searchRowStyle).Children(func() {
+			ui.SearchField(a.query).
+				Placeholder(func() string {
+					if a.sidebarTab.Get() == sidebarHistory {
+						return "搜索历史"
+					}
+					return "搜索集合和请求"
+				}).
+				Label("搜索").
+				Style(searchStyle, s.Grow(1), s.MinWidth(0))
+			ui.Button("+").Label("新建").
+				Tooltip(shortcutTooltip("新建 HTTP 请求 / WS 连接 / 集合", ui.Cmd, ui.KeyN)).
+				Style(sidebarNewButtonStyle).
+				Menu(a.newItemMenu)
+		})
 
 		ui.Row().Style(sidebarTabsRowStyle).Children(func() {
 			sidebarTabs := ui.Tabs(a.sidebarTab, "集合", "历史")
@@ -27,10 +33,6 @@ func (a *App) sidebar() {
 			sidebarTabs.Style(sidebarTabsStyle)
 			sidebarTabs.Choice(0).Tooltip(shortcutTooltip("集合", ui.Cmd, ui.Key1))
 			sidebarTabs.Choice(1).Tooltip(shortcutTooltip("历史", ui.Cmd, ui.Key2))
-			ui.Button("+").Label("新建集合").Tooltip("左栏 +：新建集合（标签条 +：新建请求）").
-				OnClick(func() { a.addCollection() }).
-				Style(importButtonStyle).
-				Hidden(func() bool { return a.sidebarTab.Get() != sidebarCollections })
 			ui.Button("导入集合").Label("导入集合").
 				Tooltip(shortcutTooltip("从 OpenAPI 或 Postman 文件或 URL 导入集合", ui.Cmd, ui.KeyI)).
 				OnClick(func() { a.openImportDialog() }).
