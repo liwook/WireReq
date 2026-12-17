@@ -10,6 +10,7 @@ func kvPanel(list *kvList) ui.Element {
 	el.Children(func() {
 		ui.Box().Style(kvTableStyle).Children(func() {
 			ui.Row().Style(kvHeaderStyle).Children(func() {
+				ui.Box().Style(kvDotCellStyle)
 				ui.Box().Style(kvCheckCellStyle)
 				ui.Text("Key").Style(kvHeaderTextStyle).Style(s.Grow(1), s.MinWidth(0), s.Padding(0, 8))
 				ui.Text("Value").Style(kvHeaderTextStyle).Style(s.Grow(1.5), s.MinWidth(0), s.Padding(0, 8))
@@ -37,8 +38,10 @@ func kvRowView(list *kvList, row *kvRow) {
 			return s.Opacity(0.7)
 		})).
 		Children(func() {
-			ui.Box().Style(kvCheckCellStyle).Children(func() {
+			ui.Box().Style(kvDotCellStyle).Children(func() {
 				ui.Box().Style(kvActiveDotStyle)
+			})
+			ui.Box().Style(kvCheckCellStyle).Children(func() {
 				ui.Checkbox(row.enabled, "").Label("启用这一行").Tooltip("启用或停用这一行").
 					Style(s.Gap(0), s.Width(18), s.Height(18), s.NoShrink(true))
 			})
