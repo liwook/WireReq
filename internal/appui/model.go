@@ -238,7 +238,6 @@ type responseVariant struct {
 	formattedEd     *editor.State
 	formatTried     bool
 	formatKindCache string
-	asyncStarted    map[string]bool
 	asyncLaunched   map[string]bool
 	canPreviewImage bool
 	showHex         *ui.Signal[bool]
@@ -396,13 +395,8 @@ func (v *responseVariant) formattedEditor(formatted bool) *editor.State {
 		v.formatKindCache = kind
 		v.formattedEd = nil
 		if len(v.body) > asyncFormatThresholdBytes {
-			if v.formatBusy != nil && !v.asyncStarted[kind] {
-				if v.asyncStarted == nil {
-					v.asyncStarted = map[string]bool{}
-				}
-				v.asyncStarted[kind] = true
-				v.formatBusy.Set(true)
-			}
+			// The UI layer marks the busy state and starts the background job
+			// from an effect; writing a signal here would be a view-body write.
 		} else if formatted, ok := formatBodyByKind(v.body, kind); ok {
 			v.formattedEd = newFormattedEditor(formatted, kind)
 		}

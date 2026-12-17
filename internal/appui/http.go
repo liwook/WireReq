@@ -456,11 +456,10 @@ func (a *App) formatButton(v *responseVariant) {
 	})
 }
 
-func startAsyncFormat(v *responseVariant) {
-	if v == nil || v.formatBusy == nil || !v.formatBusy.Peek() {
+func startAsyncFormat(v *responseVariant, kind string) {
+	if v == nil || v.formatBusy == nil {
 		return
 	}
-	kind := v.effectiveFormat()
 	if v.asyncLaunched[kind] {
 		return
 	}
@@ -468,6 +467,7 @@ func startAsyncFormat(v *responseVariant) {
 		v.asyncLaunched = map[string]bool{}
 	}
 	v.asyncLaunched[kind] = true
+	v.formatBusy.Set(true)
 	body := v.body
 	ctx := ui.Current()
 	go func() {
@@ -556,6 +556,26 @@ func (a *App) responseBodyPanel(v *responseVariant) ui.Element {
 				ui.Text("响应内容超过上限，已截断显示。").Style(responseBodyBannerTextStyle)
 			})
 		}
+		ui.Watch(func() string {
+			kind := ""
+			if v.formatKind != nil {
+				kind = v.formatKind.Get()
+			}
+			formatted := false
+			if v.jsonFormatted != nil {
+				formatted = v.jsonFormatted.Get()
+			}
+			return kind + "|" + fmt.Sprintf("%t", formatted)
+		}, func(_, _ string) {
+			kind := ""
+			if v.formatKind != nil {
+				kind = v.formatKind.Peek()
+			}
+			formatted := v.jsonFormatted != nil && v.jsonFormatted.Peek()
+			if formatted && len(v.body) > asyncFormatThresholdBytes {
+				startAsyncFormat(v, kind)
+			}
+		})
 		ui.Box().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0)).Children(func() {
 			ui.DynamicOn(func() string {
 				kind := ""
@@ -574,7 +594,6 @@ func (a *App) responseBodyPanel(v *responseVariant) ui.Element {
 			}, func(_ string) {
 				busy := v.formatBusy != nil && v.formatBusy.Peek()
 				if busy {
-					startAsyncFormat(v)
 					ui.Box().Style(responseBodyBannerStyle).Children(func() {
 						ui.Text("响应较大，正在后台格式化，当前显示原文。").Style(responseBodyBannerTextStyle)
 					})
