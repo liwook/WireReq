@@ -11,6 +11,7 @@ import (
 	"github.com/liwook/WireReq/internal/logging"
 	"github.com/liwook/WireReq/internal/secrets"
 	"github.com/liwook/WireReq/internal/store"
+	"github.com/liwook/WireReq/internal/updatecheck"
 	"github.com/liwook/WireReq/internal/workspace"
 	"github.com/liwook/WireReq/internal/wsengine"
 )
@@ -84,6 +85,8 @@ type App struct {
 	importSummary  *ui.Signal[string]
 	importWarnings *ui.Signal[string]
 	shortcutsOpen  *ui.Signal[bool]
+	updateInfo     *ui.Signal[*updatecheck.Release]
+	updateOpen     *ui.Signal[bool]
 
 	httpTabs     *ui.Signal[[]*request]
 	httpSelected *ui.Signal[int]
@@ -200,6 +203,8 @@ func New(opts Options) (*App, error) {
 		importSummary:   ui.NewSignal(""),
 		importWarnings:  ui.NewSignal(""),
 		shortcutsOpen:   ui.NewSignal(false),
+		updateInfo:      ui.NewSignal[*updatecheck.Release](nil),
+		updateOpen:      ui.NewSignal(false),
 	}
 	a.indexTree()
 
@@ -424,6 +429,7 @@ func (a *App) View() {
 	a.installWatchers()
 	a.installAutosave()
 	a.installSecretNotice()
+	a.installUpdateCheck()
 	ui.OnCleanup(func() {
 		a.flushPendingAuthSecrets()
 		a.flushPendingEnvSecrets()
@@ -443,6 +449,7 @@ func (a *App) View() {
 	a.environmentDeleteDialog()
 	a.importDialog()
 	a.shortcutsDialog()
+	a.updateDialog()
 }
 
 func (a *App) installWatchers() {
