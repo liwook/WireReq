@@ -410,13 +410,14 @@ func (v *responseVariant) formattedEditor(formatted bool) *editor.State {
 // setFormattedEditor applies a background formatting result. Call on the UI
 // thread. It ignores results for a kind that is no longer selected.
 func (v *responseVariant) setFormattedEditor(body, kind string, ok bool) {
-	if v == nil || v.formatKindCache != kind {
+	if v == nil {
 		return
 	}
-	if ok {
+	if ok && v.effectiveFormat() == kind {
 		v.formattedEd = newFormattedEditor(body, kind)
+		v.formatKindCache = kind
+		v.formatTried = true
 	}
-	v.formatTried = true
 	if v.formatBusy != nil {
 		v.formatBusy.Set(false)
 	}

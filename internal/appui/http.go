@@ -49,7 +49,7 @@ func (a *App) httpMain(req *request) {
 	ui.SplitVertical(a.requestHeight,
 		func() { a.httpRequest(req) },
 		func() { a.httpResponse(req) },
-	).Limits(ui.SplitLimits{FirstMin: 260, FirstMax: 520, SecondMin: 220}).
+	).Limits(ui.SplitLimits{FirstMin: 220, FirstMax: 520, SecondMin: 220}).
 		Reset(requestHeightDefault).
 		Style(s.Width(s.Fill), s.Height(s.Fill))
 }
@@ -567,9 +567,9 @@ func (a *App) responseBodyPanel(v *responseVariant) ui.Element {
 			}
 			return kind + "|" + fmt.Sprintf("%t", formatted)
 		}, func(_, _ string) {
-			kind := ""
-			if v.formatKind != nil {
-				kind = v.formatKind.Peek()
+			kind := v.effectiveFormat()
+			if kind == "text" {
+				return
 			}
 			formatted := v.jsonFormatted != nil && v.jsonFormatted.Peek()
 			if formatted && len(v.body) > asyncFormatThresholdBytes {

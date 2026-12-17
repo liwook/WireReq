@@ -20,7 +20,7 @@ const (
 	sidebarCollections = 0
 	sidebarHistory     = 1
 
-	requestHeightDefault = 356
+	requestHeightDefault = 300
 	sidebarWidthDefault  = 264
 )
 
@@ -85,6 +85,7 @@ type App struct {
 	importSummary  *ui.Signal[string]
 	importWarnings *ui.Signal[string]
 	shortcutsOpen  *ui.Signal[bool]
+	aboutOpen      *ui.Signal[bool]
 	updateInfo     *ui.Signal[*updatecheck.Release]
 	updateOpen     *ui.Signal[bool]
 
@@ -203,6 +204,7 @@ func New(opts Options) (*App, error) {
 		importSummary:   ui.NewSignal(""),
 		importWarnings:  ui.NewSignal(""),
 		shortcutsOpen:   ui.NewSignal(false),
+		aboutOpen:       ui.NewSignal(false),
 		updateInfo:      ui.NewSignal[*updatecheck.Release](nil),
 		updateOpen:      ui.NewSignal(false),
 	}
@@ -449,6 +451,7 @@ func (a *App) View() {
 	a.environmentDeleteDialog()
 	a.importDialog()
 	a.shortcutsDialog()
+	a.aboutDialog()
 	a.updateDialog()
 }
 

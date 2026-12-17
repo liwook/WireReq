@@ -25,6 +25,8 @@ func (a *App) settingsButton() {
 		menu.MaxWidth(280)
 		menu.Item("快捷键说明").Icon(keyboardMenuIcon).
 			OnClick(func() { a.shortcutsOpen.Set(true) })
+		menu.Item("关于 WireReq").Icon(infoMenuIcon).
+			OnClick(func() { a.aboutOpen.Set(true) })
 		menu.Separator()
 		menu.Item("导入集合").Icon(importMenuIcon).Shortcut(ui.Cmd, ui.KeyI).
 			OnClick(func() { a.openImportDialog() })

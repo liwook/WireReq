@@ -20,19 +20,35 @@ func (a *App) installUpdateCheck() {
 		return
 	}
 	ctx := ui.Current()
-	ctx.After(updateCheckDelay, func() {
-		go func() {
-			release, err := updatecheck.Fetch(context.Background(), nil)
-			if err != nil || release == nil || !updatecheck.Newer(mygo.App.Version(), release.Version) {
-				return
+	ctx.After(updateCheckDelay, func() { a.checkForUpdate(ctx, false) })
+}
+
+// checkForUpdate fetches the latest release and shows the dialog when a newer
+// version exists. When notify is true (startup check) a system notification is
+// sent as well.
+func (a *App) checkForUpdate(ctx *ui.Context, notify bool) {
+	go func() {
+		release, err := updatecheck.Fetch(context.Background(), nil)
+		if err != nil || release == nil {
+			if !notify {
+				ctx.Post(func() { a.notice.Set("检查更新失败，请稍后重试。") })
 			}
-			ctx.Post(func() {
-				a.updateInfo.Set(release)
-				a.updateOpen.Set(true)
+			return
+		}
+		if !updatecheck.Newer(mygo.App.Version(), release.Version) {
+			if !notify {
+				ctx.Post(func() { a.notice.Set("当前已是最新版本。") })
+			}
+			return
+		}
+		ctx.Post(func() {
+			a.updateInfo.Set(release)
+			a.updateOpen.Set(true)
+			if notify {
 				notifyUpdate(release.Version)
-			})
-		}()
-	})
+			}
+		})
+	}()
 }
 
 const updateNotificationID = "wirereq-update"
@@ -45,6 +61,39 @@ func notifyUpdate(version string) {
 		Body:     "点击查看更新说明并下载。",
 	})
 	_ = n.Show()
+}
+
+var (
+	aboutDialogStyle = s.Of(s.Width(400), s.Gap(10))
+	aboutBrandStyle  = s.Of(s.FontSize(20), s.FontWeight(s.Bold), s.TextColor(accentStrong))
+)
+
+// aboutDialog shows the app version and a manual update check. The startup
+// check is silent; here the user gets a notice for "already up to date".
+func (a *App) aboutDialog() {
+	ui.Dialog(a.aboutOpen, func(_ ui.Element) {
+		ui.Column().Style(aboutDialogStyle).Children(func() {
+			ui.Text("WireReq").Style(aboutBrandStyle)
+			version := strings.TrimSpace(mygo.App.Version())
+			if version == "" {
+				version = "开发版本"
+			}
+			ui.Text("版本 v" + version).Style(paramsHintStyle)
+			ui.Text("本地优先的 HTTP / WebSocket 桌面客户端。").Style(paramsHintStyle)
+			ui.Row().Style(bodyToolbarStyle).Children(func() {
+				ui.Spacer()
+				ui.Button("关闭").Label("关闭关于").
+					OnClick(func() { a.aboutOpen.Set(false) }).
+					Style(responseLiveButtonStyle)
+				ui.Button("检查更新").Label("检查更新").
+					OnClick(func() {
+						a.aboutOpen.Set(false)
+						a.checkForUpdate(ui.Current(), false)
+					}).
+					Style(s.Height(28), s.Padding(4, 12), s.NoShrink(true))
+			})
+		})
+	})
 }
 
 var (

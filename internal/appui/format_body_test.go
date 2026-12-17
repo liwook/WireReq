@@ -3,6 +3,8 @@ package appui
 import (
 	"strings"
 	"testing"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestFormatBodyByKind(t *testing.T) {
@@ -32,5 +34,32 @@ func TestFormatBodyByKind(t *testing.T) {
 func TestFormatHTMLMalformedFallsBack(t *testing.T) {
 	if _, ok := formatBodyByKind("just plain text", "html"); ok {
 		t.Fatal("plain text should not be reported as formatted HTML")
+	}
+}
+
+func TestTextResponseNeedsNoBackgroundFormat(t *testing.T) {
+	v := &responseVariant{
+		contentType: "text/plain",
+		body:        strings.Repeat("x", asyncFormatThresholdBytes+1),
+		formatKind:  ui.NewSignal("auto"),
+		formatBusy:  ui.NewSignal(false),
+	}
+	if got := v.effectiveFormat(); got != "text" {
+		t.Fatalf("effective format = %q, want text", got)
+	}
+	if v.formatBusy.Peek() {
+		t.Fatal("text response must not enter the formatting busy state")
+	}
+}
+
+func TestSetFormattedEditorClearsBusyOnFailure(t *testing.T) {
+	v := &responseVariant{
+		contentType: "application/json",
+		formatKind:  ui.NewSignal("json"),
+		formatBusy:  ui.NewSignal(true),
+	}
+	v.setFormattedEditor("", "json", false)
+	if v.formatBusy.Peek() {
+		t.Fatal("busy state was not cleared when formatting failed")
 	}
 }
