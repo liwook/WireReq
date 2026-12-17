@@ -469,7 +469,34 @@ func (a *App) closeTab(mode, index int) {
 	if index < 0 || index >= len(list) {
 		return
 	}
+	req := list[index]
 	tabs.Set(slices.Delete(slices.Clone(list), index, index+1))
+	if req != nil && req.ephemeral {
+		a.releaseEphemeral(req)
+	}
+}
+
+// releaseEphemeral cancels in-flight work and removes credentials a history
+// tab may have written under its temporary ID.
+func (a *App) releaseEphemeral(req *request) {
+	if req.authTimer != nil {
+		req.authTimer()
+		req.authTimer = nil
+	}
+	if req.cancel != nil {
+		req.cancel()
+		req.cancel = nil
+	}
+	if req.wsConn != nil || req.wsState.Peek() != wsDisconnected {
+		a.disconnectWebSocket(req)
+	}
+	if req.wsCancel != nil {
+		req.wsCancel()
+		req.wsCancel = nil
+	}
+	for _, field := range []string{secrets.AuthTokenField, secrets.AuthPasswordField, secrets.AuthAPIKeyField} {
+		_ = a.secretStore.Delete(secrets.AuthKey(req.id, field))
+	}
 }
 
 func (a *App) activeKey() string {

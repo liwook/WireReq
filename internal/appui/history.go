@@ -83,11 +83,13 @@ func (a *App) openHistoryEntry(entry *historyEntry) {
 	if entry == nil {
 		return
 	}
-	if entry.req != nil && a.requests[entry.req.id] == entry.req {
-		a.openRequest(entry.req)
+	if entry.req == nil || a.requests[entry.req.id] != entry.req {
+		a.notice.Set("这条历史记录对应的请求已不存在。")
 		return
 	}
-	a.notice.Set("这条历史记录对应的请求已不存在。")
+	clone := entry.req.cloneForEphemeral()
+	clone.name.Set(entry.Name)
+	a.openRequest(clone)
 }
 
 func formatHistoryTime(at time.Time) string {

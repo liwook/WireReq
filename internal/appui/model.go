@@ -387,9 +387,10 @@ func languageForContentType(contentType string) *editor.Language {
 }
 
 type request struct {
-	id   string
-	kind int
-	name *ui.Signal[string]
+	id        string
+	kind      int
+	name      *ui.Signal[string]
+	ephemeral bool
 
 	method  *ui.Signal[string]
 	url     *ui.Signal[string]
@@ -553,6 +554,31 @@ func (r *request) toWorkspace() workspace.Request {
 		out.ResponseVariants = append(out.ResponseVariants, variant.toWorkspace())
 	}
 	return out
+}
+
+// cloneForEphemeral builds an independent copy for a history tab. It carries
+// the current runtime values (including plain auth values) so the copy can be
+// resent, but it is never persisted or registered in the workspace tree.
+func (r *request) cloneForEphemeral() *request {
+	model := r.toWorkspace()
+	model.ID = workspace.NewID("history-tab")
+	model.Name = r.name.Peek() + "（历史）"
+	model.ResponseVariants = nil
+	model.Auth = workspace.Auth{Type: r.toWorkspaceAuth().Type}
+	switch r.authType.Peek() {
+	case authBearer:
+		model.Auth.Token = workspace.SensitiveValue{Value: r.authToken.Peek()}
+	case authBasic:
+		model.Auth.Username = r.authUsername.Peek()
+		model.Auth.Password = workspace.SensitiveValue{Value: r.authPassword.Peek()}
+	case authAPIKey:
+		model.Auth.APIKeyName = r.authAPIKeyName.Peek()
+		model.Auth.APIKeyValue = workspace.SensitiveValue{Value: r.authAPIKeyValue.Peek()}
+		model.Auth.APIKeyIn = apiKeyLocationToWorkspace(r.authAPIKeyIn.Peek())
+	}
+	clone := requestFromModel(model)
+	clone.ephemeral = true
+	return clone
 }
 
 func newEmptyRequest(kind int) *request {

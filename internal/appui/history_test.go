@@ -12,7 +12,41 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/liwook/WireReq/internal/httpengine"
+	"github.com/liwook/WireReq/internal/workspace"
 )
+
+func TestHistoryOpensEphemeralClone(t *testing.T) {
+	app, _ := newTestApp(t)
+	original := app.requests[testLoginID]
+	original.url.Set("https://example.com/changed")
+	entry := &historyEntry{
+		HistoryEntry: workspace.HistoryEntry{
+			ID: "h1", RequestID: testLoginID, Name: "登录（历史）",
+			Method: "POST", URL: "https://example.com/original", Status: 200,
+		},
+		req: original,
+	}
+
+	app.openHistoryEntry(entry)
+	clone := app.httpActive.Peek()
+	if clone == nil || clone == original {
+		t.Fatal("history did not open an independent clone")
+	}
+	if !clone.ephemeral || app.requests[clone.id] != nil {
+		t.Fatal("history tab must be ephemeral and outside the workspace")
+	}
+	if clone.id == original.id || clone.url.Peek() != "https://example.com/changed" {
+		t.Fatalf("clone id/url = %q/%q", clone.id, clone.url.Peek())
+	}
+	if original.url.Peek() != "https://example.com/changed" {
+		t.Fatal("opening history modified the original request")
+	}
+	countBefore := len(app.httpTabs.Peek())
+	app.closeTab(modeHTTP, app.httpSelected.Peek())
+	if len(app.httpTabs.Peek()) != countBefore-1 {
+		t.Fatal("closing the history tab did not remove it")
+	}
+}
 
 func TestHistoryRecordsSentRequestsAndPersists(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -96,8 +130,8 @@ func TestHistoryRecordsSentRequestsAndPersists(t *testing.T) {
 	if err := tt.Click("POST 登录 202"); err != nil {
 		t.Fatal(err)
 	}
-	if got := app.httpActive.Peek(); got == nil || got.id != testLoginID {
-		t.Fatalf("history click opened %+v, want the login request", got)
+	if got := app.httpActive.Peek(); got == nil || !got.ephemeral || got.id == testLoginID {
+		t.Fatalf("history click did not open an ephemeral clone: %+v", got)
 	}
 	tt.Frame()
 

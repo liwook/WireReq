@@ -8,6 +8,9 @@ import (
 )
 
 func canSaveCurrentResponse(req *request) bool {
+	if req == nil || req.ephemeral {
+		return false
+	}
 	state := responseState(req)
 	return state.view == responseLiveView && state.live != nil && !state.live.binary
 }
