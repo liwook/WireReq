@@ -61,6 +61,27 @@ func newHTTPRequest(t *testing.T, tt *ui.Tester) {
 	}
 }
 
+func TestClickTreeRowTogglesFolder(t *testing.T) {
+	app, tt := newTestAppAt(t, writeTestWorkspace(t, testWorkspaceData()), false)
+	if app.treeExpanded.PeekHas("folder-users") {
+		t.Fatal("folder should start collapsed")
+	}
+	if err := tt.Click("用户模块"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !app.treeExpanded.PeekHas("folder-users") {
+		t.Fatal("clicking the folder row did not expand it")
+	}
+	if err := tt.Click("用户模块"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if app.treeExpanded.PeekHas("folder-users") {
+		t.Fatal("clicking the folder row again did not collapse it")
+	}
+}
+
 func TestStartupDoesNotExpandEveryCollection(t *testing.T) {
 	app, _ := newTestAppAt(t, writeTestWorkspace(t, testWorkspaceData()), false)
 	if !app.treeExpanded.PeekHas("collection-sample") {

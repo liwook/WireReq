@@ -81,6 +81,9 @@ func (a *App) collectionTree() {
 		func(n *treeNode, treeRow ui.TreeRow) {
 			rowElement := treeRow.Element()
 			rowElement.Label(n.name)
+			if treeRow.HasChildren() {
+				rowElement.OnClick(func() { treeRow.Toggle() })
+			}
 			rowElement.Draw(func(p *ui.Painter, box ui.Rect) {
 				if treeRow.Selected() {
 					p.Fill(ui.Rect{X: box.X, Y: box.Y + 3, W: 3, H: box.H - 6}, accentStrong, 1.5)

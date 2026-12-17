@@ -58,11 +58,11 @@ func main() {
 		}
 		window = mygo.NewWindow(mygo.WindowOptions{
 			Title:     "WireReq",
-			Width:     1440,
-			Height:    900,
-			MinWidth:  1120,
-			MinHeight: 720,
-			StateKey:  "main",
+			Width:     1280,
+			Height:    800,
+			MinWidth:  1024,
+			MinHeight: 680,
+			StateKey:  "main-v2",
 			Content:   ui.View(app.View),
 		})
 	})
