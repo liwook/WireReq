@@ -148,13 +148,19 @@ var (
 	kvScrollStyle = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0))
 	kvInputStyle  = s.Of(
 		s.Height(36), s.MinHeight(36), s.MinWidth(0),
-		s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Transparent), s.Radius(4),
+		s.Background(s.Palette.Background),
+		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border),
 		s.Padding(6, 8),
 		s.TextColor(bodyTextColor),
-		s.Focused(s.BorderColor(accentBorder), s.Background(accentTint)),
+		s.Focused(s.BorderColor(accentStrong), s.Background(accentTint)),
 	)
-	kvHeaderTextStyle   = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.NoWrap(true))
-	kvCheckCellStyle    = s.Of(s.Width(32), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center))
+	kvHeaderTextStyle = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.NoWrap(true))
+	kvCheckCellStyle  = s.Of(s.Width(32), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center))
+	kvActiveDotStyle  = s.Of(
+		s.Width(7), s.Height(7), s.Radius(4), s.NoShrink(true),
+		s.Background(s.Transparent),
+		s.GroupFocusWithin(s.Background(accentStrong)),
+	)
 	kvActionCellStyle   = s.Of(s.Width(76), s.NoShrink(true), s.Align(s.Center), s.Justify(s.End), s.Padding(0, 6, 0, 0))
 	kvDeleteButtonStyle = s.Of(
 		s.Width(28), s.Height(28), s.Padding(0), s.Radius(4),

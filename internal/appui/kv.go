@@ -29,7 +29,7 @@ func kvPanel(list *kvList) ui.Element {
 }
 
 func kvRowView(list *kvList, row *kvRow) {
-	ui.Row().Style(kvRowStyle).
+	ui.Row().Style(kvRowStyle).Group().
 		Style(s.Dynamic(func() s.Attr {
 			if row.enabled.Get() {
 				return s.Attr{}
@@ -38,6 +38,7 @@ func kvRowView(list *kvList, row *kvRow) {
 		})).
 		Children(func() {
 			ui.Box().Style(kvCheckCellStyle).Children(func() {
+				ui.Box().Style(kvActiveDotStyle)
 				ui.Checkbox(row.enabled, "").Label("启用这一行").Tooltip("启用或停用这一行").
 					Style(s.Gap(0), s.Width(18), s.Height(18), s.NoShrink(true))
 			})
