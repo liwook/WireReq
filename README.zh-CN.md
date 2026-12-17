@@ -11,14 +11,14 @@ WireReq 是一个用 Go 编写、基于 [MyGo](https://github.com/egoist/mygo) �
 
 | HTTP 请求                                            | 鉴权                                          |
 | ---------------------------------------------------- | --------------------------------------------- |
-| ![WireReq HTTP 工作区](docs/screenshots/m2-http.png) | ![API Key 鉴权](docs/screenshots/m2-auth.png) |
+| ![WireReq HTTP 工作区](docs/screenshots/m2-http.png) | ![Bearer Token 鉴权](docs/screenshots/m2-auth.png) |
 
 
 | 环境管理                                         | 请求历史                                             |
 | ------------------------------------------------ | ---------------------------------------------------- |
 | ![WireReq 环境管理](docs/screenshots/m2-env.png) | ![WireReq 历史记录](docs/screenshots/m2-history.png) |
 
-已连接的 WebSocket 工作区：
+WebSocket 工作区：
 
 ![WireReq WebSocket 工作区](docs/screenshots/m3-ws.png)
 

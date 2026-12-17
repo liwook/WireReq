@@ -11,14 +11,14 @@ WireReq is a native desktop API client for HTTP and WebSocket, written in Go and
 
 | HTTP requests                                           | Authentication                                          |
 | ------------------------------------------------------- | ------------------------------------------------------- |
-| ![WireReq HTTP workspace](docs/screenshots/m2-http.png) | ![API key authentication](docs/screenshots/m2-auth.png) |
+| ![WireReq HTTP workspace](docs/screenshots/m2-http.png) | ![Bearer token authentication](docs/screenshots/m2-auth.png) |
 
 
 | Environment manager                                         | Request history                                     |
 | ----------------------------------------------------------- | --------------------------------------------------- |
 | ![WireReq environment manager](docs/screenshots/m2-env.png) | ![WireReq history](docs/screenshots/m2-history.png) |
 
-The WebSocket workspace with a connected session:
+The WebSocket workspace:
 
 ![WireReq WebSocket workspace](docs/screenshots/m3-ws.png)
 
