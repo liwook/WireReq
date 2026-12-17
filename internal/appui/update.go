@@ -20,25 +20,16 @@ func (a *App) installUpdateCheck() {
 		return
 	}
 	ctx := ui.Current()
-	ctx.After(updateCheckDelay, func() { a.checkForUpdate(ctx, false) })
+	ctx.After(updateCheckDelay, func() { a.checkForUpdate(ctx, true) })
 }
 
-// checkForUpdate fetches the latest release and shows the dialog when a newer
-// version exists. When notify is true (startup check) a system notification is
-// sent as well.
+// checkForUpdate fetches the latest release and only surfaces anything when a
+// newer version exists. Being up to date, a failed check, or no network all
+// stay silent — the user is not interrupted for the "nothing to do" case.
 func (a *App) checkForUpdate(ctx *ui.Context, notify bool) {
 	go func() {
 		release, err := updatecheck.Fetch(context.Background(), nil)
-		if err != nil || release == nil {
-			if !notify {
-				ctx.Post(func() { a.notice.Set("检查更新失败，请稍后重试。") })
-			}
-			return
-		}
-		if !updatecheck.Newer(mygo.App.Version(), release.Version) {
-			if !notify {
-				ctx.Post(func() { a.notice.Set("当前已是最新版本。") })
-			}
+		if err != nil || release == nil || !updatecheck.Newer(mygo.App.Version(), release.Version) {
 			return
 		}
 		ctx.Post(func() {
