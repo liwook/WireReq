@@ -213,6 +213,8 @@ func multipartKindName(kind string) string {
 	return "文本"
 }
 
+const asyncFormatThresholdBytes = 500 << 10 // 500 KB
+
 type responseVariant struct {
 	id              string
 	name            string
@@ -231,8 +233,13 @@ type responseVariant struct {
 	ed              *editor.State
 	canFormatJSON   bool
 	jsonFormatted   *ui.Signal[bool]
+	formatKind      *ui.Signal[string]
+	formatBusy      *ui.Signal[bool]
 	formattedEd     *editor.State
 	formatTried     bool
+	formatKindCache string
+	asyncStarted    map[string]bool
+	asyncLaunched   map[string]bool
 	canPreviewImage bool
 	showHex         *ui.Signal[bool]
 	imageSource     ui.ImageSource
@@ -277,7 +284,9 @@ func newResponseVariant(v workspace.ResponseVariant) *responseVariant {
 		savedAt:         v.SavedAt,
 		ed:              ed,
 		canFormatJSON:   isJSONResponse(v.ContentType, v.Body),
-		jsonFormatted:   ui.NewSignal(false),
+		jsonFormatted:   ui.NewSignal(true),
+		formatKind:      ui.NewSignal("auto"),
+		formatBusy:      ui.NewSignal(false),
 		canPreviewImage: isImageResponse(v.ContentType),
 		showHex:         ui.NewSignal(false),
 	}
@@ -327,7 +336,9 @@ func newStreamResponseVariant(id string, status int, contentType, finalURL strin
 		headers:       headers,
 		finalURL:      finalURL,
 		live:          true,
-		jsonFormatted: ui.NewSignal(false),
+		jsonFormatted: ui.NewSignal(true),
+		formatKind:    ui.NewSignal("auto"),
+		formatBusy:    ui.NewSignal(false),
 		showHex:       ui.NewSignal(false),
 		ed: &editor.State{
 			Buffer:       buf,
@@ -346,31 +357,85 @@ func (v *responseVariant) appendBody(text string) {
 	v.ed.Buffer.Edit(editor.Edit{Start: v.ed.Buffer.Len(), Text: text})
 }
 
-func (v *responseVariant) formattedEditor(formatted bool) *editor.State {
-	if v == nil {
-		return nil
+// effectiveFormat resolves "auto" to a concrete kind from the content type.
+func (v *responseVariant) effectiveFormat() string {
+	kind := "text"
+	if v.formatKind != nil {
+		kind = v.formatKind.Peek()
 	}
-	if v.ed == nil || !formatted {
+	if kind != "auto" {
+		return kind
+	}
+	ct := strings.ToLower(v.contentType)
+	switch {
+	case strings.Contains(ct, "json"):
+		return "json"
+	case strings.Contains(ct, "html"):
+		return "html"
+	default:
+		return "text"
+	}
+}
+
+// formattedEditor returns the editor to display. Formatting is lazy: the
+// first call for a kind formats synchronously for small bodies and starts a
+// background job for large ones, showing the raw body until it is done.
+func (v *responseVariant) formattedEditor(formatted bool) *editor.State {
+	if v == nil || v.ed == nil || !formatted {
 		return v.ed
 	}
-	if !v.formatTried {
+	kind := v.effectiveFormat()
+	if kind == "text" {
+		return v.ed
+	}
+	if v.formatTried && v.formatKindCache == kind && v.formattedEd != nil {
+		return v.formattedEd
+	}
+	if !v.formatTried || v.formatKindCache != kind {
 		v.formatTried = true
-		if formatted, ok := formatJSONBody(v.body); ok {
-			buf := editor.NewBuffer(formatted)
-			buf.SetLanguage(editor.LanguageNamed("JSON"))
-			v.formattedEd = &editor.State{
-				Buffer:       buf,
-				ReadOnly:     true,
-				SoftWrap:     true,
-				Label:        "响应正文",
-				NoActiveLine: true,
+		v.formatKindCache = kind
+		v.formattedEd = nil
+		if len(v.body) > asyncFormatThresholdBytes {
+			if v.formatBusy != nil && !v.asyncStarted[kind] {
+				if v.asyncStarted == nil {
+					v.asyncStarted = map[string]bool{}
+				}
+				v.asyncStarted[kind] = true
+				v.formatBusy.Set(true)
 			}
+		} else if formatted, ok := formatBodyByKind(v.body, kind); ok {
+			v.formattedEd = newFormattedEditor(formatted, kind)
 		}
 	}
 	if v.formattedEd != nil {
 		return v.formattedEd
 	}
 	return v.ed
+}
+
+// setFormattedEditor applies a background formatting result. Call on the UI
+// thread. It ignores results for a kind that is no longer selected.
+func (v *responseVariant) setFormattedEditor(body, kind string, ok bool) {
+	if v == nil || v.formatKindCache != kind {
+		return
+	}
+	if ok {
+		v.formattedEd = newFormattedEditor(body, kind)
+	}
+	v.formatTried = true
+	if v.formatBusy != nil {
+		v.formatBusy.Set(false)
+	}
+}
+
+func newFormattedEditor(body, kind string) *editor.State {
+	buf := editor.NewBuffer(body)
+	if kind == "json" {
+		buf.SetLanguage(editor.LanguageNamed("JSON"))
+	} else if kind == "html" {
+		buf.SetLanguage(editor.LanguageNamed("HTML"))
+	}
+	return &editor.State{Buffer: buf, ReadOnly: true, SoftWrap: true, Label: "响应正文", NoActiveLine: true}
 }
 
 func languageForContentType(contentType string) *editor.Language {

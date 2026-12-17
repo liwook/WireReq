@@ -399,16 +399,9 @@ func (a *App) responseToolbar(req *request, state responseViewState) {
 				Style(responseLiveButtonStyle)
 			a.variantMenuButton(req)
 			if variant != nil {
-				ui.Show(func() bool { return variant.canFormatJSON && variant.ed != nil }, func() {
-					ui.Button(func() string {
-						if variant.jsonFormatted.Get() {
-							return "原始"
-						}
-						return "格式化"
-					}).Label("切换 JSON 格式化").Tooltip("切换 JSON 格式化显示").
-						OnClick(func() { variant.jsonFormatted.Set(!variant.jsonFormatted.Get()) }).
-						Style(responseLiveButtonStyle)
-				})
+				if variant.ed != nil {
+					a.formatButton(variant)
+				}
 				ui.Show(func() bool { return variant.canPreviewImage && variant.showHex != nil }, func() {
 					ui.Button(func() string {
 						if variant.showHex.Get() {
@@ -429,6 +422,58 @@ func (a *App) responseToolbar(req *request, state responseViewState) {
 			}
 		})
 	})
+}
+
+func (a *App) formatButton(v *responseVariant) {
+	label := func() string {
+		if v.jsonFormatted.Get() {
+			return "格式化"
+		}
+		return "原始"
+	}
+	button := ui.Button(label).Label("响应格式").Tooltip("选择响应正文的显示格式").
+		Style(responseLiveButtonStyle)
+	button.Menu(func(menu *ui.Menu) {
+		kinds := []struct{ label, value string }{
+			{"自动（按 Content-Type）", "auto"},
+			{"JSON", "json"},
+			{"HTML", "html"},
+			{"纯文本", "text"},
+		}
+		for _, k := range kinds {
+			item := k
+			menu.Item(item.label).Radio(v.formatKind.Peek() == item.value).
+				OnClick(func() {
+					v.formatKind.Set(item.value)
+					v.jsonFormatted.Set(true)
+				})
+		}
+		menu.Separator()
+		menu.Item("显示原文").Radio(!v.jsonFormatted.Peek()).
+			OnClick(func() { v.jsonFormatted.Set(false) })
+		menu.Item("显示格式化结果").Radio(v.jsonFormatted.Peek()).
+			OnClick(func() { v.jsonFormatted.Set(true) })
+	})
+}
+
+func startAsyncFormat(v *responseVariant) {
+	if v == nil || v.formatBusy == nil || !v.formatBusy.Peek() {
+		return
+	}
+	kind := v.effectiveFormat()
+	if v.asyncLaunched[kind] {
+		return
+	}
+	if v.asyncLaunched == nil {
+		v.asyncLaunched = map[string]bool{}
+	}
+	v.asyncLaunched[kind] = true
+	body := v.body
+	ctx := ui.Current()
+	go func() {
+		formatted, ok := formatBodyByKind(body, kind)
+		ctx.Post(func() { v.setFormattedEditor(formatted, kind, ok) })
+	}()
 }
 
 func (a *App) responseView(req *request, variant *responseVariant, canShowLive bool) {
@@ -512,7 +557,29 @@ func (a *App) responseBodyPanel(v *responseVariant) ui.Element {
 			})
 		}
 		ui.Box().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0)).Children(func() {
-			ui.DynamicOn(func() bool { return v.jsonFormatted != nil && v.jsonFormatted.Get() }, func(formatted bool) {
+			ui.DynamicOn(func() string {
+				kind := ""
+				if v.formatKind != nil {
+					kind = v.formatKind.Get()
+				}
+				busy := false
+				if v.formatBusy != nil {
+					busy = v.formatBusy.Get()
+				}
+				formatted := false
+				if v.jsonFormatted != nil {
+					formatted = v.jsonFormatted.Get()
+				}
+				return fmt.Sprintf("%s|%t|%t", kind, formatted, busy)
+			}, func(_ string) {
+				busy := v.formatBusy != nil && v.formatBusy.Peek()
+				if busy {
+					startAsyncFormat(v)
+					ui.Box().Style(responseBodyBannerStyle).Children(func() {
+						ui.Text("响应较大，正在后台格式化，当前显示原文。").Style(responseBodyBannerTextStyle)
+					})
+				}
+				formatted := v.jsonFormatted != nil && v.jsonFormatted.Peek()
 				editor.View(v.formattedEditor(formatted)).Style(s.Width(s.Fill), s.Height(s.Fill))
 			})
 		})

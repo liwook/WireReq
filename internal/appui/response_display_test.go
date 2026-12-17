@@ -107,6 +107,39 @@ func TestResponseMetaTextOmitsUnknownContentType(t *testing.T) {
 	}
 }
 
+func TestResponseFormatSelector(t *testing.T) {
+	app, tt := newTestApp(t)
+	login := app.requests[testLoginID]
+	variant := newResponseVariant(workspace.ResponseVariant{
+		ID: "fmt", Name: "格式测试", Status: 200, ContentType: "application/json",
+		Body: `{"a":1}`,
+	})
+	login.showLive.Set(false)
+	login.selected.Set(variant)
+	tt.Frame()
+
+	if err := tt.Click("响应格式"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("HTML"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if got := variant.formatKind.Peek(); got != "html" {
+		t.Fatalf("format kind = %q, want html", got)
+	}
+
+	if err := tt.Click("响应格式"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("显示原文"); err != nil {
+		t.Fatal(err)
+	}
+	if variant.jsonFormatted.Peek() {
+		t.Fatal("raw view was not selected")
+	}
+}
+
 func TestJSONFormatToggleUI(t *testing.T) {
 	app, tt := newTestApp(t)
 	login := app.requests[testLoginID]
@@ -125,11 +158,8 @@ func TestJSONFormatToggleUI(t *testing.T) {
 	}
 	raw := variant.body
 
-	if err := tt.Click("格式化"); err != nil {
-		t.Fatal(err)
-	}
 	if !variant.jsonFormatted.Get() {
-		t.Fatal("JSON format toggle was not enabled")
+		t.Fatal("formatting should be enabled by default")
 	}
 	formatted := variant.formattedEditor(true).Buffer.String()
 	if formatted == raw {
