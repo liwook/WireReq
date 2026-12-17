@@ -47,7 +47,7 @@ var (
 
 	sidebarPanelStyle = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0))
 
-	treeStyle        = s.Of(s.Width(s.Fill), s.Grow(1), s.Height(0))
+	treeStyle        = s.Of(s.Width(s.Fill), s.Grow(1), s.Height(0), s.MinHeight(0))
 	treeRowNameStyle = s.Of(s.FontSize(13))
 
 	envRowStyle = s.Of(
@@ -231,7 +231,7 @@ var (
 		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border),
 	)
 	responseBodyBannerTextStyle = s.Of(s.FontSize(12), s.TextColor(s.Palette.Warning))
-	responseBinaryStyle         = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Padding(14), s.Gap(8))
+	responseBinaryStyle         = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Padding(14), s.Gap(8))
 	responseBinaryTitleStyle    = s.Of(s.FontSize(15), s.FontWeight(s.Semibold))
 	responseBinaryMetaStyle     = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 	responseBinaryHintStyle     = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted))

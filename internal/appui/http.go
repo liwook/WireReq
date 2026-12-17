@@ -596,7 +596,7 @@ func (a *App) responseHeadersPanel(v *responseVariant) ui.Element {
 		for _, line := range redirectInfoLines(v) {
 			ui.Text(line).Style(responseMetaStyle).Style(s.Width(s.Fill))
 		}
-		ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		ui.ScrollView().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0)).Children(func() {
 			for _, header := range v.headers {
 				ui.Row().Style(headerRowStyle).Children(func() {
 					ui.Text(header.Key).Style(headerKeyStyle)

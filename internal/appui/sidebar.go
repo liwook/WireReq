@@ -68,7 +68,7 @@ func (a *App) sidebarBrand() {
 }
 
 func (a *App) collectionPanel() {
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0)).
 		Hidden(func() bool { return a.sidebarTab.Get() != sidebarCollections }).
 		Children(func() {
 			ui.Show(func() bool { return len(a.filteredTree.Get()) > 0 },
@@ -127,7 +127,7 @@ func (a *App) collectionTree() {
 }
 
 func (a *App) historyPanel() {
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0)).
 		Hidden(func() bool { return a.sidebarTab.Get() != sidebarHistory }).
 		Children(func() {
 			ui.Show(func() bool { return len(a.filteredHistory.Get()) > 0 },
