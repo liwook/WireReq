@@ -12,8 +12,12 @@ func kvPanel(list *kvList) ui.Element {
 			ui.Row().Style(kvHeaderStyle).Children(func() {
 				ui.Box().Style(kvDotCellStyle)
 				ui.Box().Style(kvCheckCellStyle)
-				ui.Text("Key").Style(kvHeaderTextStyle).Style(s.Grow(1), s.MinWidth(0), s.Padding(0, 8))
-				ui.Text("Value").Style(kvHeaderTextStyle).Style(s.Grow(1.5), s.MinWidth(0), s.Padding(0, 8))
+				ui.Box().Style(kvFieldCellStyle).Children(func() {
+					ui.Text("Key").Style(kvHeaderTextStyle).Style(s.Width(s.Fill))
+				})
+				ui.Box().Style(kvFieldCellStyle, s.Grow(1.5)).Children(func() {
+					ui.Text("Value").Style(kvHeaderTextStyle).Style(s.Width(s.Fill))
+				})
 				ui.Box().Style(kvActionCellStyle).Children(func() {
 					ui.Button("+ 添加").Label("添加一行").Tooltip("添加一行").
 						OnClick(list.add).Style(kvAddButtonStyle)
@@ -45,10 +49,14 @@ func kvRowView(list *kvList, row *kvRow) {
 				ui.Checkbox(row.enabled, "").Label("启用这一行").Tooltip("启用或停用这一行").
 					Style(s.Gap(0), s.Width(18), s.Height(18), s.NoShrink(true))
 			})
-			ui.TextInput(row.key).Placeholder("Key").Label("Key").
-				Style(kvInputStyle, s.Grow(1))
-			ui.TextInput(row.value).Placeholder("Value").Label("Value").
-				Style(kvInputStyle, s.Grow(1.5))
+			ui.Box().Style(kvFieldCellStyle).Children(func() {
+				ui.TextInput(row.key).Placeholder("Key").Label("Key").
+					Style(kvInputStyle, s.Width(s.Fill))
+			})
+			ui.Box().Style(kvFieldCellStyle, s.Grow(1.5)).Children(func() {
+				ui.TextInput(row.value).Placeholder("Value").Label("Value").
+					Style(kvInputStyle, s.Width(s.Fill))
+			})
 			ui.Box().Style(kvActionCellStyle).Children(func() {
 				ui.Button("−").Label("删除这一行").Tooltip("删除这一行").
 					OnClick(func() { list.remove(row.id) }).Style(kvDeleteButtonStyle)

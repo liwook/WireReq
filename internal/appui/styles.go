@@ -145,14 +145,15 @@ var (
 		s.Width(s.Fill), s.Height(36), s.Align(s.Center),
 		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border),
 	)
-	kvScrollStyle = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0))
-	kvInputStyle  = s.Of(
-		s.Height(30), s.MinHeight(30), s.MinWidth(0),
+	kvScrollStyle    = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0))
+	kvFieldCellStyle = s.Of(s.Grow(1), s.MinWidth(0), s.Padding(0, 4))
+	kvInputStyle     = s.Of(
+		s.Height(28), s.MinHeight(28), s.MinWidth(0),
 		s.Background(s.Palette.Background),
-		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border),
-		s.Radius(5), s.Padding(3, 8),
+		s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+		s.Radius(5), s.Padding(2, 8),
 		s.TextColor(bodyTextColor),
-		s.Focused(s.BorderWidth(1), s.BorderColor(accentStrong), s.Background(accentTint)),
+		s.Focused(s.BorderColor(accentStrong), s.Background(accentTint)),
 	)
 	kvHeaderTextStyle = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.NoWrap(true))
 	kvDotCellStyle    = s.Of(s.Width(12), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center))
