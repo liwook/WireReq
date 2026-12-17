@@ -155,6 +155,16 @@ func newEmptyTestApp(t *testing.T) (*App, *ui.Tester) {
 	return newTestAppAt(t, t.TempDir(), false)
 }
 
+func openImportFromSettings(t *testing.T, tt *ui.Tester) {
+	t.Helper()
+	if err := tt.Click("设置"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("导入集合"); err != nil {
+		t.Fatal(err)
+	}
+}
+
 type memorySecrets struct {
 	mu        sync.Mutex
 	values    map[string]string

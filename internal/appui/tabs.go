@@ -11,6 +11,19 @@ func (a *App) topBar() {
 				a.tabStrip()
 			})
 		})
+		a.settingsButton()
+	})
+}
+
+func (a *App) settingsButton() {
+	button := ui.Button("").Label("设置").Tooltip("设置").Style(settingsButtonStyle)
+	button.Children(func() {
+		ui.Text("⚙").Style(settingsGlyphStyle)
+	})
+	button.Menu(func(menu *ui.Menu) {
+		menu.Item("快捷键说明").OnClick(func() { a.shortcutsOpen.Set(true) })
+		menu.Item("导入集合").Shortcut(ui.Cmd, ui.KeyI).
+			OnClick(func() { a.openImportDialog() })
 	})
 }
 

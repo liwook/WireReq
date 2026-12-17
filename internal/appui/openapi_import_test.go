@@ -49,9 +49,7 @@ func TestOpenAPIImportDropFile(t *testing.T) {
 	if err := os.WriteFile(path, []byte(importTestSpec), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.Click("导入集合"); err != nil {
-		t.Fatal(err)
-	}
+	openImportFromSettings(t, tt)
 	if !tt.HasText("也可以把 OpenAPI 或 Postman 文件拖到这里") {
 		t.Fatal("drop target hint is not shown")
 	}
@@ -96,9 +94,7 @@ func TestOpenAPIImportDialog(t *testing.T) {
 	if err := os.WriteFile(path, []byte(importTestSpec), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.Click("导入集合"); err != nil {
-		t.Fatal(err)
-	}
+	openImportFromSettings(t, tt)
 	if !tt.HasText("导入 API 文档") {
 		t.Fatal("import dialog is not shown")
 	}
@@ -174,9 +170,7 @@ func TestOpenAPIImportErrorStaysInDialog(t *testing.T) {
 	if err := os.WriteFile(path, []byte("openapi: 2.0.0\ninfo:\n  title: Old\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.Click("导入集合"); err != nil {
-		t.Fatal(err)
-	}
+	openImportFromSettings(t, tt)
 	app.importSource.Set(path)
 	tt.Frame()
 	if err := tt.Click("导入"); err != nil {

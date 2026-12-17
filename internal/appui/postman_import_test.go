@@ -42,9 +42,7 @@ func TestPostmanImportPathAndEnvironment(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := tt.Click("导入集合"); err != nil {
-		t.Fatal(err)
-	}
+	openImportFromSettings(t, tt)
 	app.importSource.Set(path)
 	tt.Frame()
 	if err := tt.Click("导入"); err != nil {
@@ -91,9 +89,7 @@ func TestPostmanImportDropAndWarnings(t *testing.T) {
 
 	app, tt := newTestApp(t)
 	beforeCollections := len(app.collections)
-	if err := tt.Click("导入集合"); err != nil {
-		t.Fatal(err)
-	}
+	openImportFromSettings(t, tt)
 	field, ok := tt.AccessByRole(ui.RoleTextField, "OpenAPI 或 Postman 文件或 URL")
 	if !ok {
 		t.Fatal("import field not found")

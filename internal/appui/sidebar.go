@@ -33,11 +33,6 @@ func (a *App) sidebar() {
 			sidebarTabs.Style(sidebarTabsStyle)
 			sidebarTabs.Choice(0).Tooltip(shortcutTooltip("集合", ui.Cmd, ui.Key1))
 			sidebarTabs.Choice(1).Tooltip(shortcutTooltip("历史", ui.Cmd, ui.Key2))
-			ui.Button("导入集合").Label("导入集合").
-				Tooltip(shortcutTooltip("从 OpenAPI 或 Postman 文件或 URL 导入集合", ui.Cmd, ui.KeyI)).
-				OnClick(func() { a.openImportDialog() }).
-				Style(importButtonStyle).
-				Hidden(func() bool { return a.sidebarTab.Get() != sidebarCollections })
 		})
 
 		ui.Column().Style(sidebarPanelStyle).Children(func() {

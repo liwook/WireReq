@@ -54,9 +54,7 @@ func TestInteractiveControlsHaveAccessibleNames(t *testing.T) {
 	})
 	t.Run("import dialog", func(t *testing.T) {
 		_, tt := newTestApp(t)
-		if err := tt.Click("导入集合"); err != nil {
-			t.Fatal(err)
-		}
+		openImportFromSettings(t, tt)
 		assertControlsNamed(t, tt, "import dialog")
 	})
 }

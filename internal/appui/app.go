@@ -83,6 +83,7 @@ type App struct {
 	importDone     *ui.Signal[bool]
 	importSummary  *ui.Signal[string]
 	importWarnings *ui.Signal[string]
+	shortcutsOpen  *ui.Signal[bool]
 
 	httpTabs     *ui.Signal[[]*request]
 	httpSelected *ui.Signal[int]
@@ -198,6 +199,7 @@ func New(opts Options) (*App, error) {
 		importDone:      ui.NewSignal(false),
 		importSummary:   ui.NewSignal(""),
 		importWarnings:  ui.NewSignal(""),
+		shortcutsOpen:   ui.NewSignal(false),
 	}
 	a.indexTree()
 
@@ -426,6 +428,7 @@ func (a *App) View() {
 	a.environmentDialog()
 	a.environmentDeleteDialog()
 	a.importDialog()
+	a.shortcutsDialog()
 }
 
 func (a *App) installWatchers() {
