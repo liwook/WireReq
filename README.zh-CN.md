@@ -4,7 +4,7 @@
 
 WireReq 是一个用 Go 编写、基于 [MyGo](https://github.com/egoist/mygo) 原生界面的桌面 API 客户端，面向 HTTP 和 WebSocket 调试。目标是启动快、界面直接，并让请求数据留在本机。
 
-> **当前状态：v0.3.3 已发布。** HTTP、WebSocket 和 OpenAPI / Postman 导入已经端到端可用，并支持环境变量、鉴权、保存的响应变体、历史记录、快捷键和界面无障碍标签。响应支持原始流式展示、按类型自动格式化与图片自动预览，并提供 Hex 回退。v0.3.3 保留集合文件夹层级、在关于弹窗反馈手动检查更新结果、自动定位当前请求标签，并支持在应用内直接下载匹配当前平台的安装包。Windows、macOS 和 Linux 安装包通过 [GitHub Releases](https://github.com/liwook/WireReq/releases) 发布。
+> **当前状态：v0.3.4 已发布。** HTTP、WebSocket 和 OpenAPI / Postman 导入已经端到端可用，并支持环境变量、鉴权、保存的响应变体、历史记录、快捷键和界面无障碍标签。响应支持原始流式展示、按类型自动格式化与图片自动预览，并提供 Hex 回退。v0.3.4 把关于弹窗的检查更新结果改为按钮行内的短暂提示，并将集合持久化重构为统一 Node 树，旧工作区会自动迁移。Windows、macOS 和 Linux 安装包通过 [GitHub Releases](https://github.com/liwook/WireReq/releases) 发布。
 
 ## 界面预览
 
@@ -61,7 +61,7 @@ CI 会在 Linux、macOS 和 Windows 上执行格式检查、带覆盖率汇总�
 发布版本时，确保 `mygo.json` 中的版本号与标签一致，然后推送 `v*` 标签，GitHub Actions 会打包 Windows、macOS 和 Linux 产物并创建 GitHub Release：
 
 ```sh
-git tag v0.3.3
+git tag v0.3.4
 git push origin main v0.3.2
 ```
 
