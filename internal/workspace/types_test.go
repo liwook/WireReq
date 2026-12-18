@@ -10,38 +10,37 @@ import (
 
 func TestWorkspaceJSONRoundTrip(t *testing.T) {
 	savedAt := time.Date(2026, 12, 14, 23, 30, 0, 0, time.UTC)
+	request := Request{
+		ID:          "req_1",
+		Name:        "登录",
+		Kind:        KindHTTP,
+		Method:      "POST",
+		URL:         "https://api.example.com/v1/login",
+		PathParams:  []KV{{Enabled: true, Key: "id", Value: "42"}},
+		QueryParams: []KV{{Enabled: true, Key: "source", Value: "web"}},
+		Headers:     []KV{{Enabled: true, Key: "Accept", Value: "application/json"}},
+		Body:        Body{Mode: BodyJSON, Text: `{"username":"demo"}`},
+		Auth: Auth{
+			Type:        AuthBearer,
+			Token:       SensitiveValue{SecretRef: "auth/req_1/token"},
+			Username:    "demo",
+			Password:    SensitiveValue{Value: "{{password}}"},
+			APIKeyName:  "X-API-Key",
+			APIKeyValue: SensitiveValue{Value: "demo-key"},
+			APIKeyIn:    APIKeyHeader,
+		},
+		ResponseVariants: []ResponseVariant{{
+			ID: "variant_1", Name: "成功", Status: 200, DurationMS: 42,
+			Size: 12, Truncated: true, ContentType: "application/json", Body: `{"ok":true}`, SavedAt: savedAt,
+		}},
+	}
 	in := Workspace{
 		SchemaVersion: SchemaVersion,
-		Collections: []Collection{{
-			ID:   "col_1",
-			Name: "示例项目",
-			Folders: []Folder{{
-				ID:   "folder_1",
-				Name: "用户模块",
-				Requests: []Request{{
-					ID:          "req_1",
-					Name:        "登录",
-					Kind:        KindHTTP,
-					Method:      "POST",
-					URL:         "https://api.example.com/v1/login",
-					PathParams:  []KV{{Enabled: true, Key: "id", Value: "42"}},
-					QueryParams: []KV{{Enabled: true, Key: "source", Value: "web"}},
-					Headers:     []KV{{Enabled: true, Key: "Accept", Value: "application/json"}},
-					Body:        Body{Mode: BodyJSON, Text: `{"username":"demo"}`},
-					Auth: Auth{
-						Type:        AuthBearer,
-						Token:       SensitiveValue{SecretRef: "auth/req_1/token"},
-						Username:    "demo",
-						Password:    SensitiveValue{Value: "{{password}}"},
-						APIKeyName:  "X-API-Key",
-						APIKeyValue: SensitiveValue{Value: "demo-key"},
-						APIKeyIn:    APIKeyHeader,
-					},
-					ResponseVariants: []ResponseVariant{{
-						ID: "variant_1", Name: "成功", Status: 200, DurationMS: 42,
-						Size: 12, Truncated: true, ContentType: "application/json", Body: `{"ok":true}`, SavedAt: savedAt,
-					}},
-				}},
+		Nodes: []Node{{
+			ID: "col_1", Kind: NodeCollection, Name: "示例项目",
+			Children: []Node{{
+				ID: "folder_1", Kind: NodeFolder, Name: "用户模块",
+				Children: []Node{{ID: request.ID, Kind: NodeRequest, Name: request.Name, Request: &request}},
 			}},
 		}},
 		Environments: []Environment{{
@@ -63,12 +62,12 @@ func TestWorkspaceJSONRoundTrip(t *testing.T) {
 	if err := json.Unmarshal(raw, &out); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := len(out.Collections), 1; got != want {
-		t.Fatalf("collections = %d, want %d", got, want)
+	if got, want := len(out.Nodes), 1; got != want {
+		t.Fatalf("nodes = %d, want %d", got, want)
 	}
-	req := out.Collections[0].Folders[0].Requests[0]
-	if req.ID != "req_1" || req.Auth.Type != AuthBearer || req.Auth.Token.SecretRef != "auth/req_1/token" {
-		t.Errorf("request did not round-trip: %+v", req)
+	req := out.Nodes[0].Children[0].Children[0].Request
+	if req == nil || req.ID != "req_1" || req.Auth.Type != AuthBearer || req.Auth.Token.SecretRef != "auth/req_1/token" {
+		t.Fatalf("request did not round-trip: %+v", req)
 	}
 	if req.ResponseVariants[0].SavedAt != savedAt || !req.ResponseVariants[0].Truncated {
 		t.Errorf("response variant did not round-trip: %+v", req.ResponseVariants[0])
@@ -84,49 +83,82 @@ func TestWorkspaceJSONRoundTrip(t *testing.T) {
 	}
 }
 
-func TestMigrateFlatFolders(t *testing.T) {
-	collections := []Collection{{
-		ID: "col_1", Name: "示例",
-		Folders: []Folder{
-			{ID: "folder_b", Name: "beyond项目 / applet", Requests: []Request{{ID: "req_1"}}},
-			{ID: "folder_c", Name: "beyond项目 / article", Requests: []Request{{ID: "req_2"}, {ID: "req_3"}}},
-			{ID: "folder_plain", Name: "普通", Requests: []Request{{ID: "req_4"}}},
-			{ID: "folder_deep", Name: "X / Y / Z", Folders: []Folder{{ID: "folder_nested", Name: "N / M"}}},
-		},
-	}}
+func TestDecodeV1RestoresNestedFolders(t *testing.T) {
+	raw := []byte(`{
+		"schemaVersion":1,
+		"collections":[{"id":"col_1","name":"示例","folders":[
+			{"id":"folder_b","name":"beyond项目 / applet","requests":[{"id":"req_1","name":"A","kind":"http","url":"https://a"}]},
+			{"id":"folder_c","name":"beyond项目 / article","requests":[{"id":"req_2","name":"B","kind":"http","url":"https://b"},{"id":"req_3","name":"C","kind":"http","url":"https://c"}]},
+			{"id":"folder_plain","name":"普通","requests":[{"id":"req_4","name":"D","kind":"http","url":"https://d"}]},
+			{"id":"folder_deep","name":"X / Y / Z","folders":[{"id":"folder_nested","name":"N / M"}]}
+		]}],
+		"environments":[]
+	}`)
 
-	got := MigrateFlatFolders(collections)
-	if len(got[0].Folders) != 3 {
-		t.Fatalf("root folders = %d, want 3: %+v", len(got[0].Folders), got[0].Folders)
+	ws, err := DecodeV1(raw)
+	if err != nil {
+		t.Fatal(err)
 	}
-	byName := map[string]Folder{}
-	for _, folder := range got[0].Folders {
-		byName[folder.Name] = folder
+	if ws.SchemaVersion != SchemaVersion || len(ws.Nodes) != 1 {
+		t.Fatalf("workspace = %+v", ws)
 	}
-	beyond, ok := byName["beyond项目"]
-	if !ok || len(beyond.Folders) != 2 {
-		t.Fatalf("beyond项目 children = %+v", beyond.Folders)
+	root := ws.Nodes[0]
+	if root.Kind != NodeCollection || root.ID != "col_1" || root.Name != "示例" {
+		t.Fatalf("root = %+v", root)
 	}
-	if beyond.Folders[0].ID != "folder_b" || len(beyond.Folders[0].Requests) != 1 {
-		t.Errorf("applet folder = %+v", beyond.Folders[0])
+	var find func([]Node, string) *Node
+	find = func(nodes []Node, name string) *Node {
+		for i := range nodes {
+			if nodes[i].Name == name {
+				return &nodes[i]
+			}
+			if found := find(nodes[i].Children, name); found != nil {
+				return found
+			}
+		}
+		return nil
 	}
-	if beyond.Folders[1].ID != "folder_c" || len(beyond.Folders[1].Requests) != 2 {
-		t.Errorf("article folder = %+v", beyond.Folders[1])
+	beyond := find(root.Children, "beyond项目")
+	if beyond == nil || beyond.Kind != NodeFolder || len(beyond.Children) != 2 {
+		t.Fatalf("beyond项目 = %+v", beyond)
 	}
-	if byName["普通"].ID != "folder_plain" || len(byName["普通"].Requests) != 1 {
-		t.Errorf("plain folder = %+v", byName["普通"])
+	if beyond.Children[0].ID != "folder_b" || len(beyond.Children[0].Children) != 1 {
+		t.Errorf("applet = %+v", beyond.Children[0])
 	}
-	deep := byName["X"]
-	if len(deep.Folders) != 1 || deep.Folders[0].Name != "Y" || len(deep.Folders[0].Folders) != 1 || deep.Folders[0].Folders[0].Name != "Z" {
-		t.Errorf("deep folder = %+v", deep.Folders)
+	if beyond.Children[1].ID != "folder_c" || len(beyond.Children[1].Children) != 2 {
+		t.Errorf("article = %+v", beyond.Children[1])
 	}
-	nested := deep.Folders[0].Folders[0]
-	if len(nested.Folders) != 1 || nested.Folders[0].Name != "N" || len(nested.Folders[0].Folders) != 1 || nested.Folders[0].Folders[0].Name != "M" {
-		t.Errorf("nested folder = %+v", nested.Folders)
+	if plain := find(root.Children, "普通"); plain == nil || plain.ID != "folder_plain" {
+		t.Errorf("plain folder = %+v", plain)
 	}
-	again := MigrateFlatFolders(got)
-	if !reflect.DeepEqual(again, got) {
-		t.Fatal("migration is not idempotent")
+	z := find(root.Children, "Z")
+	if z == nil || len(z.Children) != 1 || z.Children[0].Name != "N" {
+		t.Fatalf("deep folder = %+v", z)
+	}
+	if m := find(root.Children, "M"); m == nil || m.Kind != NodeFolder {
+		t.Errorf("nested folder = %+v", m)
+	}
+}
+
+func TestDecodeV1IsIdempotentAcrossReencode(t *testing.T) {
+	raw := []byte(`{"schemaVersion":1,"collections":[{"id":"col_1","name":"C","requests":[{"id":"req_1","name":"R","kind":"http","url":"https://example.com"}]}],"environments":[]}`)
+	first, err := DecodeV1(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := json.Marshal(first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var second Workspace
+	if err := json.Unmarshal(encoded, &second); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(first.Nodes, second.Nodes) {
+		t.Fatal("node tree did not survive re-encoding")
+	}
+	if strings.Contains(string(encoded), `"collections"`) {
+		t.Error("v2 JSON still contains collections")
 	}
 }
 
