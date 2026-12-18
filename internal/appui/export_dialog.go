@@ -63,13 +63,15 @@ var (
 		s.TextColor(s.Palette.TextMuted), s.Hover(s.Background(s.Palette.SurfaceHover)),
 	)
 	exportPrimaryButtonStyle = s.Of(
-		s.Height(30), s.Padding(6, 14), s.Radius(7), s.FontSize(12), s.NoShrink(true),
-		s.Background(accentStrong), s.TextColor(s.LightDark(s.Hex("#ffffff"), s.Hex("#ffffff"))),
+		s.Height(30), s.Padding(6, 14), s.Radius(6), s.FontSize(12), s.NoShrink(true),
+		s.Background(accentStrong), s.BorderWidth(0),
+		s.TextColor(s.LightDark(s.Hex("#ffffff"), s.Hex("#ffffff"))),
 		s.Hover(s.Background(accentHover)),
+		s.Focused(s.Background(accentHover)),
 	)
 	exportSecondaryButtonStyle = s.Of(
-		s.Height(30), s.Padding(6, 12), s.Radius(7), s.FontSize(12), s.NoShrink(true),
-		s.Background(cyan.Alpha(0.12)), s.TextColor(cyan),
+		s.Height(30), s.Padding(6, 12), s.Radius(6), s.FontSize(12), s.NoShrink(true),
+		s.Background(cyan.Alpha(0.12)), s.BorderWidth(1), s.BorderColor(cyan), s.TextColor(cyan),
 		s.Hover(s.Background(cyan.Alpha(0.2))),
 	)
 
@@ -414,16 +416,16 @@ func (a *App) exportDialog() {
 							Disabled(func() bool { return a.exportBusy.Get() }).
 							OnClick(func() { a.performExport(ui.Current(), false) }).
 							Style(exportSecondaryButtonStyle)
-						ui.Button("复制 cURL").Label("复制 cURL 命令").
+						ui.PrimaryButton("复制 cURL").Label("复制 cURL 命令").
 							Disabled(func() bool { return a.exportBusy.Get() }).
 							OnClick(func() { a.performExport(ui.Current(), true) }).
-							Style(exportPrimaryButtonStyle)
+							Style(exportPrimaryButtonStyle).FocusRing(false)
 						return
 					}
-					ui.Button("导出文件").Label("导出文件").
+					ui.PrimaryButton("导出文件").Label("导出文件").
 						Disabled(func() bool { return a.exportBusy.Get() }).
 						OnClick(func() { a.performExport(ui.Current(), false) }).
-						Style(exportPrimaryButtonStyle)
+						Style(exportPrimaryButtonStyle).FocusRing(false)
 				})
 			})
 		})
@@ -466,9 +468,9 @@ func (a *App) exportPickerDialog() {
 					OnClick(func() { a.exportPickerOpen.Set(false) }).
 					Style(exportCancelButtonStyle)
 				count := len(a.exportScopeIDs())
-				ui.Button(fmt.Sprintf("确定（%d）", count)).Label("确定接口范围").
+				ui.PrimaryButton(fmt.Sprintf("确定（%d）", count)).Label("确定接口范围").
 					OnClick(func() { a.exportPickerOpen.Set(false) }).
-					Style(exportPrimaryButtonStyle)
+					Style(exportPrimaryButtonStyle).FocusRing(false)
 			})
 		})
 	})
