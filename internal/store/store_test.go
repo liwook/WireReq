@@ -133,6 +133,29 @@ func TestCorruptPrimaryUsesBackup(t *testing.T) {
 	}
 }
 
+func TestNullPrimaryUsesBackup(t *testing.T) {
+	dir := t.TempDir()
+	s, _ := Open(dir)
+	if err := s.Save(testWorkspace()); err != nil {
+		t.Fatal(err)
+	}
+	second := testWorkspace()
+	second.Nodes = nil
+	if err := s.Save(second); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, workspaceFile), []byte("null"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	res, err := s.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.Found || !res.Recovered || len(res.Workspace.Nodes) != 1 {
+		t.Fatalf("null primary did not recover backup: %+v", res)
+	}
+}
+
 func TestCorruptPrimaryWithoutBackupFails(t *testing.T) {
 	dir := t.TempDir()
 	s, err := Open(dir)

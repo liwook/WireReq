@@ -140,6 +140,33 @@ func TestDecodeV1RestoresNestedFolders(t *testing.T) {
 	}
 }
 
+func TestDecodeV1MergesDuplicateNestedFolders(t *testing.T) {
+	raw := []byte(`{"schemaVersion":1,"collections":[{"id":"col_1","name":"C","folders":[
+		{"id":"ab_1","name":"A / B","folders":[{"id":"cd_1","name":"C / D","requests":[{"id":"req_1","name":"R1","kind":"http","url":"https://one"}]}]},
+		{"id":"ab_2","name":"A / B","folders":[{"id":"cd_2","name":"C / D","requests":[{"id":"req_2","name":"R2","kind":"http","url":"https://two"}]}]}
+	]}],"environments":[]}`)
+	ws, err := DecodeV1(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := ws.Nodes[0].Children[0]
+	if a.Name != "A" || len(a.Children) != 1 || a.Children[0].Name != "B" {
+		t.Fatalf("merged A/B = %+v", a)
+	}
+	b := a.Children[0]
+	if len(b.Children) != 1 || b.Children[0].Name != "C" {
+		t.Fatalf("merged B children = %+v", b.Children)
+	}
+	c := b.Children[0]
+	if len(c.Children) != 1 || c.Children[0].Name != "D" {
+		t.Fatalf("merged C children = %+v", c.Children)
+	}
+	d := c.Children[0]
+	if len(d.Children) != 2 || d.Children[0].Request.ID != "req_1" || d.Children[1].Request.ID != "req_2" {
+		t.Fatalf("merged D requests = %+v", d.Children)
+	}
+}
+
 func TestDecodeV1IsIdempotentAcrossReencode(t *testing.T) {
 	raw := []byte(`{"schemaVersion":1,"collections":[{"id":"col_1","name":"C","requests":[{"id":"req_1","name":"R","kind":"http","url":"https://example.com"}]}],"environments":[]}`)
 	first, err := DecodeV1(raw)

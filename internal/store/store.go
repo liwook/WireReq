@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/liwook/WireReq/internal/workspace"
 )
@@ -108,6 +109,10 @@ func (s *Store) Save(ws workspace.Workspace) error {
 }
 
 func decodeWorkspace(raw []byte) (workspace.Workspace, error) {
+	trimmed := strings.TrimSpace(string(raw))
+	if trimmed == "" || trimmed == "null" {
+		return workspace.Workspace{}, errors.New("store: empty workspace")
+	}
 	var header struct {
 		SchemaVersion int `json:"schemaVersion"`
 	}

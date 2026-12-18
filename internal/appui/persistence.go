@@ -16,11 +16,8 @@ func (a *App) snapshotWorkspace() workspace.Workspace {
 		SchemaVersion:     workspace.SchemaVersion,
 		ActiveEnvironment: a.env.Get(),
 	}
-	for _, col := range a.collections {
-		if col.kind != nodeCollection {
-			continue
-		}
-		ws.Nodes = append(ws.Nodes, nodeFromTree(col))
+	for _, root := range a.collections {
+		ws.Nodes = append(ws.Nodes, nodeFromTree(root))
 	}
 	for _, env := range a.envs.Get() {
 		ws.Environments = append(ws.Environments, env.toWorkspace())

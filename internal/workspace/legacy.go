@@ -115,8 +115,7 @@ func migrateLegacyFolders(folders []LegacyFolder) []LegacyFolder {
 		parts := splitFlatFolderName(folder.Name)
 		if len(parts) <= 1 {
 			if i, ok := index[folder.Name]; ok {
-				out[i].Requests = append(out[i].Requests, folder.Requests...)
-				out[i].Folders = append(out[i].Folders, folder.Folders...)
+				mergeLegacyFolder(&out[i], folder)
 				continue
 			}
 			add(folder)
@@ -128,8 +127,7 @@ func migrateLegacyFolders(folders []LegacyFolder) []LegacyFolder {
 		}
 		leaf := parts[len(parts)-1]
 		if child := findChild(parent, leaf); child != nil {
-			child.Requests = append(child.Requests, folder.Requests...)
-			child.Folders = append(child.Folders, folder.Folders...)
+			mergeLegacyFolder(child, folder)
 			continue
 		}
 		folder.Name = leaf
@@ -150,6 +148,17 @@ func splitFlatFolderName(name string) []string {
 		return []string{name}
 	}
 	return parts
+}
+
+func mergeLegacyFolder(dst *LegacyFolder, src LegacyFolder) {
+	dst.Requests = append(dst.Requests, src.Requests...)
+	for _, child := range src.Folders {
+		if existing := findChild(dst, child.Name); existing != nil {
+			mergeLegacyFolder(existing, child)
+			continue
+		}
+		dst.Folders = append(dst.Folders, child)
+	}
 }
 
 func findChild(parent *LegacyFolder, name string) *LegacyFolder {

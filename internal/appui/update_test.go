@@ -109,6 +109,35 @@ func TestUpdateStatusClearsAfterDelay(t *testing.T) {
 	t.Fatalf("status did not clear: %q", app.updateCheckStatus.Peek())
 }
 
+func TestStaleManualCheckDoesNotRestoreStatus(t *testing.T) {
+	called := make(chan struct{})
+	result := make(chan *updatecheck.Release)
+	app, tt := newTestAppWithFetch(t, func(context.Context) (*updatecheck.Release, error) {
+		close(called)
+		return <-result, nil
+	})
+	app.aboutOpen.Set(true)
+	tt.Frame()
+
+	if err := tt.Click("检查更新"); err != nil {
+		t.Fatal(err)
+	}
+	<-called
+	app.clearUpdateStatus()
+	app.aboutOpen.Set(false)
+	tt.Frame()
+	app.aboutOpen.Set(true)
+	tt.Frame()
+
+	result <- &updatecheck.Release{Version: "0.0.0", URL: "https://example.com/release"}
+	for i := 0; i < 20; i++ {
+		tt.Frame()
+	}
+	if app.updateCheckStatus.Peek() != "" {
+		t.Fatalf("stale check restored status: %q", app.updateCheckStatus.Peek())
+	}
+}
+
 func TestManualCheckUpToDateKeepsAboutDialogOpen(t *testing.T) {
 	app, tt := newTestAppWithFetch(t, func(context.Context) (*updatecheck.Release, error) {
 		return &updatecheck.Release{Version: "0.0.0", URL: "https://example.com/release"}, nil

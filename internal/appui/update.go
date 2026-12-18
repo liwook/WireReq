@@ -40,10 +40,18 @@ func (a *App) checkForUpdate(ctx *ui.Context, manual, notify bool) {
 		token = a.updateStatusToken
 		a.updateChecking.Set(true)
 		a.updateCheckStatus.Set("正在检查更新…")
+	} else {
+		token = a.updateStatusToken
 	}
 	go func() {
 		release, err := a.fetchRelease(context.Background())
 		ctx.Post(func() {
+			if manual && a.updateStatusToken != token {
+				return
+			}
+			if !manual && a.updateChecking.Peek() {
+				return
+			}
 			if manual {
 				a.updateChecking.Set(false)
 			}
@@ -63,9 +71,9 @@ func (a *App) checkForUpdate(ctx *ui.Context, manual, notify bool) {
 			}
 			if manual {
 				a.updateStatusToken++
+				a.updateCheckStatus.Set("")
 			}
-			a.updateCheckStatus.Set("")
-			if manual {
+			if a.aboutOpen.Peek() {
 				a.aboutOpen.Set(false)
 			}
 			a.downloadState.Set(downloadIdle)
