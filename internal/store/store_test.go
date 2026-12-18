@@ -5,28 +5,57 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/liwook/WireReq/internal/workspace"
 )
 
+func testRequest() workspace.Request {
+	return workspace.Request{
+		ID:   "req_1",
+		Name: "登录",
+		Kind: workspace.KindHTTP,
+		Body: workspace.Body{Mode: workspace.BodyJSON, Text: `{"username":"demo"}`},
+		Auth: workspace.Auth{Type: workspace.AuthBearer, Token: workspace.SensitiveValue{SecretRef: "auth/req_1/token"}},
+	}
+}
+
 func testWorkspace() workspace.Workspace {
+	request := testRequest()
 	return workspace.Workspace{
-		Collections: []workspace.Collection{{
-			ID:   "col_1",
-			Name: "示例项目",
-			Requests: []workspace.Request{{
-				ID:   "req_1",
-				Name: "登录",
-				Kind: workspace.KindHTTP,
-				Body: workspace.Body{Mode: workspace.BodyJSON, Text: `{"username":"demo"}`},
-				Auth: workspace.Auth{Type: workspace.AuthBearer, Token: workspace.SensitiveValue{SecretRef: "auth/req_1/token"}},
+		SchemaVersion: workspace.SchemaVersion,
+		Nodes: []workspace.Node{{
+			ID: workspace.NewID("col"), Kind: workspace.NodeCollection, Name: "示例项目",
+			Children: []workspace.Node{{
+				ID: request.ID, Kind: workspace.NodeRequest, Name: request.Name, Request: &request,
 			}},
 		}},
 		Environments:      []workspace.Environment{{ID: "env_dev", Name: "dev"}},
 		ActiveEnvironment: "env_dev",
 	}
+}
+
+func firstRequestInNodes(nodes []workspace.Node) *workspace.Request {
+	for i := range nodes {
+		if nodes[i].Request != nil {
+			return nodes[i].Request
+		}
+		if found := firstRequestInNodes(nodes[i].Children); found != nil {
+			return found
+		}
+	}
+	return nil
+}
+
+func firstRequest(ws workspace.Workspace) *workspace.Request {
+	for _, root := range ws.Nodes {
+		if found := firstRequestInNodes(root.Children); found != nil {
+			return found
+		}
+	}
+	return nil
 }
 
 func TestSaveLoadRoundTrip(t *testing.T) {
@@ -52,11 +81,22 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 	if res.Workspace.SchemaVersion != workspace.SchemaVersion {
 		t.Errorf("schema version = %d, want %d", res.Workspace.SchemaVersion, workspace.SchemaVersion)
 	}
-	if len(res.Workspace.Collections) != 1 || res.Workspace.Collections[0].Requests[0].ID != "req_1" {
-		t.Errorf("loaded workspace = %+v", res.Workspace)
+	if len(res.Workspace.Nodes) != 1 || res.Workspace.Nodes[0].Kind != workspace.NodeCollection {
+		t.Fatalf("loaded workspace = %+v", res.Workspace)
 	}
-	if got := res.Workspace.Collections[0].Requests[0].Auth.Token.SecretRef; got != "auth/req_1/token" {
+	req := firstRequest(res.Workspace)
+	if req == nil || req.ID != "req_1" {
+		t.Fatalf("request missing from loaded workspace: %+v", res.Workspace)
+	}
+	if got := req.Auth.Token.SecretRef; got != "auth/req_1/token" {
 		t.Errorf("secret ref = %q", got)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, workspaceFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), `"nodes"`) {
+		t.Errorf("workspace.json does not use nodes: %s", raw)
 	}
 }
 
@@ -71,7 +111,7 @@ func TestCorruptPrimaryUsesBackup(t *testing.T) {
 		t.Fatal(err)
 	}
 	second := first
-	second.Collections = nil
+	second.Nodes = nil
 	if err := s.Save(second); err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +128,7 @@ func TestCorruptPrimaryUsesBackup(t *testing.T) {
 	if !res.Found || !res.Recovered {
 		t.Fatalf("load result = %+v, want recovered", res)
 	}
-	if len(res.Workspace.Collections) != 1 {
+	if len(res.Workspace.Nodes) != 1 {
 		t.Errorf("recovered workspace lost the first version: %+v", res.Workspace)
 	}
 }
@@ -113,7 +153,7 @@ func TestUnsupportedVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw := []byte(`{"schemaVersion":999,"collections":[],"environments":[]}`)
+	raw := []byte(`{"schemaVersion":999,"nodes":[],"environments":[]}`)
 	if err := os.WriteFile(filepath.Join(dir, workspaceFile), raw, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +188,7 @@ func TestSavedAtTimestampRoundTrip(t *testing.T) {
 	s, _ := Open(dir)
 	ts := time.Date(2026, 12, 14, 23, 45, 0, 0, time.UTC)
 	ws := testWorkspace()
-	ws.Collections[0].Requests[0].ResponseVariants = []workspace.ResponseVariant{{
+	firstRequest(ws).ResponseVariants = []workspace.ResponseVariant{{
 		ID: "v1", Name: "成功", Status: 200, SavedAt: ts,
 	}}
 	if err := s.Save(ws); err != nil {
@@ -158,7 +198,7 @@ func TestSavedAtTimestampRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := res.Workspace.Collections[0].Requests[0].ResponseVariants[0].SavedAt; !got.Equal(ts) {
+	if got := firstRequest(res.Workspace).ResponseVariants[0].SavedAt; !got.Equal(ts) {
 		t.Errorf("savedAt = %v, want %v", got, ts)
 	}
 }
@@ -167,7 +207,7 @@ func TestRedirectMetadataRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	s, _ := Open(dir)
 	ws := testWorkspace()
-	ws.Collections[0].Requests[0].ResponseVariants = []workspace.ResponseVariant{{
+	firstRequest(ws).ResponseVariants = []workspace.ResponseVariant{{
 		ID:        "v1",
 		Name:      "成功",
 		Status:    200,
@@ -182,7 +222,7 @@ func TestRedirectMetadataRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	variant := res.Workspace.Collections[0].Requests[0].ResponseVariants[0]
+	variant := firstRequest(res.Workspace).ResponseVariants[0]
 	if variant.FinalURL != "http://example.test/final" {
 		t.Errorf("final URL = %q", variant.FinalURL)
 	}
@@ -191,7 +231,7 @@ func TestRedirectMetadataRoundTrip(t *testing.T) {
 	}
 }
 
-func TestLoadMigratesFlatFolderNames(t *testing.T) {
+func TestLoadMigratesV1FlatFolderNames(t *testing.T) {
 	dir := t.TempDir()
 	s, _ := Open(dir)
 	raw := []byte(`{"schemaVersion":1,"collections":[{"id":"col_1","name":"示例项目","folders":[{"id":"folder_b","name":"beyond项目 / applet"},{"id":"folder_c","name":"beyond项目 / article"}],"requests":[],"environments":[]}],"environments":[]}`)
@@ -202,13 +242,16 @@ func TestLoadMigratesFlatFolderNames(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	folders := res.Workspace.Collections[0].Folders
-	if len(folders) != 1 || folders[0].Name != "beyond项目" || len(folders[0].Folders) != 2 {
-		t.Fatalf("migrated folders = %+v", folders)
+	children := res.Workspace.Nodes[0].Children
+	if len(children) != 1 || children[0].Kind != workspace.NodeFolder || children[0].Name != "beyond项目" || len(children[0].Children) != 2 {
+		t.Fatalf("migrated nodes = %+v", children)
+	}
+	if children[0].Children[0].ID != "folder_b" || children[0].Children[1].ID != "folder_c" {
+		t.Errorf("child folder IDs = %+v", children[0].Children)
 	}
 }
 
-func TestOldWorkspaceLoadsWithoutRedirectMetadata(t *testing.T) {
+func TestOldV1WorkspaceLoadsWithoutRedirectMetadata(t *testing.T) {
 	dir := t.TempDir()
 	s, _ := Open(dir)
 	raw := []byte(`{"schemaVersion":1,"collections":[{"id":"col_1","name":"示例项目","requests":[{"id":"req_1","name":"登录","kind":"http","url":"http://example.test/","body":{"mode":"none"},"auth":{"type":"none"},"responseVariants":[{"id":"v1","name":"成功","status":200,"savedAt":"2026-01-01T00:00:00Z"}]}]}],"environments":[]}`)
@@ -219,8 +262,24 @@ func TestOldWorkspaceLoadsWithoutRedirectMetadata(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	variant := res.Workspace.Collections[0].Requests[0].ResponseVariants[0]
+	variant := firstRequest(res.Workspace).ResponseVariants[0]
 	if variant.FinalURL != "" || len(variant.Redirects) != 0 {
 		t.Fatalf("old variant gained redirect metadata: %+v", variant)
+	}
+}
+
+func TestV2WorkspaceLoadsDirectly(t *testing.T) {
+	dir := t.TempDir()
+	s, _ := Open(dir)
+	raw := []byte(`{"schemaVersion":2,"nodes":[{"id":"col_1","kind":"collection","name":"C","children":[{"id":"req_1","kind":"request","name":"R","request":{"id":"req_1","name":"R","kind":"http","url":"https://example.com","body":{"mode":"none"},"auth":{"type":"none"}}}]}],"environments":[]}`)
+	if err := os.WriteFile(filepath.Join(dir, workspaceFile), raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	res, err := s.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Workspace.Nodes) != 1 || firstRequest(res.Workspace).ID != "req_1" {
+		t.Fatalf("v2 workspace = %+v", res.Workspace)
 	}
 }

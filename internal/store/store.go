@@ -63,7 +63,6 @@ func (s *Store) Load() (LoadResult, error) {
 
 	ws, err := decodeWorkspace(raw)
 	if err == nil {
-		ws.Collections = workspace.MigrateFlatFolders(ws.Collections)
 		return LoadResult{Workspace: ws, Found: true}, nil
 	}
 	if errors.Is(err, ErrUnsupportedVersion) {
@@ -78,7 +77,6 @@ func (s *Store) Load() (LoadResult, error) {
 	if backupErr != nil {
 		return LoadResult{}, fmt.Errorf("store: decode workspace: %w (backup: %v)", err, backupErr)
 	}
-	ws.Collections = workspace.MigrateFlatFolders(ws.Collections)
 	return LoadResult{Workspace: ws, Found: true, Recovered: true}, nil
 }
 
@@ -110,17 +108,23 @@ func (s *Store) Save(ws workspace.Workspace) error {
 }
 
 func decodeWorkspace(raw []byte) (workspace.Workspace, error) {
-	var ws workspace.Workspace
-	if err := json.Unmarshal(raw, &ws); err != nil {
+	var header struct {
+		SchemaVersion int `json:"schemaVersion"`
+	}
+	if err := json.Unmarshal(raw, &header); err != nil {
 		return workspace.Workspace{}, err
 	}
 	switch {
-	case ws.SchemaVersion == 0:
-		ws.SchemaVersion = workspace.SchemaVersion
-	case ws.SchemaVersion > workspace.SchemaVersion:
-		return workspace.Workspace{}, fmt.Errorf("%w: %d", ErrUnsupportedVersion, ws.SchemaVersion)
-	case ws.SchemaVersion < workspace.SchemaVersion:
-		return workspace.Workspace{}, fmt.Errorf("%w: %d", ErrUnsupportedVersion, ws.SchemaVersion)
+	case header.SchemaVersion == 0 || header.SchemaVersion == 1:
+		return workspace.DecodeV1(raw)
+	case header.SchemaVersion > workspace.SchemaVersion:
+		return workspace.Workspace{}, fmt.Errorf("%w: %d", ErrUnsupportedVersion, header.SchemaVersion)
+	case header.SchemaVersion < workspace.SchemaVersion:
+		return workspace.Workspace{}, fmt.Errorf("%w: %d", ErrUnsupportedVersion, header.SchemaVersion)
+	}
+	var ws workspace.Workspace
+	if err := json.Unmarshal(raw, &ws); err != nil {
+		return workspace.Workspace{}, err
 	}
 	return ws, nil
 }
