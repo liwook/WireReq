@@ -20,19 +20,39 @@ func (a *App) installUpdateCheck() {
 		return
 	}
 	ctx := ui.Current()
-	ctx.After(updateCheckDelay, func() { a.checkForUpdate(ctx, true) })
+	ctx.After(updateCheckDelay, func() { a.checkForUpdate(ctx, false, true) })
 }
 
-// checkForUpdate fetches the latest release and only surfaces anything when a
-// newer version exists. Being up to date, a failed check, or no network all
-// stay silent — the user is not interrupted for the "nothing to do" case.
-func (a *App) checkForUpdate(ctx *ui.Context, notify bool) {
+// checkForUpdate fetches the latest release. A background check stays silent
+// unless a newer version exists. A manual check keeps the about dialog open
+// and reports checking, up-to-date, and failure states in it.
+func (a *App) checkForUpdate(ctx *ui.Context, manual, notify bool) {
+	if manual {
+		a.updateChecking.Set(true)
+		a.updateCheckStatus.Set("正在检查更新…")
+	}
 	go func() {
-		release, err := updatecheck.Fetch(context.Background(), nil)
-		if err != nil || release == nil || !updatecheck.Newer(mygo.App.Version(), release.Version) {
-			return
-		}
+		release, err := a.fetchRelease(context.Background())
 		ctx.Post(func() {
+			if manual {
+				a.updateChecking.Set(false)
+			}
+			if err != nil || release == nil {
+				if manual {
+					a.updateCheckStatus.Set("检查失败，请稍后重试")
+				}
+				return
+			}
+			if !updatecheck.Newer(mygo.App.Version(), release.Version) {
+				if manual {
+					a.updateCheckStatus.Set("当前已是最新版本 v" + strings.TrimPrefix(release.Version, "v"))
+				}
+				return
+			}
+			a.updateCheckStatus.Set("")
+			if manual {
+				a.aboutOpen.Set(false)
+			}
 			a.updateInfo.Set(release)
 			a.updateOpen.Set(true)
 			if notify {
@@ -60,7 +80,8 @@ var (
 )
 
 // aboutDialog shows the app version and a manual update check. The startup
-// check is silent; here the user gets a notice for "already up to date".
+// check is silent; a manual check reports its result here and leaves closing
+// the dialog to the user.
 func (a *App) aboutDialog() {
 	ui.Dialog(a.aboutOpen, func(_ ui.Element) {
 		ui.Column().Style(aboutDialogStyle).Children(func() {
@@ -71,16 +92,20 @@ func (a *App) aboutDialog() {
 			}
 			ui.Text("版本 v" + version).Style(paramsHintStyle)
 			ui.Text("本地优先的 HTTP / WebSocket 桌面客户端。").Style(paramsHintStyle)
+			ui.DynamicOn(a.updateCheckStatus.Get, func(status string) {
+				if strings.TrimSpace(status) == "" {
+					return
+				}
+				ui.Text(status).Style(paramsHintStyle)
+			})
 			ui.Row().Style(bodyToolbarStyle).Children(func() {
 				ui.Spacer()
 				ui.Button("关闭").Label("关闭关于").
 					OnClick(func() { a.aboutOpen.Set(false) }).
 					Style(responseLiveButtonStyle)
 				ui.Button("检查更新").Label("检查更新").
-					OnClick(func() {
-						a.aboutOpen.Set(false)
-						a.checkForUpdate(ui.Current(), false)
-					}).
+					Disabled(func() bool { return a.updateChecking.Get() }).
+					OnClick(func() { a.checkForUpdate(ui.Current(), true, false) }).
 					Style(s.Height(28), s.Padding(4, 12), s.NoShrink(true))
 			})
 		})

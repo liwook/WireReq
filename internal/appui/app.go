@@ -1,6 +1,7 @@
 package appui
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"slices"
@@ -38,6 +39,9 @@ type Options struct {
 	// Nil disables saving responses to files. It may block and is called off
 	// the UI thread.
 	SaveFile func(suggestedName string, data []byte) (string, error)
+	// FetchRelease fetches the latest GitHub release. Nil uses updatecheck.Fetch.
+	// Tests inject a fake to avoid network access.
+	FetchRelease func(context.Context) (*updatecheck.Release, error)
 }
 
 // App holds the persisted workspace state and the UI-only state of the
@@ -48,6 +52,7 @@ type App struct {
 	wsClient    *wsengine.Client
 	secretStore secrets.Store
 	saveFile    func(suggestedName string, data []byte) (string, error)
+	fetchRelease func(context.Context) (*updatecheck.Release, error)
 	logger      *slog.Logger
 
 	mode          *ui.Signal[int]
@@ -85,9 +90,11 @@ type App struct {
 	importSummary  *ui.Signal[string]
 	importWarnings *ui.Signal[string]
 	shortcutsOpen  *ui.Signal[bool]
-	aboutOpen      *ui.Signal[bool]
-	updateInfo     *ui.Signal[*updatecheck.Release]
-	updateOpen     *ui.Signal[bool]
+	aboutOpen         *ui.Signal[bool]
+	updateChecking    *ui.Signal[bool]
+	updateCheckStatus *ui.Signal[string]
+	updateInfo        *ui.Signal[*updatecheck.Release]
+	updateOpen        *ui.Signal[bool]
 
 	httpTabs     *ui.Signal[[]*request]
 	httpSelected *ui.Signal[int]
@@ -162,6 +169,12 @@ func New(opts Options) (*App, error) {
 	if logger == nil {
 		logger = logging.Discard()
 	}
+	fetchRelease := opts.FetchRelease
+	if fetchRelease == nil {
+		fetchRelease = func(ctx context.Context) (*updatecheck.Release, error) {
+			return updatecheck.Fetch(ctx, nil)
+		}
+	}
 
 	collections, requests, _ := buildRuntimeWorkspace(ws.Collections)
 	environments := buildRuntimeEnvironments(ws.Environments)
@@ -173,6 +186,7 @@ func New(opts Options) (*App, error) {
 		wsClient:        wsengine.New(wsengine.Options{}),
 		secretStore:     secretStore,
 		saveFile:        opts.SaveFile,
+		fetchRelease:    fetchRelease,
 		logger:          logger,
 		mode:            ui.NewSignal(modeHTTP),
 		notice:          ui.NewSignal(""),
@@ -204,9 +218,11 @@ func New(opts Options) (*App, error) {
 		importSummary:   ui.NewSignal(""),
 		importWarnings:  ui.NewSignal(""),
 		shortcutsOpen:   ui.NewSignal(false),
-		aboutOpen:       ui.NewSignal(false),
-		updateInfo:      ui.NewSignal[*updatecheck.Release](nil),
-		updateOpen:      ui.NewSignal(false),
+		aboutOpen:         ui.NewSignal(false),
+		updateChecking:    ui.NewSignal(false),
+		updateCheckStatus: ui.NewSignal(""),
+		updateInfo:        ui.NewSignal[*updatecheck.Release](nil),
+		updateOpen:        ui.NewSignal(false),
 	}
 	a.indexTree()
 
