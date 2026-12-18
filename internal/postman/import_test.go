@@ -19,9 +19,14 @@ func importT(t *testing.T, doc string) *ImportResult {
 
 func allRequests(result *ImportResult) []workspace.Request {
 	out := append([]workspace.Request(nil), result.Collection.Requests...)
-	for _, folder := range result.Collection.Folders {
-		out = append(out, folder.Requests...)
+	var walk func([]workspace.Folder)
+	walk = func(folders []workspace.Folder) {
+		for _, folder := range folders {
+			out = append(out, folder.Requests...)
+			walk(folder.Folders)
+		}
 	}
+	walk(result.Collection.Folders)
 	return out
 }
 
@@ -143,7 +148,7 @@ func TestImportStandardV21(t *testing.T) {
 	}
 }
 
-func TestFoldersFlattened(t *testing.T) {
+func TestFoldersNested(t *testing.T) {
 	doc := `{"info":{"name":"x"},"item":[
 	  {"name":"根请求","request":{"method":"GET","url":"https://a.b/root"}},
 	  {"name":"A","item":[
@@ -158,20 +163,15 @@ func TestFoldersFlattened(t *testing.T) {
 	if len(result.Collection.Requests) != 1 || result.Collection.Requests[0].Name != "根请求" {
 		t.Fatalf("top-level requests = %+v", result.Collection.Requests)
 	}
-	folders := map[string][]string{}
-	for _, folder := range result.Collection.Folders {
-		for _, req := range folder.Requests {
-			folders[folder.Name] = append(folders[folder.Name], req.Name)
-		}
+	if len(result.Collection.Folders) != 1 || result.Collection.Folders[0].Name != "A" {
+		t.Fatalf("root folders = %+v", result.Collection.Folders)
 	}
-	if len(folders) != 2 {
-		t.Fatalf("flattened folders = %+v", folders)
+	a := result.Collection.Folders[0]
+	if len(a.Requests) != 1 || a.Requests[0].Name != "A1" {
+		t.Fatalf("folder A requests = %+v", a.Requests)
 	}
-	if got := folders["A"]; len(got) != 1 || got[0] != "A1" {
-		t.Errorf("folder A requests = %v", got)
-	}
-	if got := folders["A / B"]; len(got) != 1 || got[0] != "B1" {
-		t.Errorf("folder A / B requests = %v", got)
+	if len(a.Folders) != 1 || a.Folders[0].Name != "B" || len(a.Folders[0].Requests) != 1 || a.Folders[0].Requests[0].Name != "B1" {
+		t.Fatalf("folder A children = %+v", a.Folders)
 	}
 }
 

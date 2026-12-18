@@ -77,7 +77,7 @@ func Import(data []byte) (*ImportResult, error) {
 			},
 		},
 		seenWarnings: make(map[string]bool),
-		folderIndex:  make(map[string]int),
+		folderIndex:  make(map[string][]int),
 	}
 	switch x := v.(type) {
 	case map[string]any:
@@ -102,9 +102,10 @@ func Import(data []byte) (*ImportResult, error) {
 }
 
 type parser struct {
-	res          *ImportResult
+	res *ImportResult
 	seenWarnings map[string]bool
-	folderIndex  map[string]int
+	// folderIndex maps a folder path (NUL-joined) to its index path in the tree.
+	folderIndex map[string][]int
 }
 
 type authContext struct {
@@ -125,11 +126,15 @@ func (p *parser) warn(format string, args ...any) {
 }
 
 func (p *parser) requestCount() int {
-	count := len(p.res.Collection.Requests)
-	for _, folder := range p.res.Collection.Folders {
-		count += len(folder.Requests)
+	var countFolders func([]workspace.Folder) int
+	countFolders = func(folders []workspace.Folder) int {
+		count := 0
+		for _, folder := range folders {
+			count += len(folder.Requests) + countFolders(folder.Folders)
+		}
+		return count
 	}
-	return count
+	return len(p.res.Collection.Requests) + countFolders(p.res.Collection.Folders)
 }
 
 func (p *parser) addRequest(path []string, req workspace.Request) {
@@ -137,17 +142,30 @@ func (p *parser) addRequest(path []string, req workspace.Request) {
 		p.res.Collection.Requests = append(p.res.Collection.Requests, req)
 		return
 	}
-	name := strings.Join(path, " / ")
-	index, ok := p.folderIndex[name]
-	if !ok {
-		index = len(p.res.Collection.Folders)
-		p.folderIndex[name] = index
-		p.res.Collection.Folders = append(p.res.Collection.Folders, workspace.Folder{
-			ID:   workspace.NewID("folder"),
-			Name: name,
-		})
+	var parent *workspace.Folder
+	var parentIndex []int
+	for i, name := range path {
+		key := strings.Join(path[:i+1], "\x00")
+		index, ok := p.folderIndex[key]
+		if !ok {
+			folder := workspace.Folder{ID: workspace.NewID("folder"), Name: name}
+			if i == 0 {
+				p.res.Collection.Folders = append(p.res.Collection.Folders, folder)
+				index = []int{len(p.res.Collection.Folders) - 1}
+			} else {
+				parent.Folders = append(parent.Folders, folder)
+				index = append(append([]int(nil), parentIndex...), len(parent.Folders)-1)
+			}
+			p.folderIndex[key] = index
+		}
+		if i == 0 {
+			parent = &p.res.Collection.Folders[index[0]]
+		} else {
+			parent = &parent.Folders[index[len(index)-1]]
+		}
+		parentIndex = index
 	}
-	p.res.Collection.Folders[index].Requests = append(p.res.Collection.Folders[index].Requests, req)
+	parent.Requests = append(parent.Requests, req)
 }
 
 func (p *parser) walkItems(items []any, path []string, inherited authContext) {
