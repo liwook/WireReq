@@ -50,10 +50,11 @@ func (a *App) newItemMenu(menu *ui.Menu) {
 func (a *App) tabStrip() {
 	mode := a.mode.Peek()
 	tabs, selected := a.tabsForMode(mode)
+	tabElements := make(map[string]ui.Element)
 
 	ui.Row().Style(tabStripStyle).Children(func() {
 		parts := ui.TabsBase(selected)
-		parts.List.Style(tabListStyle).Scrollbars(false)
+		parts.List.Style(tabListStyle)
 		parts.Reorder(func(from, to int) {
 			list := tabs.Peek()
 			moved := ui.MoveItems(list, []int{from}, to)
@@ -77,6 +78,7 @@ func (a *App) tabStrip() {
 		parts.List.Children(func() {
 			ui.For(tabs, func(req *request) string { return req.id }, func(req *request) {
 				tab := parts.Tab().Label(req.name).Tooltip(req.name).Style(tabItemStyle).Group()
+				tabElements[req.id] = tab
 				tab.Children(func() {
 					ui.Text(req.name).Style(tabTextStyle)
 					parts.CloseButton().Style(tabCloseButtonStyle).Children(func() {
@@ -85,6 +87,22 @@ func (a *App) tabStrip() {
 				})
 			})
 		})
+		revealActive := func() {
+			list := tabs.Peek()
+			index := selected.Peek()
+			if index < 0 || index >= len(list) {
+				return
+			}
+			tab, ok := tabElements[list[index].id]
+			if !ok {
+				return
+			}
+			ui.Current().After(0, func() {
+				tab.ScrollIntoView(ui.ScrollIntoViewOptions{NearestContainer: true})
+			})
+		}
+		ui.Watch(func() int { return selected.Get() }, func(_, _ int) { revealActive() })
+		ui.Current().After(0, revealActive)
 		ui.Button("+").Label("新建").
 			Tooltip(shortcutTooltip("新建 HTTP 请求 / WS 连接 / 集合", ui.Cmd, ui.KeyN)).
 			Style(newTabButtonStyle).

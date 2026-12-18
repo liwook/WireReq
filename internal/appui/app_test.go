@@ -1,6 +1,7 @@
 package appui
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 
@@ -609,6 +610,35 @@ func TestNewCollectionFolderAndRename(t *testing.T) {
 	}
 	if got := reloaded.collections[1]; got.nameNow() != "新集合" || len(got.children) != 1 || got.children[0].nameNow() != "接口" {
 		t.Errorf("reloaded managed tree = %+v", got)
+	}
+}
+
+func TestActiveTabRevealWithManyTabs(t *testing.T) {
+	app, tt := newTestApp(t)
+	var lastReq *request
+	for i := 0; i < 12; i++ {
+		req := newEmptyRequest(modeHTTP)
+		req.name.Set(fmt.Sprintf("滚动标签%02d", i))
+		app.openRequest(req)
+		lastReq = req
+	}
+	tt.Frame()
+	last := -1
+	for i, req := range app.httpTabs.Peek() {
+		if req == lastReq {
+			last = i
+			break
+		}
+	}
+	if last < 0 {
+		t.Fatal("last opened tab not found")
+	}
+	app.httpSelected.Set(0)
+	tt.Frame()
+	app.httpSelected.Set(last)
+	tt.Frame()
+	if !tt.HasText(lastReq.name.Get()) {
+		t.Fatalf("active tab %q is not visible", lastReq.name.Get())
 	}
 }
 
