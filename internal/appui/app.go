@@ -100,6 +100,7 @@ type App struct {
 	aboutOpen         *ui.Signal[bool]
 	updateChecking    *ui.Signal[bool]
 	updateCheckStatus *ui.Signal[string]
+	updateStatusToken uint64
 	updateInfo        *ui.Signal[*updatecheck.Release]
 	updateOpen        *ui.Signal[bool]
 	downloadState     *ui.Signal[string]

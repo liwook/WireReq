@@ -15,7 +15,10 @@ import (
 	"github.com/liwook/WireReq/internal/updatecheck"
 )
 
-const updateCheckDelay = 3 * time.Second
+const (
+	updateCheckDelay   = 3 * time.Second
+	updateStatusEffect = 3 * time.Second
+)
 
 // installUpdateCheck checks GitHub once shortly after the window opens. The
 // network call runs off the UI thread; a failure is silent.
@@ -31,7 +34,10 @@ func (a *App) installUpdateCheck() {
 // unless a newer version exists. A manual check keeps the about dialog open
 // and reports checking, up-to-date, and failure states in it.
 func (a *App) checkForUpdate(ctx *ui.Context, manual, notify bool) {
+	var token uint64
 	if manual {
+		a.updateStatusToken++
+		token = a.updateStatusToken
 		a.updateChecking.Set(true)
 		a.updateCheckStatus.Set("正在检查更新…")
 	}
@@ -44,14 +50,19 @@ func (a *App) checkForUpdate(ctx *ui.Context, manual, notify bool) {
 			if err != nil || release == nil {
 				if manual {
 					a.updateCheckStatus.Set("检查失败，请稍后重试")
+					a.clearUpdateStatusLater(ctx, token)
 				}
 				return
 			}
 			if !updatecheck.Newer(mygo.App.Version(), release.Version) {
 				if manual {
 					a.updateCheckStatus.Set("当前已是最新版本 v" + strings.TrimPrefix(release.Version, "v"))
+					a.clearUpdateStatusLater(ctx, token)
 				}
 				return
+			}
+			if manual {
+				a.updateStatusToken++
 			}
 			a.updateCheckStatus.Set("")
 			if manual {
@@ -70,6 +81,20 @@ func (a *App) checkForUpdate(ctx *ui.Context, manual, notify bool) {
 	}()
 }
 
+func (a *App) clearUpdateStatusLater(ctx *ui.Context, token uint64) {
+	ctx.After(updateStatusEffect, func() {
+		if a.updateStatusToken == token {
+			a.updateCheckStatus.Set("")
+		}
+	})
+}
+
+func (a *App) clearUpdateStatus() {
+	a.updateStatusToken++
+	a.updateCheckStatus.Set("")
+	a.updateChecking.Set(false)
+}
+
 const updateNotificationID = "wirereq-update"
 
 func notifyUpdate(version string) {
@@ -85,6 +110,10 @@ func notifyUpdate(version string) {
 var (
 	aboutDialogStyle = s.Of(s.Width(400), s.Gap(10))
 	aboutBrandStyle  = s.Of(s.FontSize(20), s.FontWeight(s.Bold), s.TextColor(accentStrong))
+	aboutStatusStyle = s.Of(
+		s.Width(210), s.SingleLine(true), s.NoShrink(true),
+		s.FontSize(12), s.TextColor(s.Palette.TextMuted),
+	)
 )
 
 // aboutDialog shows the app version and a manual update check. The startup
@@ -100,21 +129,18 @@ func (a *App) aboutDialog() {
 			}
 			ui.Text("版本 v" + version).Style(paramsHintStyle)
 			ui.Text("本地优先的 HTTP / WebSocket 桌面客户端。").Style(paramsHintStyle)
-			ui.DynamicOn(a.updateCheckStatus.Get, func(status string) {
-				if strings.TrimSpace(status) == "" {
-					return
-				}
-				ui.Text(status).Style(paramsHintStyle)
-			})
 			ui.Row().Style(bodyToolbarStyle).Children(func() {
+				ui.DynamicOn(a.updateCheckStatus.Get, func(status string) {
+					ui.Text(status).Style(aboutStatusStyle)
+				})
 				ui.Spacer()
-				ui.Button("关闭").Label("关闭关于").
-					OnClick(func() { a.aboutOpen.Set(false) }).
-					Style(responseLiveButtonStyle)
 				ui.Button("检查更新").Label("检查更新").
 					Disabled(func() bool { return a.updateChecking.Get() }).
 					OnClick(func() { a.checkForUpdate(ui.Current(), true, false) }).
 					Style(s.Height(28), s.Padding(4, 12), s.NoShrink(true))
+				ui.Button("关闭").Label("关闭关于").
+					OnClick(func() { a.aboutOpen.Set(false) }).
+					Style(responseLiveButtonStyle)
 			})
 		})
 	})

@@ -71,6 +71,44 @@ func TestAboutDialogShowsVersionAndUpdateCheck(t *testing.T) {
 	}
 }
 
+func TestAboutDialogClearsStatusOnOpen(t *testing.T) {
+	app, tt := newTestApp(t)
+	app.updateCheckStatus.Set("当前已是最新版本 v0.0.0")
+	if err := tt.Click("设置"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click("关于 WireReq"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if app.updateCheckStatus.Peek() != "" {
+		t.Fatalf("stale status = %q", app.updateCheckStatus.Peek())
+	}
+	if tt.HasText("当前已是最新版本") {
+		t.Error("stale status text is still rendered")
+	}
+}
+
+func TestUpdateStatusClearsAfterDelay(t *testing.T) {
+	app, tt := newTestAppWithFetch(t, func(context.Context) (*updatecheck.Release, error) {
+		return &updatecheck.Release{Version: "0.0.0", URL: "https://example.com/release"}, nil
+	})
+	app.aboutOpen.Set(true)
+	tt.Frame()
+
+	if err := tt.Click("检查更新"); err != nil {
+		t.Fatal(err)
+	}
+	waitForCheckStatus(t, app, tt, "当前已是最新版本")
+	for i := 0; i < 300; i++ {
+		tt.Frame()
+		if app.updateCheckStatus.Peek() == "" {
+			return
+		}
+	}
+	t.Fatalf("status did not clear: %q", app.updateCheckStatus.Peek())
+}
+
 func TestManualCheckUpToDateKeepsAboutDialogOpen(t *testing.T) {
 	app, tt := newTestAppWithFetch(t, func(context.Context) (*updatecheck.Release, error) {
 		return &updatecheck.Release{Version: "0.0.0", URL: "https://example.com/release"}, nil
