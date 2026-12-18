@@ -43,12 +43,10 @@ func waitForExportSummary(t *testing.T, app *App, tt *ui.Tester, want string) {
 	t.Fatalf("export summary = %q, want to contain %q", app.exportSummary.Peek(), want)
 }
 
-func TestExportDialogOpensFromSettings(t *testing.T) {
+func TestExportDialogOpensFromContextMenu(t *testing.T) {
 	app, tt := newTestAppWithExport(t, nil, nil)
-	if err := tt.Click("设置"); err != nil {
-		t.Fatal(err)
-	}
-	if err := tt.Click("导出"); err != nil {
+	rightClickTreeItem(t, tt, "示例项目")
+	if err := tt.ChooseMenuItem("导出…"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -116,8 +114,12 @@ func TestExportContextMenuPrefillsFolder(t *testing.T) {
 	if !app.exportOpen.Peek() {
 		t.Fatal("export dialog did not open")
 	}
-	if !strings.Contains(app.exportScope.Peek(), "用户模块") {
-		t.Errorf("scope = %q", app.exportScope.Peek())
+	scope := app.exportScope.Peek()
+	if !strings.Contains(scope, "用户模块") {
+		t.Errorf("scope = %q", scope)
+	}
+	if strings.Contains(scope, "[") || strings.Contains(scope, "req_") || strings.Contains(scope, "folder_") {
+		t.Errorf("scope label exposes internal id: %q", scope)
 	}
 }
 

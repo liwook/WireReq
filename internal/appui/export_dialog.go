@@ -13,16 +13,31 @@ var exportFormats = []string{"Postman v2.1", "OpenAPI 3.1", "cURL"}
 
 var exportDialogStyle = s.Of(s.Width(460), s.Gap(10))
 
+func uniqueExportLabel(base string, used map[string]bool) string {
+	if !used[base] {
+		used[base] = true
+		return base
+	}
+	for i := 2; ; i++ {
+		candidate := fmt.Sprintf("%s（%d）", base, i)
+		if !used[candidate] {
+			used[candidate] = true
+			return candidate
+		}
+	}
+}
+
 func (a *App) openExportDialog(preferred string) {
 	options := []string{"全部请求"}
 	scopes := map[string]export.Scope{
 		"全部请求": {Kind: export.ScopeAll},
 	}
+	used := map[string]bool{"全部请求": true}
 	for _, root := range a.collections {
 		if root.kind != nodeCollection {
 			continue
 		}
-		collectionLabel := "集合：" + root.nameNow() + " [" + root.id + "]"
+		collectionLabel := uniqueExportLabel("集合："+root.nameNow(), used)
 		options = append(options, collectionLabel)
 		scopes[collectionLabel] = export.Scope{Kind: export.ScopeCollection, NodeID: root.id}
 		var walk func([]*treeNode, string)
@@ -30,18 +45,19 @@ func (a *App) openExportDialog(preferred string) {
 			for _, child := range children {
 				switch child.kind {
 				case nodeFolder:
-					label := "文件夹：" + prefix + child.nameNow() + " [" + child.id + "]"
+					path := prefix + child.nameNow()
+					label := uniqueExportLabel("文件夹："+path, used)
 					options = append(options, label)
 					scopes[label] = export.Scope{Kind: export.ScopeFolder, NodeID: child.id}
-					walk(child.children, prefix+child.nameNow()+" / ")
+					walk(child.children, path+" / ")
 				case nodeRequest:
-					label := "请求：" + prefix + child.nameNow() + " [" + child.id + "]"
+					label := uniqueExportLabel("请求："+prefix+child.nameNow(), used)
 					options = append(options, label)
 					scopes[label] = export.Scope{Kind: export.ScopeRequest, NodeID: child.id}
 				}
 			}
 		}
-		walk(root.children, "")
+		walk(root.children, root.nameNow()+" / ")
 	}
 	a.exportScopeMap = scopes
 	a.exportScopes.Set(options)
