@@ -15,7 +15,7 @@ func TestCURLExport(t *testing.T) {
 	}
 	text := string(result.Data)
 	for _, want := range []string{
-		"curl -X 'POST'",
+		"curl -g -X 'POST'",
 		"https://api.example.com/v1/login?from=app",
 		"Authorization: Bearer {{token}}",
 		`--data-raw '{"user":"demo"}'`,

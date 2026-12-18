@@ -2,7 +2,6 @@ package export
 
 import (
 	"encoding/json"
-	"fmt"
 	"net/url"
 	"strings"
 
@@ -21,12 +20,9 @@ func Postman(nodes []workspace.Node, name string) (Result, error) {
 		Exported:  httpCount,
 		SkippedWS: wsSkipped,
 	}
-	if wsSkipped > 0 {
-		result.Notes = append(result.Notes, fmt.Sprintf("已跳过 %d 个 WebSocket 请求", wsSkipped))
-	}
 	doc := map[string]any{
 		"info": map[string]any{
-			"name":   SafeFilename(name),
+			"name":   name,
 			"schema": postmanSchema,
 		},
 		"item": items,

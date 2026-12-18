@@ -42,13 +42,50 @@ type Result struct {
 	Notes       []string
 }
 
-var placeholderPattern = regexp.MustCompile(`^\{\{[^{}]+\}\}$`)
+var (
+	placeholderPattern = regexp.MustCompile(`^\{\{[^{}]+\}\}$`)
+	secretJSONPattern  = regexp.MustCompile(`(?i)("(?:authorization|token|access[_-]?token|refresh[_-]?token|password|secret|api[_-]?key|cookie|set-cookie)"\s*:\s*")([^"]*)(")`)
+)
+
+var sensitiveHeaderNames = []string{
+	"authorization", "token", "access-token", "refresh-token", "password",
+	"secret", "api-key", "apikey", "cookie", "set-cookie",
+}
+
+func sanitizeText(text string) string {
+	if text == "" || placeholderPattern.MatchString(strings.TrimSpace(text)) {
+		return text
+	}
+	return secretJSONPattern.ReplaceAllStringFunc(text, func(match string) string {
+		parts := secretJSONPattern.FindStringSubmatch(match)
+		if len(parts) != 4 || placeholderPattern.MatchString(parts[2]) {
+			return match
+		}
+		return parts[1] + "{{token}}" + parts[3]
+	})
+}
+
+func sanitizeHeaders(rows []workspace.KV) []workspace.KV {
+	out := slices.Clone(rows)
+	for i := range out {
+		for _, name := range sensitiveHeaderNames {
+			if strings.EqualFold(out[i].Key, name) && !placeholderPattern.MatchString(strings.TrimSpace(out[i].Value)) {
+				out[i].Value = "{{token}}"
+				break
+			}
+		}
+	}
+	return out
+}
 
 // SelectScope returns the roots covered by scope. A request scope returns a
 // single request node, which format generators count like any other request.
 func SelectScope(nodes []workspace.Node, scope Scope) ([]workspace.Node, error) {
-	if scope.Kind == "" || scope.Kind == ScopeAll {
+	if scope.Kind == ScopeAll {
 		return nodes, nil
+	}
+	if scope.Kind == "" {
+		return nil, fmt.Errorf("未选择导出范围")
 	}
 	var found []workspace.Node
 	var walk func([]workspace.Node) bool
@@ -101,8 +138,9 @@ func copyRequest(request workspace.Request) workspace.Request {
 	out.Body.Multipart = slices.Clone(request.Body.Multipart)
 	out.ResponseVariants = slices.Clone(request.ResponseVariants)
 	for i := range out.ResponseVariants {
-		out.ResponseVariants[i].Headers = slices.Clone(request.ResponseVariants[i].Headers)
+		out.ResponseVariants[i].Headers = sanitizeHeaders(request.ResponseVariants[i].Headers)
 		out.ResponseVariants[i].Redirects = slices.Clone(request.ResponseVariants[i].Redirects)
+		out.ResponseVariants[i].Body = sanitizeText(request.ResponseVariants[i].Body)
 	}
 	out.Auth.Token = sanitizeSensitive(request.Auth.Token, "token")
 	out.Auth.Password = sanitizeSensitive(request.Auth.Password, "password")
@@ -170,5 +208,20 @@ func SafeFilename(name string) string {
 	if name == "" {
 		return "export"
 	}
-	return name
+	trimmed := strings.TrimRight(name, " .")
+	if trimmed == "" {
+		return "export"
+	}
+	base := strings.ToUpper(strings.Split(trimmed, ".")[0])
+	reserved := map[string]bool{
+		"CON": true, "PRN": true, "AUX": true, "NUL": true,
+		"COM1": true, "COM2": true, "COM3": true, "COM4": true, "COM5": true,
+		"COM6": true, "COM7": true, "COM8": true, "COM9": true,
+		"LPT1": true, "LPT2": true, "LPT3": true, "LPT4": true, "LPT5": true,
+		"LPT6": true, "LPT7": true, "LPT8": true, "LPT9": true,
+	}
+	if reserved[base] {
+		return "_" + trimmed
+	}
+	return trimmed
 }

@@ -46,7 +46,7 @@ func CURL(nodes []workspace.Node, name string) (Result, error) {
 }
 
 func curlCommand(request *workspace.Request) string {
-	parts := []string{"curl", "-X", shellQuote(strings.ToUpper(request.Method))}
+	parts := []string{"curl", "-g", "-X", shellQuote(strings.ToUpper(request.Method))}
 	target := request.URL
 	query := make([]string, 0, len(request.QueryParams))
 	for _, row := range request.QueryParams {
@@ -89,6 +89,9 @@ func curlCommand(request *workspace.Request) string {
 	switch request.Body.Mode {
 	case workspace.BodyJSON, workspace.BodyText:
 		if request.Body.Text != "" {
+			if request.Body.Mode == workspace.BodyJSON && !hasHeader(request.Headers, "Content-Type") {
+				parts = append(parts, "-H", shellQuote("Content-Type: application/json"))
+			}
 			parts = append(parts, "--data-raw", shellQuote(request.Body.Text))
 		}
 	case workspace.BodyForm:
@@ -96,7 +99,7 @@ func curlCommand(request *workspace.Request) string {
 			if row.Key == "" || !row.Enabled {
 				continue
 			}
-			parts = append(parts, "--data-urlencode", shellQuote(row.Key+"="+row.Value))
+			parts = append(parts, "--data-urlencode", shellQuote(row.Key+"="+encodeQuery(row.Value)))
 		}
 	case workspace.BodyMultipart:
 		for _, part := range request.Body.Multipart {
@@ -115,6 +118,15 @@ func curlCommand(request *workspace.Request) string {
 		}
 	}
 	return strings.Join(parts, " ")
+}
+
+func hasHeader(rows []workspace.KV, name string) bool {
+	for _, row := range rows {
+		if row.Enabled && strings.EqualFold(row.Key, name) {
+			return true
+		}
+	}
+	return false
 }
 
 func shellQuote(value string) string {

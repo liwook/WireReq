@@ -98,7 +98,7 @@ func TestExportCURLToClipboard(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitForExportSummary(t, app, tt, "剪贴板")
-	if !strings.Contains(clipboard, "curl -X 'POST'") {
+	if !strings.Contains(clipboard, "curl -g -X 'POST'") {
 		t.Errorf("clipboard = %q", clipboard)
 	}
 	if strings.Contains(clipboard, "wss://") {

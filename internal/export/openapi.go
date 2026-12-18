@@ -18,26 +18,34 @@ func OpenAPI(nodes []workspace.Node, name string) (Result, error) {
 	result.Exported = httpCount
 	result.SkippedWS = wsCount
 	result.SkippedAuth = countAuth(roots)
-	if wsCount > 0 {
-		result.Notes = append(result.Notes, fmt.Sprintf("已跳过 %d 个 WebSocket 请求", wsCount))
-	}
 	if result.SkippedAuth > 0 {
 		result.Notes = append(result.Notes, fmt.Sprintf("OpenAPI 不支持鉴权，已跳过 %d 项鉴权配置", result.SkippedAuth))
 	}
 	if countResponses(roots) > 0 {
 		result.Notes = append(result.Notes, "响应变体未写入 OpenAPI 文件")
 	}
+	if bodies := countUnsupportedBodies(roots); bodies > 0 {
+		result.Notes = append(result.Notes, fmt.Sprintf("%d 个 multipart/二进制请求体已用示例字段表示，重新导入可能不完整", bodies))
+	}
 
 	paths := make(map[string]map[string]any)
 	tags := make(map[string]bool)
 	server := ""
 	used := make(map[string]int)
-	walkWithPaths(roots, nil, paths, used, tags, &server, name)
+	conflicts := 0
+	bases := make(map[string]bool)
+	walkWithPaths(roots, nil, paths, used, tags, &server, name, &conflicts, bases)
+	if conflicts > 0 {
+		result.Notes = append(result.Notes, fmt.Sprintf("%d 个同名同方法请求已追加路径后缀", conflicts))
+	}
+	if len(bases) > 1 {
+		result.Notes = append(result.Notes, fmt.Sprintf("检测到 %d 个服务器地址，servers 仅写入第一个", len(bases)))
+	}
 
 	doc := map[string]any{
 		"openapi": "3.1.0",
 		"info": map[string]any{
-			"title":   SafeFilename(name),
+			"title":   name,
 			"version": "1.0.0",
 		},
 		"paths": paths,
@@ -60,23 +68,30 @@ func OpenAPI(nodes []workspace.Node, name string) (Result, error) {
 	return result, nil
 }
 
-func walkWithPaths(nodes []workspace.Node, folders []string, paths map[string]map[string]any, used map[string]int, tags map[string]bool, server *string, name string) {
+func walkWithPaths(nodes []workspace.Node, folders []string, paths map[string]map[string]any, used map[string]int, tags map[string]bool, server *string, name string, conflicts *int, bases map[string]bool) {
 	for _, node := range nodes {
 		switch node.Kind {
 		case workspace.NodeCollection, workspace.NodeFolder:
 			next := append(append([]string(nil), folders...), node.Name)
-			walkWithPaths(node.Children, next, paths, used, tags, server, name)
+			walkWithPaths(node.Children, next, paths, used, tags, server, name, conflicts, bases)
 		case workspace.NodeRequest:
 			if node.Request == nil || node.Request.Kind == workspace.KindWebSocket {
 				continue
 			}
 			request := node.Request
 			base, path := splitRequestURL(request.URL)
+			if base != "" {
+				bases[base] = true
+			}
 			if *server == "" && base != "" {
 				*server = base
 			}
 			method := strings.ToLower(strings.TrimSpace(request.Method))
-			path = uniquePath(path, method, used)
+			var conflict bool
+			path, conflict = uniquePath(path, method, used)
+			if conflict {
+				*conflicts++
+			}
 			if paths[path] == nil {
 				paths[path] = make(map[string]any)
 			}
@@ -93,7 +108,7 @@ func walkWithPaths(nodes []workspace.Node, folders []string, paths map[string]ma
 func countResponses(nodes []workspace.Node) int {
 	total := 0
 	for _, node := range nodes {
-		if node.Request != nil {
+		if node.Request != nil && node.Request.Kind != workspace.KindWebSocket {
 			total += len(node.Request.ResponseVariants)
 		}
 		total += countResponses(node.Children)
@@ -104,10 +119,23 @@ func countResponses(nodes []workspace.Node) int {
 func countAuth(nodes []workspace.Node) int {
 	total := 0
 	for _, node := range nodes {
-		if node.Request != nil && node.Request.Auth.Type != workspace.AuthNone && node.Request.Auth.Type != "" {
+		if node.Request != nil && node.Request.Kind != workspace.KindWebSocket &&
+			node.Request.Auth.Type != workspace.AuthNone && node.Request.Auth.Type != "" {
 			total++
 		}
 		total += countAuth(node.Children)
+	}
+	return total
+}
+
+func countUnsupportedBodies(nodes []workspace.Node) int {
+	total := 0
+	for _, node := range nodes {
+		if node.Request != nil && node.Request.Kind != workspace.KindWebSocket &&
+			(node.Request.Body.Mode == workspace.BodyMultipart || node.Request.Body.Mode == workspace.BodyBinary) {
+			total++
+		}
+		total += countUnsupportedBodies(node.Children)
 	}
 	return total
 }
@@ -130,13 +158,13 @@ func splitRequestURL(raw string) (base, path string) {
 	return "", "/" + raw
 }
 
-func uniquePath(path, method string, used map[string]int) string {
+func uniquePath(path, method string, used map[string]int) (string, bool) {
 	key := method + " " + path
 	used[key]++
 	if used[key] == 1 {
-		return path
+		return path, false
 	}
-	return fmt.Sprintf("%s-%d", path, used[key])
+	return fmt.Sprintf("%s-%d", path, used[key]), true
 }
 
 func openAPIOperation(request *workspace.Request, tag string) map[string]any {
@@ -146,21 +174,27 @@ func openAPIOperation(request *workspace.Request, tag string) map[string]any {
 	}
 	parameters := make([]any, 0, len(request.PathParams)+len(request.QueryParams)+len(request.Headers))
 	for _, row := range request.PathParams {
-		parameters = append(parameters, openAPIParameter(row, "path", true))
+		if row.Enabled && row.Key != "" {
+			parameters = append(parameters, openAPIParameter(row, "path", true))
+		}
 	}
 	for _, row := range request.QueryParams {
-		parameters = append(parameters, openAPIParameter(row, "query", false))
+		if row.Enabled && row.Key != "" {
+			parameters = append(parameters, openAPIParameter(row, "query", false))
+		}
 	}
 	for _, row := range request.Headers {
-		parameters = append(parameters, openAPIParameter(row, "header", false))
+		if row.Enabled && row.Key != "" {
+			parameters = append(parameters, openAPIParameter(row, "header", false))
+		}
 	}
 	if len(parameters) > 0 {
 		operation["parameters"] = parameters
 	}
-	if example, ok := openAPIRequestBody(request.Body); ok {
+	if mediaType, example, ok := openAPIRequestBody(request.Body); ok {
 		operation["requestBody"] = map[string]any{
 			"content": map[string]any{
-				"application/json": map[string]any{"example": example},
+				mediaType: map[string]any{"example": example},
 			},
 		}
 	}
@@ -177,22 +211,39 @@ func openAPIParameter(row workspace.KV, in string, required bool) map[string]any
 	}
 }
 
-func openAPIRequestBody(body workspace.Body) (any, bool) {
+func openAPIRequestBody(body workspace.Body) (string, any, bool) {
 	switch body.Mode {
 	case workspace.BodyJSON:
 		var value any
 		if json.Unmarshal([]byte(body.Text), &value) == nil {
-			return value, true
+			return "application/json", value, true
 		}
-		return body.Text, true
+		return "application/json", body.Text, true
 	case workspace.BodyText:
-		return body.Text, true
+		return "text/plain", body.Text, true
 	case workspace.BodyForm:
 		values := make(map[string]any)
 		for _, row := range body.Form {
-			values[row.Key] = row.Value
+			if row.Enabled && row.Key != "" {
+				values[row.Key] = row.Value
+			}
 		}
-		return values, true
+		return "application/x-www-form-urlencoded", values, true
+	case workspace.BodyMultipart:
+		values := make(map[string]any)
+		for _, part := range body.Multipart {
+			if !part.Enabled || part.Name == "" {
+				continue
+			}
+			if part.Kind == "file" {
+				values[part.Name] = "@" + part.FilePath
+			} else {
+				values[part.Name] = part.Value
+			}
+		}
+		return "multipart/form-data", values, true
+	case workspace.BodyBinary:
+		return "application/octet-stream", body.FilePath, true
 	}
-	return nil, false
+	return "", nil, false
 }
