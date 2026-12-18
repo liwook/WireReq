@@ -191,6 +191,23 @@ func TestRedirectMetadataRoundTrip(t *testing.T) {
 	}
 }
 
+func TestLoadMigratesFlatFolderNames(t *testing.T) {
+	dir := t.TempDir()
+	s, _ := Open(dir)
+	raw := []byte(`{"schemaVersion":1,"collections":[{"id":"col_1","name":"示例项目","folders":[{"id":"folder_b","name":"beyond项目 / applet"},{"id":"folder_c","name":"beyond项目 / article"}],"requests":[],"environments":[]}],"environments":[]}`)
+	if err := os.WriteFile(filepath.Join(dir, workspaceFile), raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	res, err := s.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	folders := res.Workspace.Collections[0].Folders
+	if len(folders) != 1 || folders[0].Name != "beyond项目" || len(folders[0].Folders) != 2 {
+		t.Fatalf("migrated folders = %+v", folders)
+	}
+}
+
 func TestOldWorkspaceLoadsWithoutRedirectMetadata(t *testing.T) {
 	dir := t.TempDir()
 	s, _ := Open(dir)

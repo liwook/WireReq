@@ -1,6 +1,9 @@
 package workspace
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // SchemaVersion is the version of the persisted workspace layout.
 const SchemaVersion = 1
@@ -78,11 +81,107 @@ type Collection struct {
 	Folders  []Folder  `json:"folders,omitempty"`
 }
 
-// Folder groups requests inside a collection.
+// Folder groups requests and subfolders inside a collection.
 type Folder struct {
 	ID       string    `json:"id"`
 	Name     string    `json:"name"`
 	Requests []Request `json:"requests,omitempty"`
+	Folders  []Folder  `json:"folders,omitempty"`
+}
+
+// FlatFolderSeparator is the separator the importer used when it flattened
+// nested folders into a single name. MigrateFlatFolders splits names on it.
+const FlatFolderSeparator = " / "
+
+// MigrateFlatFolders turns legacy flattened folder names such as
+// "A / B" into nested folders. It is idempotent, keeps request IDs, and
+// merges siblings that share the same generated parent name.
+func MigrateFlatFolders(collections []Collection) []Collection {
+	if len(collections) == 0 {
+		return collections
+	}
+	out := make([]Collection, len(collections))
+	copy(out, collections)
+	for i := range out {
+		out[i].Folders = migrateFolderList(out[i].Folders)
+	}
+	return out
+}
+
+func migrateFolderList(folders []Folder) []Folder {
+	if len(folders) == 0 {
+		return folders
+	}
+	out := make([]Folder, 0, len(folders))
+	index := make(map[string]int, len(folders))
+	add := func(folder Folder) *Folder {
+		out = append(out, folder)
+		index[folder.Name] = len(out) - 1
+		return &out[len(out)-1]
+	}
+	findOrAdd := func(name string) *Folder {
+		if i, ok := index[name]; ok {
+			return &out[i]
+		}
+		return add(Folder{ID: NewID("folder"), Name: name})
+	}
+	for _, folder := range folders {
+		folder.Folders = migrateFolderList(folder.Folders)
+		parts := splitFlatFolderName(folder.Name)
+		if len(parts) <= 1 {
+			if i, ok := index[folder.Name]; ok {
+				out[i].Requests = append(out[i].Requests, folder.Requests...)
+				out[i].Folders = append(out[i].Folders, folder.Folders...)
+				continue
+			}
+			add(folder)
+			continue
+		}
+		parent := findOrAdd(parts[0])
+		for _, part := range parts[1 : len(parts)-1] {
+			parent = findOrAddChild(parent, part)
+		}
+		leaf := parts[len(parts)-1]
+		if child := findChild(parent, leaf); child != nil {
+			child.Requests = append(child.Requests, folder.Requests...)
+			child.Folders = append(child.Folders, folder.Folders...)
+			continue
+		}
+		folder.Name = leaf
+		parent.Folders = append(parent.Folders, folder)
+	}
+	return out
+}
+
+func splitFlatFolderName(name string) []string {
+	raw := strings.Split(name, FlatFolderSeparator)
+	parts := make([]string, 0, len(raw))
+	for _, part := range raw {
+		if part = strings.TrimSpace(part); part != "" {
+			parts = append(parts, part)
+		}
+	}
+	if len(parts) == 0 {
+		return []string{name}
+	}
+	return parts
+}
+
+func findChild(parent *Folder, name string) *Folder {
+	for i := range parent.Folders {
+		if parent.Folders[i].Name == name {
+			return &parent.Folders[i]
+		}
+	}
+	return nil
+}
+
+func findOrAddChild(parent *Folder, name string) *Folder {
+	if child := findChild(parent, name); child != nil {
+		return child
+	}
+	parent.Folders = append(parent.Folders, Folder{ID: NewID("folder"), Name: name})
+	return &parent.Folders[len(parent.Folders)-1]
 }
 
 // Request is an HTTP or WebSocket request. Fields that belong to the other

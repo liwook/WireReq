@@ -63,6 +63,7 @@ func (s *Store) Load() (LoadResult, error) {
 
 	ws, err := decodeWorkspace(raw)
 	if err == nil {
+		ws.Collections = workspace.MigrateFlatFolders(ws.Collections)
 		return LoadResult{Workspace: ws, Found: true}, nil
 	}
 	if errors.Is(err, ErrUnsupportedVersion) {
@@ -77,6 +78,7 @@ func (s *Store) Load() (LoadResult, error) {
 	if backupErr != nil {
 		return LoadResult{}, fmt.Errorf("store: decode workspace: %w (backup: %v)", err, backupErr)
 	}
+	ws.Collections = workspace.MigrateFlatFolders(ws.Collections)
 	return LoadResult{Workspace: ws, Found: true, Recovered: true}, nil
 }
 
