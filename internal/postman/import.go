@@ -102,7 +102,7 @@ func Import(data []byte) (*ImportResult, error) {
 }
 
 type parser struct {
-	res *ImportResult
+	res          *ImportResult
 	seenWarnings map[string]bool
 	// folderIndex maps a folder path (NUL-joined) to its index path in the tree.
 	folderIndex map[string][]int

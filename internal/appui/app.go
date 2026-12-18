@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net/http"
 	"slices"
 
 	s "github.com/egoist/mygo/style"
@@ -42,18 +43,23 @@ type Options struct {
 	// FetchRelease fetches the latest GitHub release. Nil uses updatecheck.Fetch.
 	// Tests inject a fake to avoid network access.
 	FetchRelease func(context.Context) (*updatecheck.Release, error)
+	// DownloadRelease downloads a release asset to destDir and returns the
+	// saved path. Nil uses updatecheck.Download with a dedicated HTTP client.
+	DownloadRelease func(context.Context, *updatecheck.Asset, string, func(done, total int64)) (string, error)
 }
 
 // App holds the persisted workspace state and the UI-only state of the
 // window.
 type App struct {
-	store       *store.Store
-	httpClient  *httpengine.Client
-	wsClient    *wsengine.Client
-	secretStore secrets.Store
-	saveFile    func(suggestedName string, data []byte) (string, error)
-	fetchRelease func(context.Context) (*updatecheck.Release, error)
-	logger      *slog.Logger
+	store           *store.Store
+	httpClient      *httpengine.Client
+	wsClient        *wsengine.Client
+	secretStore     secrets.Store
+	saveFile        func(suggestedName string, data []byte) (string, error)
+	fetchRelease    func(context.Context) (*updatecheck.Release, error)
+	downloadRelease func(context.Context, *updatecheck.Asset, string, func(done, total int64)) (string, error)
+	downloadCancel  context.CancelFunc
+	logger          *slog.Logger
 
 	mode          *ui.Signal[int]
 	notice        *ui.Signal[string]
@@ -81,20 +87,24 @@ type App struct {
 	envDeleteOpen   *ui.Signal[bool]
 	envDeleteTarget *ui.Signal[*environment]
 
-	importOpen     *ui.Signal[bool]
-	importSource   *ui.Signal[string]
-	importError    *ui.Signal[string]
-	importBusy     *ui.Signal[bool]
-	importDragOver *ui.Signal[bool]
-	importDone     *ui.Signal[bool]
-	importSummary  *ui.Signal[string]
-	importWarnings *ui.Signal[string]
-	shortcutsOpen  *ui.Signal[bool]
+	importOpen        *ui.Signal[bool]
+	importSource      *ui.Signal[string]
+	importError       *ui.Signal[string]
+	importBusy        *ui.Signal[bool]
+	importDragOver    *ui.Signal[bool]
+	importDone        *ui.Signal[bool]
+	importSummary     *ui.Signal[string]
+	importWarnings    *ui.Signal[string]
+	shortcutsOpen     *ui.Signal[bool]
 	aboutOpen         *ui.Signal[bool]
 	updateChecking    *ui.Signal[bool]
 	updateCheckStatus *ui.Signal[string]
 	updateInfo        *ui.Signal[*updatecheck.Release]
 	updateOpen        *ui.Signal[bool]
+	downloadState     *ui.Signal[string]
+	downloadPath      *ui.Signal[string]
+	downloadProgress  *ui.Signal[float32]
+	downloadError     *ui.Signal[string]
 
 	httpTabs     *ui.Signal[[]*request]
 	httpSelected *ui.Signal[int]
@@ -175,54 +185,65 @@ func New(opts Options) (*App, error) {
 			return updatecheck.Fetch(ctx, nil)
 		}
 	}
+	downloadRelease := opts.DownloadRelease
+	if downloadRelease == nil {
+		downloadRelease = func(ctx context.Context, asset *updatecheck.Asset, destDir string, onProgress func(done, total int64)) (string, error) {
+			return updatecheck.Download(ctx, &http.Client{}, asset, destDir, onProgress)
+		}
+	}
 
 	collections, requests, _ := buildRuntimeWorkspace(ws.Collections)
 	environments := buildRuntimeEnvironments(ws.Environments)
 	history := buildRuntimeHistory(ws.History, requests)
 
 	a := &App{
-		store:           st,
-		httpClient:      httpengine.New(httpengine.Options{UserAgent: "WireReq"}),
-		wsClient:        wsengine.New(wsengine.Options{}),
-		secretStore:     secretStore,
-		saveFile:        opts.SaveFile,
-		fetchRelease:    fetchRelease,
-		logger:          logger,
-		mode:            ui.NewSignal(modeHTTP),
-		notice:          ui.NewSignal(""),
-		sidebarTab:      ui.NewSignal(sidebarCollections),
-		query:           ui.NewSignal(""),
-		env:             ui.NewSignal(activeEnv),
-		sidebarWidth:    ui.NewSignal[float32](sidebarWidthDefault),
-		requestHeight:   ui.NewSignal[float32](requestHeightDefault),
-		collections:     collections,
-		nodes:           map[string]*treeNode{},
-		requests:        requests,
-		envs:            ui.NewSignalFunc(environments, nil),
-		history:         ui.NewSignalFunc(history, nil),
-		treeRev:         ui.NewSignal(0),
-		treeExpanded:    ui.NewSet[string](),
-		renameTarget:    ui.NewSignal[*treeNode](nil),
-		renameDraft:     ui.NewSignal(""),
-		deleteOpen:      ui.NewSignal(false),
-		deleteTarget:    ui.NewSignal[*treeNode](nil),
-		envManagerOpen:  ui.NewSignal(false),
-		envDeleteOpen:   ui.NewSignal(false),
-		envDeleteTarget: ui.NewSignal[*environment](nil),
-		importOpen:      ui.NewSignal(false),
-		importSource:    ui.NewSignal(""),
-		importError:     ui.NewSignal(""),
-		importBusy:      ui.NewSignal(false),
-		importDragOver:  ui.NewSignal(false),
-		importDone:      ui.NewSignal(false),
-		importSummary:   ui.NewSignal(""),
-		importWarnings:  ui.NewSignal(""),
-		shortcutsOpen:   ui.NewSignal(false),
+		store:             st,
+		httpClient:        httpengine.New(httpengine.Options{UserAgent: "WireReq"}),
+		wsClient:          wsengine.New(wsengine.Options{}),
+		secretStore:       secretStore,
+		saveFile:          opts.SaveFile,
+		fetchRelease:      fetchRelease,
+		downloadRelease:   downloadRelease,
+		logger:            logger,
+		mode:              ui.NewSignal(modeHTTP),
+		notice:            ui.NewSignal(""),
+		sidebarTab:        ui.NewSignal(sidebarCollections),
+		query:             ui.NewSignal(""),
+		env:               ui.NewSignal(activeEnv),
+		sidebarWidth:      ui.NewSignal[float32](sidebarWidthDefault),
+		requestHeight:     ui.NewSignal[float32](requestHeightDefault),
+		collections:       collections,
+		nodes:             map[string]*treeNode{},
+		requests:          requests,
+		envs:              ui.NewSignalFunc(environments, nil),
+		history:           ui.NewSignalFunc(history, nil),
+		treeRev:           ui.NewSignal(0),
+		treeExpanded:      ui.NewSet[string](),
+		renameTarget:      ui.NewSignal[*treeNode](nil),
+		renameDraft:       ui.NewSignal(""),
+		deleteOpen:        ui.NewSignal(false),
+		deleteTarget:      ui.NewSignal[*treeNode](nil),
+		envManagerOpen:    ui.NewSignal(false),
+		envDeleteOpen:     ui.NewSignal(false),
+		envDeleteTarget:   ui.NewSignal[*environment](nil),
+		importOpen:        ui.NewSignal(false),
+		importSource:      ui.NewSignal(""),
+		importError:       ui.NewSignal(""),
+		importBusy:        ui.NewSignal(false),
+		importDragOver:    ui.NewSignal(false),
+		importDone:        ui.NewSignal(false),
+		importSummary:     ui.NewSignal(""),
+		importWarnings:    ui.NewSignal(""),
+		shortcutsOpen:     ui.NewSignal(false),
 		aboutOpen:         ui.NewSignal(false),
 		updateChecking:    ui.NewSignal(false),
 		updateCheckStatus: ui.NewSignal(""),
 		updateInfo:        ui.NewSignal[*updatecheck.Release](nil),
 		updateOpen:        ui.NewSignal(false),
+		downloadState:     ui.NewSignal("idle"),
+		downloadPath:      ui.NewSignal(""),
+		downloadProgress:  ui.NewSignal[float32](0),
+		downloadError:     ui.NewSignal(""),
 	}
 	a.indexTree()
 

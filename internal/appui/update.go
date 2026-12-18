@@ -2,6 +2,10 @@ package appui
 
 import (
 	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -53,6 +57,10 @@ func (a *App) checkForUpdate(ctx *ui.Context, manual, notify bool) {
 			if manual {
 				a.aboutOpen.Set(false)
 			}
+			a.downloadState.Set(downloadIdle)
+			a.downloadPath.Set("")
+			a.downloadError.Set("")
+			a.downloadProgress.Set(0)
 			a.updateInfo.Set(release)
 			a.updateOpen.Set(true)
 			if notify {
@@ -121,6 +129,71 @@ var (
 	)
 )
 
+const (
+	downloadIdle        = "idle"
+	downloadDownloading = "downloading"
+	downloadDone        = "done"
+	downloadErrorState  = "error"
+	downloadCancelled   = "cancelled"
+)
+
+func downloadDestination(dataDir string) string {
+	home, err := os.UserHomeDir()
+	if err == nil {
+		dir := filepath.Join(home, "Downloads")
+		if info, statErr := os.Stat(dir); statErr == nil && info.IsDir() {
+			return dir
+		}
+	}
+	return dataDir
+}
+
+func (a *App) startDownload(ctx *ui.Context, release *updatecheck.Release) {
+	asset, err := updatecheck.PickAsset(release, runtime.GOOS, runtime.GOARCH)
+	if err != nil {
+		a.downloadError.Set(err.Error())
+		a.downloadState.Set(downloadErrorState)
+		return
+	}
+	a.downloadPath.Set("")
+	a.downloadError.Set("")
+	a.downloadProgress.Set(0)
+	a.downloadState.Set(downloadDownloading)
+
+	downloadCtx, cancel := context.WithCancel(context.Background())
+	a.downloadCancel = cancel
+	go func() {
+		path, err := a.downloadRelease(downloadCtx, asset, downloadDestination(a.store.Dir()), func(done, total int64) {
+			progress := float32(0)
+			if total > 0 && done > 0 {
+				progress = float32(done) / float32(total)
+			}
+			ctx.Post(func() { a.downloadProgress.Set(progress) })
+		})
+		ctx.Post(func() {
+			a.downloadCancel = nil
+			switch {
+			case err == nil:
+				a.downloadPath.Set(path)
+				a.downloadProgress.Set(1)
+				a.downloadState.Set(downloadDone)
+			case errors.Is(err, context.Canceled):
+				a.downloadError.Set("已取消下载")
+				a.downloadState.Set(downloadCancelled)
+			default:
+				a.downloadError.Set(err.Error())
+				a.downloadState.Set(downloadErrorState)
+			}
+		})
+	}()
+}
+
+func (a *App) cancelDownload() {
+	if a.downloadCancel != nil {
+		a.downloadCancel()
+	}
+}
+
 func (a *App) updateDialog() {
 	ui.Dialog(a.updateOpen, func(_ ui.Element) {
 		ui.Column().Style(updateDialogStyle).Children(func() {
@@ -138,17 +211,48 @@ func (a *App) updateDialog() {
 			ui.ScrollView().Style(s.Width(s.Fill), s.Height(220)).Children(func() {
 				ui.Text(notes).Style(updateNotesStyle).Selectable()
 			})
+			ui.DynamicOn(a.downloadState.Get, func(state string) {
+				switch state {
+				case downloadDownloading:
+					ui.Text("正在下载…").Style(paramsHintStyle)
+					ui.DynamicOn(a.downloadProgress.Get, func(progress float32) {
+						ui.ProgressBar(progress).Style(s.Width(s.Fill))
+					})
+				case downloadDone:
+					ui.Text("已下载到 " + a.downloadPath.Get()).Style(paramsHintStyle)
+				case downloadErrorState, downloadCancelled:
+					ui.Text(a.downloadError.Get()).Style(paramsHintStyle)
+				}
+			})
 			ui.Row().Style(bodyToolbarStyle).Children(func() {
 				ui.Spacer()
-				ui.Button("稍后").Label("稍后再说").
-					OnClick(func() { a.updateOpen.Set(false) }).
-					Style(responseLiveButtonStyle)
-				ui.Button("去下载").Label("打开下载页面").
-					OnClick(func() {
-						ui.Current().OpenURL(info.URL)
-						a.updateOpen.Set(false)
-					}).
-					Style(s.Height(28), s.Padding(4, 12), s.NoShrink(true))
+				ui.DynamicOn(a.downloadState.Get, func(state string) {
+					switch state {
+					case downloadDownloading:
+						ui.Button("取消").Label("取消下载").
+							OnClick(a.cancelDownload).
+							Style(responseLiveButtonStyle)
+					case downloadDone:
+						ui.Button("打开所在目录").Label("打开下载目录").
+							OnClick(func() { mygo.Shell.ShowItemInFolder(a.downloadPath.Get()) }).
+							Style(responseLiveButtonStyle)
+						ui.Button("关闭").Label("关闭更新").
+							OnClick(func() { a.updateOpen.Set(false) }).
+							Style(responseLiveButtonStyle)
+					default:
+						ui.Button("稍后").Label("稍后再说").
+							OnClick(func() { a.updateOpen.Set(false) }).
+							Style(responseLiveButtonStyle)
+						if state == downloadErrorState {
+							ui.Button("打开下载页面").Label("打开下载页面").
+								OnClick(func() { ui.Current().OpenURL(info.URL) }).
+								Style(responseLiveButtonStyle)
+						}
+						ui.Button("下载").Label("下载安装包").
+							OnClick(func() { a.startDownload(ui.Current(), info) }).
+							Style(s.Height(28), s.Padding(4, 12), s.NoShrink(true))
+					}
+				})
 			})
 		})
 	})

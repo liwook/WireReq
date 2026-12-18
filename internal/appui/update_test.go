@@ -3,6 +3,8 @@ package appui
 import (
 	"context"
 	"errors"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -12,11 +14,16 @@ import (
 )
 
 func newTestAppWithFetch(t *testing.T, fetch func(context.Context) (*updatecheck.Release, error)) (*App, *ui.Tester) {
+	return newTestAppWithUpdateDeps(t, fetch, nil)
+}
+
+func newTestAppWithUpdateDeps(t *testing.T, fetch func(context.Context) (*updatecheck.Release, error), download func(context.Context, *updatecheck.Asset, string, func(int64, int64)) (string, error)) (*App, *ui.Tester) {
 	t.Helper()
 	app, err := New(Options{
-		DataDir:      writeTestWorkspace(t, testWorkspaceData()),
-		Secrets:      newMemorySecrets(),
-		FetchRelease: fetch,
+		DataDir:         writeTestWorkspace(t, testWorkspaceData()),
+		Secrets:         newMemorySecrets(),
+		FetchRelease:    fetch,
+		DownloadRelease: download,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -126,6 +133,80 @@ func TestManualCheckNewVersionOpensUpdateDialog(t *testing.T) {
 	}
 }
 
+func waitForDownloadState(t *testing.T, app *App, tt *ui.Tester, want string) {
+	t.Helper()
+	for i := 0; i < 200; i++ {
+		tt.Frame()
+		if app.downloadState.Peek() == want {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatalf("download state = %q, want %q", app.downloadState.Peek(), want)
+}
+
+func currentPlatformRelease() *updatecheck.Release {
+	const version = "9.9.9"
+	name := "wirereq-" + version + ".dmg"
+	switch runtime.GOOS {
+	case "windows":
+		name = "wirereq-setup-" + version + "-amd64.exe"
+	case "linux":
+		name = "wirereq-" + version + "-linux-amd64.tar.gz"
+	}
+	return &updatecheck.Release{
+		Version: version,
+		Assets:  []updatecheck.Asset{{Name: name, URL: "https://example.com/installer"}},
+	}
+}
+
+func TestUpdateDialogDownloadsMatchingAsset(t *testing.T) {
+	release := currentPlatformRelease()
+	app, tt := newTestAppWithUpdateDeps(t,
+		func(context.Context) (*updatecheck.Release, error) { return release, nil },
+		func(_ context.Context, asset *updatecheck.Asset, destDir string, progress func(int64, int64)) (string, error) {
+			progress(5, 10)
+			progress(10, 10)
+			return filepath.Join(destDir, asset.Name), nil
+		},
+	)
+	app.updateInfo.Set(release)
+	app.updateOpen.Set(true)
+	tt.Frame()
+
+	if err := tt.Click("下载"); err != nil {
+		t.Fatal(err)
+	}
+	waitForDownloadState(t, app, tt, downloadDone)
+	if app.downloadPath.Peek() == "" {
+		t.Error("download path is empty")
+	}
+	if !tt.HasText("已下载到") || !tt.HasText("打开所在目录") {
+		t.Error("download result actions are missing")
+	}
+}
+
+func TestUpdateDialogDownloadFailureKeepsReleaseLink(t *testing.T) {
+	release := currentPlatformRelease()
+	app, tt := newTestAppWithUpdateDeps(t,
+		func(context.Context) (*updatecheck.Release, error) { return release, nil },
+		func(context.Context, *updatecheck.Asset, string, func(int64, int64)) (string, error) {
+			return "", errors.New("network down")
+		},
+	)
+	app.updateInfo.Set(release)
+	app.updateOpen.Set(true)
+	tt.Frame()
+
+	if err := tt.Click("下载"); err != nil {
+		t.Fatal(err)
+	}
+	waitForDownloadState(t, app, tt, downloadErrorState)
+	if !tt.HasText("打开下载页面") {
+		t.Error("release page fallback is missing")
+	}
+}
+
 func TestUpdateDialogShowsRelease(t *testing.T) {
 	app, tt := newTestApp(t)
 	app.updateInfo.Set(&updatecheck.Release{
@@ -135,7 +216,7 @@ func TestUpdateDialogShowsRelease(t *testing.T) {
 	})
 	app.updateOpen.Set(true)
 	tt.Frame()
-	for _, want := range []string{"发现新版本", "9.9.9", "测试更新说明", "去下载", "稍后"} {
+	for _, want := range []string{"发现新版本", "9.9.9", "测试更新说明", "下载", "稍后"} {
 		if !tt.HasText(want) {
 			t.Errorf("update dialog missing %q", want)
 		}
