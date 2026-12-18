@@ -145,9 +145,10 @@ func New(opts Options) (*App, error) {
 		ws = defaultWorkspace()
 		needsSave = true
 	}
-	if len(ws.Collections) == 0 {
-		ws.Collections = []workspace.Collection{{
+	if len(ws.Nodes) == 0 {
+		ws.Nodes = []workspace.Node{{
 			ID:   workspace.NewID("col"),
+			Kind: workspace.NodeCollection,
 			Name: "默认集合",
 		}}
 		needsSave = true
@@ -194,7 +195,7 @@ func New(opts Options) (*App, error) {
 		}
 	}
 
-	collections, requests, _ := buildRuntimeWorkspace(ws.Collections)
+	collections, requests, _ := buildRuntimeWorkspace(ws.Nodes)
 	environments := buildRuntimeEnvironments(ws.Environments)
 	history := buildRuntimeHistory(ws.History, requests)
 
@@ -296,8 +297,9 @@ func defaultWorkspace() workspace.Workspace {
 	envID := workspace.NewID("env")
 	return workspace.Workspace{
 		SchemaVersion: workspace.SchemaVersion,
-		Collections: []workspace.Collection{{
+		Nodes: []workspace.Node{{
 			ID:   workspace.NewID("col"),
+			Kind: workspace.NodeCollection,
 			Name: "默认集合",
 		}},
 		Environments: []workspace.Environment{{
@@ -325,38 +327,37 @@ func buildRuntimeEnvironments(values []workspace.Environment) []*environment {
 	return out
 }
 
-func buildRuntimeWorkspace(collections []workspace.Collection) ([]*treeNode, map[string]*request, []string) {
+func buildRuntimeWorkspace(nodes []workspace.Node) ([]*treeNode, map[string]*request, []string) {
 	requests := make(map[string]*request)
-	var roots []*treeNode
-	var expanded []string
-	for _, col := range collections {
-		collection := containerNode(nodeCollection, col.ID, col.Name)
-		expanded = append(expanded, col.ID)
-		for _, folder := range col.Folders {
-			appendChild(collection, buildFolderNode(folder, requests, &expanded))
-		}
-		for _, value := range col.Requests {
-			req := requestFromModel(value)
-			requests[req.id] = req
-			appendChild(collection, requestNode(req))
-		}
-		roots = append(roots, collection)
-	}
-	return roots, requests, expanded
+	expanded := make([]string, 0)
+	return buildRuntimeNodes(nodes, requests, &expanded), requests, expanded
 }
 
-func buildFolderNode(folder workspace.Folder, requests map[string]*request, expanded *[]string) *treeNode {
-	node := containerNode(nodeFolder, folder.ID, folder.Name)
-	*expanded = append(*expanded, folder.ID)
-	for _, value := range folder.Requests {
-		req := requestFromModel(value)
-		requests[req.id] = req
-		appendChild(node, requestNode(req))
+func buildRuntimeNodes(nodes []workspace.Node, requests map[string]*request, expanded *[]string) []*treeNode {
+	out := make([]*treeNode, 0, len(nodes))
+	for _, value := range nodes {
+		switch value.Kind {
+		case workspace.NodeRequest:
+			if value.Request == nil {
+				continue
+			}
+			req := requestFromModel(*value.Request)
+			requests[req.id] = req
+			out = append(out, requestNode(req))
+		case workspace.NodeFolder, workspace.NodeCollection:
+			kind := nodeFolder
+			if value.Kind == workspace.NodeCollection {
+				kind = nodeCollection
+			}
+			node := containerNode(kind, value.ID, value.Name)
+			*expanded = append(*expanded, value.ID)
+			for _, child := range buildRuntimeNodes(value.Children, requests, expanded) {
+				appendChild(node, child)
+			}
+			out = append(out, node)
+		}
 	}
-	for _, child := range folder.Folders {
-		appendChild(node, buildFolderNode(child, requests, expanded))
-	}
-	return node
+	return out
 }
 
 func (a *App) indexTree() {

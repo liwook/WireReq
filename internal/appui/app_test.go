@@ -417,8 +417,8 @@ func TestFirstRunCreatesDefaultWorkspace(t *testing.T) {
 	if !res.Found {
 		t.Fatal("workspace file was not created")
 	}
-	if len(res.Workspace.Collections) != 1 || res.Workspace.Collections[0].Name != "默认集合" {
-		t.Errorf("collections = %+v", res.Workspace.Collections)
+	if len(res.Workspace.Nodes) != 1 || res.Workspace.Nodes[0].Name != "默认集合" {
+		t.Errorf("nodes = %+v", res.Workspace.Nodes)
 	}
 	if len(res.Workspace.Environments) != 1 || res.Workspace.Environments[0].Name != "dev" {
 		t.Errorf("environments = %+v", res.Workspace.Environments)
@@ -643,22 +643,20 @@ func TestActiveTabRevealWithManyTabs(t *testing.T) {
 }
 
 func TestNestedFoldersRoundTripAndMoveGuard(t *testing.T) {
+	nestedRequest := workspace.Request{
+		ID: "req_nested", Name: "嵌套请求", Kind: workspace.KindHTTP,
+		Method: "GET", URL: "https://example.test/",
+		Body: workspace.Body{Mode: workspace.BodyNone}, Auth: workspace.Auth{Type: workspace.AuthNone},
+	}
 	ws := workspace.Workspace{
 		SchemaVersion: workspace.SchemaVersion,
-		Collections: []workspace.Collection{{
-			ID:   "col_nested",
-			Name: "嵌套集合",
-			Folders: []workspace.Folder{{
-				ID:   "folder_parent",
-				Name: "beyond项目",
-				Folders: []workspace.Folder{{
-					ID:   "folder_child",
-					Name: "applet",
-					Requests: []workspace.Request{{
-						ID: "req_nested", Name: "嵌套请求", Kind: workspace.KindHTTP,
-						Method: "GET", URL: "https://example.test/",
-						Body: workspace.Body{Mode: workspace.BodyNone}, Auth: workspace.Auth{Type: workspace.AuthNone},
-					}},
+		Nodes: []workspace.Node{{
+			ID: "col_nested", Kind: workspace.NodeCollection, Name: "嵌套集合",
+			Children: []workspace.Node{{
+				ID: "folder_parent", Kind: workspace.NodeFolder, Name: "beyond项目",
+				Children: []workspace.Node{{
+					ID: "folder_child", Kind: workspace.NodeFolder, Name: "applet",
+					Children: []workspace.Node{fixtureRequestNode(nestedRequest)},
 				}},
 			}},
 		}},
@@ -679,10 +677,10 @@ func TestNestedFoldersRoundTripAndMoveGuard(t *testing.T) {
 	}
 
 	snapshot := app.snapshotWorkspace()
-	if len(snapshot.Collections[0].Folders) != 1 ||
-		len(snapshot.Collections[0].Folders[0].Folders) != 1 ||
-		len(snapshot.Collections[0].Folders[0].Folders[0].Requests) != 1 {
-		t.Fatalf("snapshot lost nested folders: %+v", snapshot.Collections[0].Folders)
+	if len(snapshot.Nodes) != 1 || len(snapshot.Nodes[0].Children) != 1 ||
+		len(snapshot.Nodes[0].Children[0].Children) != 1 ||
+		len(snapshot.Nodes[0].Children[0].Children[0].Children) != 1 {
+		t.Fatalf("snapshot lost nested folders: %+v", snapshot.Nodes)
 	}
 
 	app.moveNode(parent, child)

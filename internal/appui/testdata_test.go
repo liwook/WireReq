@@ -20,6 +20,12 @@ const (
 	testStagingEnvID = "env-staging"
 )
 
+func fixtureRequestNode(request workspace.Request) workspace.Node {
+	return workspace.Node{
+		ID: request.ID, Kind: workspace.NodeRequest, Name: request.Name, Request: &request,
+	}
+}
+
 func testWorkspaceData() workspace.Workspace {
 	login := workspace.Request{
 		ID: testLoginID, Name: "登录", Kind: workspace.KindHTTP, Method: "POST",
@@ -82,14 +88,21 @@ func testWorkspaceData() workspace.Workspace {
 	}
 	return workspace.Workspace{
 		SchemaVersion: workspace.SchemaVersion,
-		Collections: []workspace.Collection{{
+		Nodes: []workspace.Node{{
 			ID:   "collection-sample",
+			Kind: workspace.NodeCollection,
 			Name: "示例项目",
-			Folders: []workspace.Folder{
-				{ID: "folder-users", Name: "用户模块", Requests: []workspace.Request{user, login, captcha}},
-				{ID: "folder-orders", Name: "订单", Requests: []workspace.Request{order}},
+			Children: []workspace.Node{
+				{
+					ID: "folder-users", Kind: workspace.NodeFolder, Name: "用户模块",
+					Children: []workspace.Node{fixtureRequestNode(user), fixtureRequestNode(login), fixtureRequestNode(captcha)},
+				},
+				{
+					ID: "folder-orders", Kind: workspace.NodeFolder, Name: "订单",
+					Children: []workspace.Node{fixtureRequestNode(order)},
+				},
+				fixtureRequestNode(ws),
 			},
-			Requests: []workspace.Request{ws},
 		}},
 		Environments: []workspace.Environment{
 			{ID: testDevEnvID, Name: "dev"},
@@ -211,21 +224,17 @@ func (m *memorySecrets) Delete(key string) error {
 }
 
 func workspaceRequest(ws *workspace.Workspace, id string) *workspace.Request {
-	for i := range ws.Collections {
-		collection := &ws.Collections[i]
-		for j := range collection.Requests {
-			if collection.Requests[j].ID == id {
-				return &collection.Requests[j]
+	var walk func([]workspace.Node) *workspace.Request
+	walk = func(nodes []workspace.Node) *workspace.Request {
+		for i := range nodes {
+			if nodes[i].Request != nil && nodes[i].Request.ID == id {
+				return nodes[i].Request
+			}
+			if found := walk(nodes[i].Children); found != nil {
+				return found
 			}
 		}
-		for j := range collection.Folders {
-			folder := &collection.Folders[j]
-			for k := range folder.Requests {
-				if folder.Requests[k].ID == id {
-					return &folder.Requests[k]
-				}
-			}
-		}
+		return nil
 	}
-	return nil
+	return walk(ws.Nodes)
 }

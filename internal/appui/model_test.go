@@ -75,18 +75,16 @@ func TestRequestSectionCount(t *testing.T) {
 func TestRequestModelRoundTrip(t *testing.T) {
 	var source workspace.Request
 	fixture := testWorkspaceData()
-	var walk func([]workspace.Folder)
-	walk = func(folders []workspace.Folder) {
-		for _, folder := range folders {
-			for _, req := range folder.Requests {
-				if req.ID == testLoginID {
-					source = req
-				}
+	var walk func([]workspace.Node)
+	walk = func(nodes []workspace.Node) {
+		for _, node := range nodes {
+			if node.Request != nil && node.Request.ID == testLoginID {
+				source = *node.Request
 			}
-			walk(folder.Folders)
+			walk(node.Children)
 		}
 	}
-	walk(fixture.Collections[0].Folders)
+	walk(fixture.Nodes)
 	if source.ID == "" {
 		t.Fatal("login fixture request not found")
 	}
@@ -332,7 +330,7 @@ func requestIDs(nodes []*treeNode) []string {
 }
 
 func TestFilterTree(t *testing.T) {
-	collections, _, _ := buildRuntimeWorkspace(testWorkspaceData().Collections)
+	collections, _, _ := buildRuntimeWorkspace(testWorkspaceData().Nodes)
 	all := requestIDs(filterTree(collections, ""))
 	if len(all) != 5 {
 		t.Fatalf("unfiltered tree has %d requests, want 5", len(all))

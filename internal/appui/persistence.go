@@ -20,18 +20,7 @@ func (a *App) snapshotWorkspace() workspace.Workspace {
 		if col.kind != nodeCollection {
 			continue
 		}
-		wc := workspace.Collection{ID: col.id, Name: col.name.Get()}
-		for _, child := range col.children {
-			switch child.kind {
-			case nodeFolder:
-				wc.Folders = append(wc.Folders, folderFromTree(child))
-			case nodeRequest:
-				if child.request != nil {
-					wc.Requests = append(wc.Requests, child.request.toWorkspace())
-				}
-			}
-		}
-		ws.Collections = append(ws.Collections, wc)
+		ws.Nodes = append(ws.Nodes, nodeFromTree(col))
 	}
 	for _, env := range a.envs.Get() {
 		ws.Environments = append(ws.Environments, env.toWorkspace())
@@ -43,17 +32,27 @@ func (a *App) snapshotWorkspace() workspace.Workspace {
 	return ws
 }
 
-func folderFromTree(node *treeNode) workspace.Folder {
-	folder := workspace.Folder{ID: node.id, Name: node.name.Get()}
-	for _, child := range node.children {
-		switch {
-		case child.request != nil:
-			folder.Requests = append(folder.Requests, child.request.toWorkspace())
-		case child.kind == nodeFolder:
-			folder.Folders = append(folder.Folders, folderFromTree(child))
+func nodeFromTree(node *treeNode) workspace.Node {
+	switch node.kind {
+	case nodeRequest:
+		if node.request == nil {
+			return workspace.Node{}
 		}
+		model := node.request.toWorkspace()
+		return workspace.Node{ID: node.id, Kind: workspace.NodeRequest, Name: model.Name, Request: &model}
+	case nodeCollection, nodeFolder:
+		out := workspace.Node{ID: node.id, Kind: workspace.NodeCollection, Name: node.name.Get()}
+		if node.kind == nodeFolder {
+			out.Kind = workspace.NodeFolder
+		}
+		for _, child := range node.children {
+			if converted := nodeFromTree(child); converted.ID != "" {
+				out.Children = append(out.Children, converted)
+			}
+		}
+		return out
 	}
-	return folder
+	return workspace.Node{}
 }
 
 func (a *App) sessionSnapshot() workspace.Session {
