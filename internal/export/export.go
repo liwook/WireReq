@@ -126,6 +126,33 @@ func Sanitized(nodes []workspace.Node) []workspace.Node {
 	return out
 }
 
+// ScopeNodes returns the request-bearing nodes of a selected scope. A single
+// collection or folder root is unwrapped so format generators do not create
+// an extra folder named after the collection itself.
+func ScopeNodes(nodes []workspace.Node) []workspace.Node {
+	if len(nodes) == 1 && (nodes[0].Kind == workspace.NodeCollection || nodes[0].Kind == workspace.NodeFolder) {
+		return nodes[0].Children
+	}
+	return nodes
+}
+
+// CountRequests reports HTTP and WebSocket request nodes in a tree.
+func CountRequests(nodes []workspace.Node) (http, websocket int) {
+	for _, node := range nodes {
+		if node.Request != nil {
+			if node.Request.Kind == workspace.KindWebSocket {
+				websocket++
+			} else {
+				http++
+			}
+		}
+		h, w := CountRequests(node.Children)
+		http += h
+		websocket += w
+	}
+	return http, websocket
+}
+
 // SafeFilename cleans a display name for use as an export file name.
 func SafeFilename(name string) string {
 	name = strings.TrimSpace(name)
