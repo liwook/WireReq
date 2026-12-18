@@ -123,6 +123,26 @@ func TestExportContextMenuPrefillsFolder(t *testing.T) {
 	}
 }
 
+func TestExportRequestScopeShowsMethodBadge(t *testing.T) {
+	app, tt := newTestAppWithExport(t, nil, nil)
+	app.openExportDialog("")
+	method := ""
+	for _, label := range app.exportScopes.Peek() {
+		if strings.HasPrefix(label, "请求：") {
+			app.exportScope.Set(label)
+			method = app.exportScopeMeta[label].Method
+			break
+		}
+	}
+	tt.Frame()
+	if method == "" {
+		t.Fatal("request scope has no method metadata")
+	}
+	if !tt.HasText(method) {
+		t.Errorf("request scope trigger does not show method %q", method)
+	}
+}
+
 func TestExportSaveFailureShowsError(t *testing.T) {
 	app, tt := newTestAppWithExport(t, func(string, []byte) (string, error) {
 		return "", errors.New("disk full")

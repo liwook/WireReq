@@ -69,6 +69,7 @@ type App struct {
 	writeClipboard  func(text string) error
 	exportResult    *export.Result
 	exportScopeMap  map[string]export.Scope
+	exportScopeMeta map[string]exportScopeMeta
 	downloadCancel  context.CancelFunc
 	downloadToken   uint64
 	logger          *slog.Logger
@@ -240,6 +241,7 @@ func New(opts Options) (*App, error) {
 		installUpdate:     installUpdate,
 		writeClipboard:    writeClipboard,
 		exportScopeMap:    make(map[string]export.Scope),
+		exportScopeMeta:   make(map[string]exportScopeMeta),
 		logger:            logger,
 		mode:              ui.NewSignal(modeHTTP),
 		notice:            ui.NewSignal(""),
