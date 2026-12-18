@@ -15,26 +15,26 @@ import (
 
 var httpMethods = []string{"get", "post", "put", "patch", "delete", "head", "options", "trace"}
 
-// Import parses one OpenAPI 3.0 or 3.1 document and returns a collection of
-// requests. JSON request bodies become editable JSON examples.
-func Import(data []byte) (workspace.Collection, error) {
+// Import parses one OpenAPI 3.0 or 3.1 document and returns a collection Node
+// whose children are the imported requests.
+func Import(data []byte) (workspace.Node, error) {
 	var raw any
 	if err := yaml.Unmarshal(data, &raw); err != nil {
-		return workspace.Collection{}, fmt.Errorf("解析 OpenAPI 文件失败：%w", err)
+		return workspace.Node{}, fmt.Errorf("解析 OpenAPI 文件失败：%w", err)
 	}
 	root := asMap(raw)
 	if root == nil {
-		return workspace.Collection{}, errors.New("OpenAPI 文件不是对象")
+		return workspace.Node{}, errors.New("OpenAPI 文件不是对象")
 	}
 	version := strings.TrimSpace(asString(root["openapi"]))
 	if version == "" {
 		if asString(root["swagger"]) != "" {
-			return workspace.Collection{}, errors.New("暂不支持 Swagger 2.0，请使用 OpenAPI 3.0 或 3.1")
+			return workspace.Node{}, errors.New("暂不支持 Swagger 2.0，请使用 OpenAPI 3.0 或 3.1")
 		}
-		return workspace.Collection{}, errors.New("OpenAPI 文件缺少 openapi 版本")
+		return workspace.Node{}, errors.New("OpenAPI 文件缺少 openapi 版本")
 	}
 	if !supportedVersion(version) {
-		return workspace.Collection{}, fmt.Errorf("仅支持 OpenAPI 3.0 和 3.1，当前为 %s", version)
+		return workspace.Node{}, fmt.Errorf("仅支持 OpenAPI 3.0 和 3.1，当前为 %s", version)
 	}
 	title := strings.TrimSpace(asString(asMap(root["info"])["title"]))
 	if title == "" {
@@ -48,7 +48,11 @@ func Import(data []byte) (workspace.Collection, error) {
 	}
 	sort.Strings(pathKeys)
 
-	collection := workspace.Collection{ID: workspace.NewID("col"), Name: title}
+	collection := workspace.Node{
+		ID:   workspace.NewID("col"),
+		Kind: workspace.NodeCollection,
+		Name: title,
+	}
 	for _, path := range pathKeys {
 		item := asMap(paths[path])
 		if item == nil {
@@ -62,13 +66,19 @@ func Import(data []byte) (workspace.Collection, error) {
 			}
 			request, err := importOperation(root, baseURL, path, method, operation, pathParams)
 			if err != nil {
-				return workspace.Collection{}, err
+				return workspace.Node{}, err
 			}
-			collection.Requests = append(collection.Requests, request)
+			node := request
+			collection.Children = append(collection.Children, workspace.Node{
+				ID:      node.ID,
+				Kind:    workspace.NodeRequest,
+				Name:    node.Name,
+				Request: &node,
+			})
 		}
 	}
-	if len(collection.Requests) == 0 {
-		return workspace.Collection{}, errors.New("OpenAPI 文件中没有可导入的 HTTP 操作")
+	if len(collection.Children) == 0 {
+		return workspace.Node{}, errors.New("OpenAPI 文件中没有可导入的 HTTP 操作")
 	}
 	return collection, nil
 }

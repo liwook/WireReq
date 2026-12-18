@@ -164,7 +164,7 @@ func (a *App) importDocument() {
 				return
 			}
 			c.Post(func() {
-				a.finishImport(result.Collection, result.Environment, result.Warnings)
+				a.finishImport(result.Root, result.Environment, result.Warnings)
 			})
 			return
 		}
@@ -183,19 +183,19 @@ func (a *App) importDocument() {
 	}()
 }
 
-func (a *App) finishImport(collection workspace.Collection, environment *workspace.Environment, warnings []string) {
-	count := a.addImportedCollection(collection)
+func (a *App) finishImport(root workspace.Node, environment *workspace.Environment, warnings []string) {
+	count := a.addImportedCollection(root)
 	a.importBusy.Set(false)
 	if count == 0 {
 		a.importError.Set("导入文件中没有可导入的请求")
-		a.logger.Warn("import contained no requests", "collection", collection.Name)
+		a.logger.Warn("import contained no requests", "collection", root.Name)
 		return
 	}
 	a.addImportedEnvironment(environment)
 	a.importError.Set("")
-	summary := fmt.Sprintf("已导入“%s”，%d 个请求", collection.Name, count)
+	summary := fmt.Sprintf("已导入“%s”，%d 个请求", root.Name, count)
 	if len(warnings) > 0 {
-		a.logger.Warn("import completed with warnings", "collection", collection.Name, "count", len(warnings))
+		a.logger.Warn("import completed with warnings", "collection", root.Name, "count", len(warnings))
 		withWarnings := fmt.Sprintf("%s，%d 条提示", summary, len(warnings))
 		a.importDone.Set(true)
 		a.importSummary.Set(withWarnings)
@@ -233,8 +233,8 @@ func (a *App) addImportedEnvironment(model *workspace.Environment) {
 	a.env.Set(env.id)
 }
 
-func (a *App) addImportedCollection(collection workspace.Collection) int {
-	roots, requests, expanded := buildRuntimeWorkspace([]workspace.Collection{collection})
+func (a *App) addImportedCollection(root workspace.Node) int {
+	roots, requests, expanded := buildRuntimeWorkspace([]workspace.Node{root})
 	if len(roots) == 0 {
 		return 0
 	}

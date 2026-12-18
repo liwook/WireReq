@@ -17,17 +17,28 @@ func importT(t *testing.T, doc string) *ImportResult {
 	return result
 }
 
+func collectRequests(nodes []workspace.Node) []workspace.Request {
+	var out []workspace.Request
+	for _, node := range nodes {
+		if node.Request != nil {
+			out = append(out, *node.Request)
+		}
+		out = append(out, collectRequests(node.Children)...)
+	}
+	return out
+}
+
 func allRequests(result *ImportResult) []workspace.Request {
-	out := append([]workspace.Request(nil), result.Collection.Requests...)
-	var walk func([]workspace.Folder)
-	walk = func(folders []workspace.Folder) {
-		for _, folder := range folders {
-			out = append(out, folder.Requests...)
-			walk(folder.Folders)
+	return collectRequests(result.Root.Children)
+}
+
+func childNodeByName(nodes []workspace.Node, name string) workspace.Node {
+	for _, node := range nodes {
+		if node.Name == name {
+			return node
 		}
 	}
-	walk(result.Collection.Folders)
-	return out
+	return workspace.Node{}
 }
 
 func findRequest(t *testing.T, result *ImportResult, name string) workspace.Request {
@@ -96,8 +107,8 @@ func TestImportStandardV21(t *testing.T) {
 	  ]
 	}`
 	result := importT(t, doc)
-	if result.Collection.Name != "个人项目" {
-		t.Fatalf("collection name = %q", result.Collection.Name)
+	if result.Root.Name != "个人项目" {
+		t.Fatalf("collection name = %q", result.Root.Name)
 	}
 	if result.Environment == nil || result.Environment.Name != "个人项目" || len(result.Environment.Variables) != 1 {
 		t.Fatalf("environment = %+v", result.Environment)
@@ -105,8 +116,9 @@ func TestImportStandardV21(t *testing.T) {
 	if result.Environment.Variables[0].Name != "baseUrl" || result.Environment.Variables[0].Value != "https://api.example.com" {
 		t.Fatalf("environment variable = %+v", result.Environment.Variables[0])
 	}
-	if len(result.Collection.Folders) != 1 || result.Collection.Folders[0].Name != "用户" {
-		t.Fatalf("folders = %+v", result.Collection.Folders)
+	folder := childNodeByName(result.Root.Children, "用户")
+	if folder.Kind != workspace.NodeFolder {
+		t.Fatalf("folders = %+v", result.Root.Children)
 	}
 
 	login := findRequest(t, result, "登录")
@@ -160,18 +172,34 @@ func TestFoldersNested(t *testing.T) {
 	  {"name":"空目录","item":[]}
 	]}`
 	result := importT(t, doc)
-	if len(result.Collection.Requests) != 1 || result.Collection.Requests[0].Name != "根请求" {
-		t.Fatalf("top-level requests = %+v", result.Collection.Requests)
+	directRequests := 0
+	for _, node := range result.Root.Children {
+		if node.Kind == workspace.NodeRequest {
+			directRequests++
+		}
 	}
-	if len(result.Collection.Folders) != 1 || result.Collection.Folders[0].Name != "A" {
-		t.Fatalf("root folders = %+v", result.Collection.Folders)
+	if directRequests != 1 {
+		t.Fatalf("top-level request count = %d: %+v", directRequests, result.Root.Children)
 	}
-	a := result.Collection.Folders[0]
-	if len(a.Requests) != 1 || a.Requests[0].Name != "A1" {
-		t.Fatalf("folder A requests = %+v", a.Requests)
+	rootRequest := childNodeByName(result.Root.Children, "根请求")
+	if rootRequest.Kind != workspace.NodeRequest || rootRequest.Request == nil || rootRequest.Request.Name != "根请求" {
+		t.Fatalf("top-level request = %+v", rootRequest)
 	}
-	if len(a.Folders) != 1 || a.Folders[0].Name != "B" || len(a.Folders[0].Requests) != 1 || a.Folders[0].Requests[0].Name != "B1" {
-		t.Fatalf("folder A children = %+v", a.Folders)
+	a := childNodeByName(result.Root.Children, "A")
+	if a.Kind != workspace.NodeFolder {
+		t.Fatalf("root folders = %+v", result.Root.Children)
+	}
+	a1 := childNodeByName(a.Children, "A1")
+	if a1.Kind != workspace.NodeRequest || a1.Request == nil || a1.Request.Name != "A1" {
+		t.Fatalf("folder A requests = %+v", a.Children)
+	}
+	b := childNodeByName(a.Children, "B")
+	if b.Kind != workspace.NodeFolder {
+		t.Fatalf("folder A children = %+v", a.Children)
+	}
+	b1 := childNodeByName(b.Children, "B1")
+	if b1.Kind != workspace.NodeRequest || b1.Request == nil || b1.Request.Name != "B1" {
+		t.Fatalf("folder B requests = %+v", b.Children)
 	}
 }
 

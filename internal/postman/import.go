@@ -20,7 +20,7 @@ var ErrNotPostman = errors.New("不是 Postman Collection")
 
 // ImportResult is the workspace-ready result of importing a collection.
 type ImportResult struct {
-	Collection  workspace.Collection
+	Root        workspace.Node
 	Environment *workspace.Environment
 	Warnings    []string
 }
@@ -71,8 +71,9 @@ func Import(data []byte) (*ImportResult, error) {
 
 	p := &parser{
 		res: &ImportResult{
-			Collection: workspace.Collection{
+			Root: workspace.Node{
 				ID:   workspace.NewID("col"),
+				Kind: workspace.NodeCollection,
 				Name: "Postman 导入",
 			},
 		},
@@ -83,10 +84,10 @@ func Import(data []byte) (*ImportResult, error) {
 	case map[string]any:
 		info := obj(x["info"])
 		if name := strings.TrimSpace(str(info["name"])); name != "" {
-			p.res.Collection.Name = name
+			p.res.Root.Name = name
 		}
 		rootAuth := p.parseAuth(x["auth"], "集合")
-		p.res.Environment = p.variables(x["variable"], p.res.Collection.Name)
+		p.res.Environment = p.variables(x["variable"], p.res.Root.Name)
 		p.walkItems(toSlice(x["item"]), nil, rootAuth)
 		if len(toSlice(x["event"])) > 0 {
 			p.warn("集合包含 pre-request / test 脚本，暂不支持，已跳过")
@@ -126,46 +127,65 @@ func (p *parser) warn(format string, args ...any) {
 }
 
 func (p *parser) requestCount() int {
-	var countFolders func([]workspace.Folder) int
-	countFolders = func(folders []workspace.Folder) int {
-		count := 0
-		for _, folder := range folders {
-			count += len(folder.Requests) + countFolders(folder.Folders)
+	var count func([]workspace.Node) int
+	count = func(nodes []workspace.Node) int {
+		total := 0
+		for _, node := range nodes {
+			if node.Kind == workspace.NodeRequest {
+				total++
+			}
+			total += count(node.Children)
 		}
-		return count
+		return total
 	}
-	return len(p.res.Collection.Requests) + countFolders(p.res.Collection.Folders)
+	return count(p.res.Root.Children)
+}
+
+func nodeAt(root *workspace.Node, index []int) *workspace.Node {
+	node := root
+	for _, i := range index {
+		if i < 0 || i >= len(node.Children) {
+			return nil
+		}
+		node = &node.Children[i]
+	}
+	return node
 }
 
 func (p *parser) addRequest(path []string, req workspace.Request) {
+	requestNode := workspace.Node{
+		ID:      req.ID,
+		Kind:    workspace.NodeRequest,
+		Name:    req.Name,
+		Request: &req,
+	}
 	if len(path) == 0 {
-		p.res.Collection.Requests = append(p.res.Collection.Requests, req)
+		p.res.Root.Children = append(p.res.Root.Children, requestNode)
 		return
 	}
-	var parent *workspace.Folder
+	parent := &p.res.Root
 	var parentIndex []int
 	for i, name := range path {
 		key := strings.Join(path[:i+1], "\x00")
 		index, ok := p.folderIndex[key]
 		if !ok {
-			folder := workspace.Folder{ID: workspace.NewID("folder"), Name: name}
-			if i == 0 {
-				p.res.Collection.Folders = append(p.res.Collection.Folders, folder)
-				index = []int{len(p.res.Collection.Folders) - 1}
-			} else {
-				parent.Folders = append(parent.Folders, folder)
-				index = append(append([]int(nil), parentIndex...), len(parent.Folders)-1)
+			folder := workspace.Node{
+				ID:   workspace.NewID("folder"),
+				Kind: workspace.NodeFolder,
+				Name: name,
 			}
+			parent.Children = append(parent.Children, folder)
+			index = append(append([]int(nil), parentIndex...), len(parent.Children)-1)
 			p.folderIndex[key] = index
 		}
-		if i == 0 {
-			parent = &p.res.Collection.Folders[index[0]]
-		} else {
-			parent = &parent.Folders[index[len(index)-1]]
+		next := nodeAt(&p.res.Root, index)
+		if next == nil {
+			return
 		}
+		parent = next
 		parentIndex = index
 	}
-	parent.Requests = append(parent.Requests, req)
+	parent.Children = append(parent.Children, requestNode)
 }
 
 func (p *parser) walkItems(items []any, path []string, inherited authContext) {

@@ -59,8 +59,8 @@ func TestImportJSON31(t *testing.T) {
 	if collection.Name != "Demo API" || collection.ID == "" {
 		t.Fatalf("collection = %+v", collection)
 	}
-	if len(collection.Requests) != 3 {
-		t.Fatalf("requests = %d, want 3", len(collection.Requests))
+	if len(collection.Children) != 3 {
+		t.Fatalf("requests = %d, want 3", len(collection.Children))
 	}
 	ping := findRequest(t, collection, "ping")
 	if ping.Method != "GET" || ping.URL != "https://api.example.com/v1/ping" {
@@ -116,10 +116,13 @@ paths:
 	if err != nil {
 		t.Fatal(err)
 	}
-	if collection.Name != "YAML API" || len(collection.Requests) != 1 {
+	if collection.Name != "YAML API" || len(collection.Children) != 1 {
 		t.Fatalf("collection = %+v", collection)
 	}
-	request := collection.Requests[0]
+	request := collection.Children[0].Request
+	if request == nil {
+		t.Fatal("request node has no request")
+	}
 	if request.Name != "Health" || request.URL != "/health" {
 		t.Fatalf("request = %+v", request)
 	}
@@ -147,11 +150,11 @@ func TestImportRejectsUnsupportedVersions(t *testing.T) {
 	}
 }
 
-func findRequest(t *testing.T, collection workspace.Collection, name string) workspace.Request {
+func findRequest(t *testing.T, collection workspace.Node, name string) workspace.Request {
 	t.Helper()
-	for _, request := range collection.Requests {
-		if request.Name == name {
-			return request
+	for _, node := range collection.Children {
+		if node.Request != nil && node.Request.Name == name {
+			return *node.Request
 		}
 	}
 	t.Fatalf("request %q not found", name)
