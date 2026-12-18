@@ -2,6 +2,7 @@ package appui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -9,32 +10,53 @@ import (
 	"github.com/liwook/WireReq/internal/export"
 )
 
+type exportRequestOption struct {
+	ID           string
+	Label        string
+	Method       string
+	CollectionID string
+}
+
 var exportFormats = []string{"Postman v2.1", "OpenAPI 3.1", "cURL"}
 
-type exportScopeMeta struct {
-	Method string
+var exportFormatIcons = map[string]string{
+	"Postman v2.1": "P",
+	"OpenAPI 3.1":  "OAS",
+	"cURL":         "curl",
 }
 
 var (
-	exportDialogStyle = s.Of(s.Width(460), s.Gap(10))
+	exportDialogStyle = s.Of(s.Width(520), s.Gap(10))
+
+	exportSectionTitleStyle = s.Of(s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(s.Palette.TextMuted))
+
+	exportFormatCardStyle = s.Of(
+		s.Width(120), s.Height(64), s.Radius(8), s.Gap(4), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true),
+		s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+		s.Hover(s.Background(s.Palette.SurfaceHover)),
+	)
+	exportFormatCardSelectedStyle = s.Of(
+		s.Background(accentTint), s.BorderColor(accentStrong), s.TextColor(accentStrong),
+	)
+	exportFormatIconStyle = s.Of(
+		s.Width(26), s.Height(22), s.Radius(6), s.Align(s.Center), s.Justify(s.Center),
+		s.FontSize(10), s.FontWeight(s.Bold), s.SingleLine(true),
+	)
 
 	exportSelectTriggerStyle = s.Of(
 		s.Width(s.Fill), s.MinWidth(0), s.NoShrink(false), s.Height(32),
-		s.Padding(4, 8), s.Radius(6), s.Gap(6), s.Align(s.Center),
+		s.Padding(4, 8), s.Radius(6),
 		s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
 		s.Overflow(s.Clip),
 	)
-	exportSelectTextStyle  = s.Of(s.FontSize(12), s.SingleLine(true), s.MinWidth(0), s.NoShrink(false))
-	exportSelectPopupStyle = s.Of(
-		s.Width(420), s.Padding(4), s.Radius(8), s.Gap(2),
+	exportSelectTextStyle = s.Of(s.FontSize(12), s.SingleLine(true), s.MinWidth(0), s.NoShrink(false))
+
+	exportRangeButtonStyle = s.Of(
+		s.Width(s.Fill), s.Height(36), s.Padding(0, 10), s.Radius(6), s.Align(s.Center), s.Gap(8),
 		s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
-	)
-	exportSelectItemStyle = s.Of(
-		s.Height(34), s.Padding(0, 8), s.Radius(6), s.Gap(6), s.Align(s.Center),
 		s.Hover(s.Background(s.Palette.SurfaceHover)),
-		s.Focused(s.Background(accentTint)),
-		s.Checked(s.Background(accentTint)),
 	)
+
 	exportCancelButtonStyle = s.Of(
 		s.Height(30), s.Padding(4, 14), s.Radius(7), s.FontSize(12), s.NoShrink(true),
 		s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
@@ -50,66 +72,53 @@ var (
 		s.Background(cyan.Alpha(0.12)), s.TextColor(cyan),
 		s.Hover(s.Background(cyan.Alpha(0.2))),
 	)
+
+	exportPickerStyle     = s.Of(s.Width(560), s.Height(520), s.Gap(10))
+	exportRequestRowStyle = s.Of(
+		s.Width(s.Fill), s.Height(38), s.Padding(0, 10), s.Radius(6), s.Gap(8), s.Align(s.Center),
+		s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+		s.Hover(s.Background(s.Palette.SurfaceHover)),
+	)
+	exportRequestRowSelectedStyle = s.Of(
+		s.Background(accentTint), s.BorderColor(accentStrong),
+	)
+	exportCheckStyle = s.Of(
+		s.Width(16), s.Height(16), s.Radius(4), s.BorderWidth(1), s.BorderColor(accentStrong),
+		s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true),
+	)
+	exportCheckFilledStyle = s.Of(s.Background(accentStrong))
 )
 
-func uniqueExportLabel(base string, used map[string]bool) string {
-	if !used[base] {
-		used[base] = true
-		return base
+func exportFormatColor(label string) s.Color {
+	switch label {
+	case "Postman v2.1":
+		return s.LightDark(s.Hex("#ea580c"), s.Hex("#fb923c"))
+	case "OpenAPI 3.1":
+		return cyan
+	case "cURL":
+		return purple
 	}
-	for i := 2; ; i++ {
-		candidate := fmt.Sprintf("%s（%d）", base, i)
-		if !used[candidate] {
-			used[candidate] = true
-			return candidate
-		}
-	}
+	return s.Palette.TextMuted
 }
 
-func (a *App) openExportDialog(preferred string) {
-	options := []string{"全部请求"}
-	scopes := map[string]export.Scope{
-		"全部请求": {Kind: export.ScopeAll},
-	}
-	used := map[string]bool{"全部请求": true}
-	meta := make(map[string]exportScopeMeta)
+func (a *App) openExportDialog(_ string) {
+	collectionIDs := []string{""}
+	collectionNames := map[string]string{"": "全部集合"}
 	for _, root := range a.collections {
 		if root.kind != nodeCollection {
 			continue
 		}
-		collectionLabel := uniqueExportLabel("集合："+root.nameNow(), used)
-		options = append(options, collectionLabel)
-		scopes[collectionLabel] = export.Scope{Kind: export.ScopeCollection, NodeID: root.id}
-		var walk func([]*treeNode, string)
-		walk = func(children []*treeNode, prefix string) {
-			for _, child := range children {
-				switch child.kind {
-				case nodeFolder:
-					path := prefix + child.nameNow()
-					label := uniqueExportLabel("文件夹："+path, used)
-					options = append(options, label)
-					scopes[label] = export.Scope{Kind: export.ScopeFolder, NodeID: child.id}
-					walk(child.children, path+" / ")
-				case nodeRequest:
-					label := uniqueExportLabel("请求："+prefix+child.nameNow(), used)
-					options = append(options, label)
-					scopes[label] = export.Scope{Kind: export.ScopeRequest, NodeID: child.id}
-					if child.request != nil {
-						meta[label] = exportScopeMeta{Method: strings.ToUpper(child.request.method.Get())}
-					}
-				}
-			}
-		}
-		walk(root.children, root.nameNow()+" / ")
+		collectionIDs = append(collectionIDs, root.id)
+		collectionNames[root.id] = root.nameNow()
 	}
-	a.exportScopeMap = scopes
-	a.exportScopeMeta = meta
-	a.exportScopes.Set(options)
-	selected := preferred
-	if _, ok := scopes[selected]; !ok {
-		selected = options[0]
-	}
-	a.exportScope.Set(selected)
+	a.exportCollectionNames = collectionNames
+	a.exportCollectionOpts.Set(collectionIDs)
+	a.exportRequestOptions = a.collectExportRequests()
+
+	a.exportCollection.Set("")
+	a.exportScopeMode.Set("all")
+	a.exportSelectedIDs.Set([]string{})
+	a.exportPickerOpen.Set(false)
 	a.exportFormat.Set(exportFormats[0])
 	a.exportBusy.Set(false)
 	a.exportError.Set("")
@@ -118,26 +127,110 @@ func (a *App) openExportDialog(preferred string) {
 	a.exportOpen.Set(true)
 }
 
+func (a *App) collectExportRequests() []exportRequestOption {
+	var options []exportRequestOption
+	for _, root := range a.collections {
+		if root.kind != nodeCollection {
+			continue
+		}
+		var walk func([]*treeNode, string)
+		walk = func(children []*treeNode, prefix string) {
+			for _, child := range children {
+				switch child.kind {
+				case nodeFolder:
+					walk(child.children, prefix+child.nameNow()+" / ")
+				case nodeRequest:
+					if child.request == nil {
+						continue
+					}
+					options = append(options, exportRequestOption{
+						ID:           child.id,
+						Label:        prefix + child.nameNow(),
+						Method:       strings.ToUpper(child.request.method.Get()),
+						CollectionID: root.id,
+					})
+				}
+			}
+		}
+		walk(root.children, root.nameNow()+" / ")
+	}
+	return options
+}
+
 func (a *App) openExportDialogForNode(node *treeNode) {
 	a.openExportDialog("")
 	if node == nil {
 		return
 	}
-	kind := ""
-	switch node.kind {
-	case nodeCollection:
-		kind = export.ScopeCollection
-	case nodeFolder:
-		kind = export.ScopeFolder
-	case nodeRequest:
-		kind = export.ScopeRequest
+	root := node
+	for root.parent != nil && root.kind != nodeCollection {
+		root = root.parent
 	}
-	for label, scope := range a.exportScopeMap {
-		if scope.Kind == kind && scope.NodeID == node.id {
-			a.exportScope.Set(label)
+	if root.kind != nodeCollection {
+		return
+	}
+	a.exportCollection.Set(root.id)
+	a.exportScopeMode.Set("partial")
+
+	seen := make(map[string]bool)
+	var ids []string
+	var collect func(*treeNode)
+	collect = func(current *treeNode) {
+		if current.kind == nodeRequest {
+			if current.request != nil && !seen[current.id] {
+				seen[current.id] = true
+				ids = append(ids, current.id)
+			}
 			return
 		}
+		for _, child := range current.children {
+			collect(child)
+		}
 	}
+	collect(node)
+	a.exportSelectedIDs.Set(ids)
+}
+
+func (a *App) exportFilteredRequests() []exportRequestOption {
+	collectionID := a.exportCollection.Peek()
+	out := make([]exportRequestOption, 0, len(a.exportRequestOptions))
+	for _, option := range a.exportRequestOptions {
+		if collectionID == "" || option.CollectionID == collectionID {
+			out = append(out, option)
+		}
+	}
+	return out
+}
+
+func (a *App) exportScopeIDs() []string {
+	selected := a.exportSelectedIDs.Peek()
+	collectionID := a.exportCollection.Peek()
+	if collectionID == "" {
+		return selected
+	}
+	allowed := make(map[string]bool)
+	for _, option := range a.exportRequestOptions {
+		if option.CollectionID == collectionID {
+			allowed[option.ID] = true
+		}
+	}
+	out := make([]string, 0, len(selected))
+	for _, id := range selected {
+		if allowed[id] {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+func (a *App) toggleExportRequest(id string) {
+	ids := slices.Clone(a.exportSelectedIDs.Peek())
+	if index := slices.Index(ids, id); index >= 0 {
+		ids = slices.Delete(ids, index, index+1)
+	} else {
+		ids = append(ids, id)
+	}
+	a.exportSelectedIDs.Set(ids)
 }
 
 func exportFormatValue(label string) export.Format {
@@ -150,14 +243,18 @@ func exportFormatValue(label string) export.Format {
 	return export.FormatPostman
 }
 
-func (a *App) generateExport(scope export.Scope, format export.Format) (export.Result, error) {
+func (a *App) generateExport(_ export.Scope, format export.Format) (export.Result, error) {
+	scope := export.Scope{Kind: export.ScopeAll}
+	if a.exportScopeMode.Peek() == "partial" {
+		scope = export.Scope{Kind: export.ScopeSelected, NodeIDs: a.exportScopeIDs()}
+	}
 	selected, err := export.SelectScope(a.snapshotWorkspace().Nodes, scope)
 	if err != nil {
 		return export.Result{}, err
 	}
 	name := "WireReq"
-	if scope.Kind == export.ScopeCollection || scope.Kind == export.ScopeFolder || scope.Kind == export.ScopeRequest {
-		if node := a.nodes[scope.NodeID]; node != nil {
+	if collectionID := a.exportCollection.Peek(); collectionID != "" {
+		if node := a.nodes[collectionID]; node != nil {
 			name = node.nameNow()
 		}
 	}
@@ -194,12 +291,11 @@ func (a *App) performExport(ctx *ui.Context, clipboard bool) {
 		return
 	}
 	format := exportFormatValue(a.exportFormat.Peek())
-	scope := a.exportScopeMap[a.exportScope.Peek()]
 	a.exportBusy.Set(true)
 	a.exportError.Set("")
 	a.exportSummary.Set("")
 
-	result, err := a.generateExport(scope, format)
+	result, err := a.generateExport(export.Scope{}, format)
 	if err != nil {
 		a.exportBusy.Set(false)
 		a.exportError.Set("导出失败：" + err.Error())
@@ -251,37 +347,51 @@ func (a *App) performExport(ctx *ui.Context, clipboard bool) {
 func (a *App) exportDialog() {
 	ui.Dialog(a.exportOpen, func(_ ui.Element) {
 		ui.Column().Style(exportDialogStyle).Children(func() {
-			ui.Text("导出").Style(envManagerTitleStyle)
-			ui.Row().Style(bodyToolbarStyle).Children(func() {
-				ui.Text("范围").Style(paramsHintStyle)
-				scopeSelect := ui.SelectBase(a.exportScope)
-				scopeSelect.Trigger.Label("导出范围").Style(exportSelectTriggerStyle).Children(func() {
-					ui.DynamicOn(a.exportScope.Get, func(label string) {
-						meta := a.exportScopeMeta[label]
-						if meta.Method != "" {
-							method := meta.Method
-							methodBadge(func() string { return method })
+			ui.Text("导出数据").Style(envManagerTitleStyle)
+			ui.Text("选择数据格式").Style(exportSectionTitleStyle)
+			ui.DynamicOn(a.exportFormat.Get, func(format string) {
+				ui.Row().Style(bodyToolbarStyle).Children(func() {
+					for _, item := range exportFormats {
+						name := item
+						card := ui.Button("").Label("选择格式：" + name).Style(exportFormatCardStyle)
+						if name == format {
+							card.Style(exportFormatCardSelectedStyle)
 						}
-						ui.Text(label).Style(exportSelectTextStyle)
-					})
-				})
-				scopeSelect.Popup(func(panel ui.Element) {
-					panel.Style(exportSelectPopupStyle)
-					for _, label := range a.exportScopes.Peek() {
-						method := a.exportScopeMeta[label].Method
-						item := scopeSelect.Item(label).Label(label).Style(exportSelectItemStyle)
-						item.Children(func() {
-							if method != "" {
-								methodBadge(func() string { return method })
-							}
-							ui.Text(label).Style(exportSelectTextStyle)
+						card.OnClick(func() { a.exportFormat.Set(name) })
+						card.Children(func() {
+							icon := ui.Box().Style(exportFormatIconStyle)
+							icon.Style(s.TextColor(exportFormatColor(name)))
+							icon.Children(func() { ui.Text(exportFormatIcons[name]) })
+							ui.Text(name).Style(s.FontSize(12))
 						})
 					}
 				})
 			})
+			ui.Text("导出范围").Style(exportSectionTitleStyle)
 			ui.Row().Style(bodyToolbarStyle).Children(func() {
-				ui.Text("格式").Style(paramsHintStyle)
-				ui.Select(a.exportFormat, exportFormats).Style(exportSelectTriggerStyle)
+				ui.Text("集合").Style(paramsHintStyle)
+				ui.SelectNamed(a.exportCollection, a.exportCollectionOpts, func(id string) string {
+					return a.exportCollectionNames[id]
+				}).Style(exportSelectTriggerStyle)
+			})
+			ui.RadioGroup(func() {
+				ui.Radio(a.exportScopeMode, "all", "导出全部")
+				ui.Radio(a.exportScopeMode, "partial", "导出部分接口")
+			})
+			ui.DynamicOn(a.exportScopeMode.Get, func(mode string) {
+				if mode != "partial" {
+					return
+				}
+				ui.DynamicOn(func() string { return strings.Join(a.exportSelectedIDs.Get(), "\x00") }, func(string) {
+					count := len(a.exportScopeIDs())
+					button := ui.Button("").Label("选择接口范围").Style(exportRangeButtonStyle)
+					button.OnClick(func() { a.exportPickerOpen.Set(true) })
+					button.Children(func() {
+						ui.Text(fmt.Sprintf("%d 条接口已选", count)).Style(s.TextColor(accentStrong))
+						ui.Spacer()
+						ui.Text("›").Style(s.TextColor(s.Palette.TextMuted))
+					})
+				})
 			})
 			ui.DynamicOn(a.exportError.Get, func(message string) {
 				if strings.TrimSpace(message) != "" {
@@ -315,6 +425,50 @@ func (a *App) exportDialog() {
 						OnClick(func() { a.performExport(ui.Current(), false) }).
 						Style(exportPrimaryButtonStyle)
 				})
+			})
+		})
+	})
+}
+
+func (a *App) exportPickerDialog() {
+	ui.Dialog(a.exportPickerOpen, func(panel ui.Element) {
+		panel.Style(exportPickerStyle)
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(10)).Children(func() {
+			ui.Text("接口范围").Style(envManagerTitleStyle)
+			ui.ScrollView().Style(s.Width(s.Fill), s.Grow(1), s.Height(0), s.MinHeight(0), s.Background(s.Palette.Background), s.Radius(8)).Children(func() {
+				ui.DynamicOn(func() string { return strings.Join(a.exportSelectedIDs.Get(), "\x00") }, func(string) {
+					ids := a.exportSelectedIDs.Peek()
+					for _, option := range a.exportFilteredRequests() {
+						selected := slices.Contains(ids, option.ID)
+						row := ui.Button("").Label("切换接口选择：" + option.Label).Style(exportRequestRowStyle)
+						if selected {
+							row.Style(exportRequestRowSelectedStyle)
+						}
+						id, method, label := option.ID, option.Method, option.Label
+						row.OnClick(func() { a.toggleExportRequest(id) })
+						row.Children(func() {
+							mark := ui.Box().Style(exportCheckStyle)
+							if selected {
+								mark.Style(exportCheckFilledStyle)
+							}
+							_ = mark
+							if method != "" {
+								methodBadge(func() string { return method })
+							}
+							ui.Text(label).Style(exportSelectTextStyle)
+						})
+					}
+				})
+			})
+			ui.Row().Style(bodyToolbarStyle).Children(func() {
+				ui.Spacer()
+				ui.Button("取消").Label("取消选择").
+					OnClick(func() { a.exportPickerOpen.Set(false) }).
+					Style(exportCancelButtonStyle)
+				count := len(a.exportScopeIDs())
+				ui.Button(fmt.Sprintf("确定（%d）", count)).Label("确定接口范围").
+					OnClick(func() { a.exportPickerOpen.Set(false) }).
+					Style(exportPrimaryButtonStyle)
 			})
 		})
 	})

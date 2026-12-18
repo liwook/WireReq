@@ -53,7 +53,7 @@ func TestExportDialogOpensFromContextMenu(t *testing.T) {
 	if !app.exportOpen.Peek() {
 		t.Fatal("export dialog did not open")
 	}
-	for _, want := range []string{"导出", "范围", "格式", "导出文件"} {
+	for _, want := range []string{"导出数据", "选择数据格式", "Postman v2.1", "导出范围", "导出全部", "导出部分接口", "导出文件"} {
 		if !tt.HasText(want) {
 			t.Errorf("export dialog missing %q", want)
 		}
@@ -82,6 +82,36 @@ func TestExportPostmanFile(t *testing.T) {
 	}
 	if !strings.Contains(app.exportSummary.Peek(), "跳过 1 个 WebSocket 请求") {
 		t.Errorf("summary = %q", app.exportSummary.Peek())
+	}
+}
+
+func TestExportPartialSelection(t *testing.T) {
+	var savedData []byte
+	app, tt := newTestAppWithExport(t, func(_ string, data []byte) (string, error) {
+		savedData = data
+		return "C:/downloads/partial.json", nil
+	}, nil)
+	app.openExportDialog("")
+	app.exportScopeMode.Set("partial")
+	loginID := ""
+	for _, option := range app.exportRequestOptions {
+		if strings.HasSuffix(option.Label, "登录") {
+			loginID = option.ID
+			break
+		}
+	}
+	if loginID == "" {
+		t.Fatal("login request option not found")
+	}
+	app.exportSelectedIDs.Set([]string{loginID})
+	tt.Frame()
+
+	if err := tt.Click("导出文件"); err != nil {
+		t.Fatal(err)
+	}
+	waitForExportSummary(t, app, tt, "已导出 1 个请求")
+	if got := strings.Count(string(savedData), `"method":`); got != 1 {
+		t.Errorf("exported request count = %d, want 1", got)
 	}
 }
 
@@ -114,32 +144,40 @@ func TestExportContextMenuPrefillsFolder(t *testing.T) {
 	if !app.exportOpen.Peek() {
 		t.Fatal("export dialog did not open")
 	}
-	scope := app.exportScope.Peek()
-	if !strings.Contains(scope, "用户模块") {
-		t.Errorf("scope = %q", scope)
+	if app.exportScopeMode.Peek() != "partial" {
+		t.Errorf("scope mode = %q", app.exportScopeMode.Peek())
 	}
-	if strings.Contains(scope, "[") || strings.Contains(scope, "req_") || strings.Contains(scope, "folder_") {
-		t.Errorf("scope label exposes internal id: %q", scope)
+	if app.exportCollection.Peek() == "" {
+		t.Error("collection was not prefilled")
+	}
+	if len(app.exportSelectedIDs.Peek()) == 0 {
+		t.Error("no requests were prefilled from the folder")
+	}
+	for _, option := range app.exportRequestOptions {
+		if strings.Contains(option.Label, "[") || strings.Contains(option.ID, "req_") && strings.Contains(option.Label, option.ID) {
+			t.Errorf("request option exposes internal id: %q", option.Label)
+		}
 	}
 }
 
 func TestExportRequestScopeShowsMethodBadge(t *testing.T) {
 	app, tt := newTestAppWithExport(t, nil, nil)
 	app.openExportDialog("")
+	app.exportScopeMode.Set("partial")
+	app.exportPickerOpen.Set(true)
+	tt.Frame()
 	method := ""
-	for _, label := range app.exportScopes.Peek() {
-		if strings.HasPrefix(label, "请求：") {
-			app.exportScope.Set(label)
-			method = app.exportScopeMeta[label].Method
+	for _, option := range app.exportRequestOptions {
+		if strings.HasSuffix(option.Label, "登录") {
+			method = option.Method
 			break
 		}
 	}
-	tt.Frame()
 	if method == "" {
-		t.Fatal("request scope has no method metadata")
+		t.Fatal("request option has no method")
 	}
 	if !tt.HasText(method) {
-		t.Errorf("request scope trigger does not show method %q", method)
+		t.Errorf("request picker does not show method %q", method)
 	}
 }
 

@@ -60,6 +60,23 @@ func TestSelectScope(t *testing.T) {
 	}
 }
 
+func TestSelectScopeSelectedRequests(t *testing.T) {
+	selected, err := SelectScope(testTree(), Scope{Kind: ScopeSelected, NodeIDs: []string{"req_2"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(selected) != 1 || selected[0].ID != "col_1" || len(selected[0].Children) != 1 {
+		t.Fatalf("selected tree = %+v", selected)
+	}
+	folder := selected[0].Children[0]
+	if folder.ID != "folder_1" || len(folder.Children) != 1 || folder.Children[0].ID != "req_2" {
+		t.Fatalf("selected folder = %+v", folder)
+	}
+	if _, err := SelectScope(testTree(), Scope{Kind: ScopeSelected}); err == nil {
+		t.Error("empty selection should fail")
+	}
+}
+
 func TestSanitizedReplacesSecretsWithoutMutatingSource(t *testing.T) {
 	nodes := Sanitized(testTree())
 	request := nodes[0].Children[0].Children[0].Request

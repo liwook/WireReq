@@ -58,21 +58,21 @@ type Options struct {
 // App holds the persisted workspace state and the UI-only state of the
 // window.
 type App struct {
-	store           *store.Store
-	httpClient      *httpengine.Client
-	wsClient        *wsengine.Client
-	secretStore     secrets.Store
-	saveFile        func(suggestedName string, data []byte) (string, error)
-	fetchRelease    func(context.Context) (*updatecheck.Release, error)
-	downloadRelease func(context.Context, *updatecheck.Asset, string, func(done, total int64)) (string, error)
-	installUpdate   func(path, assetName string) (string, error)
-	writeClipboard  func(text string) error
-	exportResult    *export.Result
-	exportScopeMap  map[string]export.Scope
-	exportScopeMeta map[string]exportScopeMeta
-	downloadCancel  context.CancelFunc
-	downloadToken   uint64
-	logger          *slog.Logger
+	store                 *store.Store
+	httpClient            *httpengine.Client
+	wsClient              *wsengine.Client
+	secretStore           secrets.Store
+	saveFile              func(suggestedName string, data []byte) (string, error)
+	fetchRelease          func(context.Context) (*updatecheck.Release, error)
+	downloadRelease       func(context.Context, *updatecheck.Asset, string, func(done, total int64)) (string, error)
+	installUpdate         func(path, assetName string) (string, error)
+	writeClipboard        func(text string) error
+	exportResult          *export.Result
+	exportCollectionNames map[string]string
+	exportRequestOptions  []exportRequestOption
+	downloadCancel        context.CancelFunc
+	downloadToken         uint64
+	logger                *slog.Logger
 
 	mode          *ui.Signal[int]
 	notice        *ui.Signal[string]
@@ -100,33 +100,36 @@ type App struct {
 	envDeleteOpen   *ui.Signal[bool]
 	envDeleteTarget *ui.Signal[*environment]
 
-	importOpen        *ui.Signal[bool]
-	importSource      *ui.Signal[string]
-	importError       *ui.Signal[string]
-	importBusy        *ui.Signal[bool]
-	importDragOver    *ui.Signal[bool]
-	importDone        *ui.Signal[bool]
-	importSummary     *ui.Signal[string]
-	importWarnings    *ui.Signal[string]
-	exportOpen        *ui.Signal[bool]
-	exportScope       *ui.Signal[string]
-	exportScopes      *ui.Signal[[]string]
-	exportFormat      *ui.Signal[string]
-	exportBusy        *ui.Signal[bool]
-	exportError       *ui.Signal[string]
-	exportSummary     *ui.Signal[string]
-	shortcutsOpen     *ui.Signal[bool]
-	aboutOpen         *ui.Signal[bool]
-	updateChecking    *ui.Signal[bool]
-	updateCheckStatus *ui.Signal[string]
-	updateStatusToken uint64
-	updateInfo        *ui.Signal[*updatecheck.Release]
-	updateOpen        *ui.Signal[bool]
-	downloadState     *ui.Signal[string]
-	downloadPath      *ui.Signal[string]
-	downloadProgress  *ui.Signal[float32]
-	downloadDetail    *ui.Signal[string]
-	downloadError     *ui.Signal[string]
+	importOpen           *ui.Signal[bool]
+	importSource         *ui.Signal[string]
+	importError          *ui.Signal[string]
+	importBusy           *ui.Signal[bool]
+	importDragOver       *ui.Signal[bool]
+	importDone           *ui.Signal[bool]
+	importSummary        *ui.Signal[string]
+	importWarnings       *ui.Signal[string]
+	exportOpen           *ui.Signal[bool]
+	exportCollection     *ui.Signal[string]
+	exportCollectionOpts *ui.Signal[[]string]
+	exportScopeMode      *ui.Signal[string]
+	exportSelectedIDs    *ui.Signal[[]string]
+	exportPickerOpen     *ui.Signal[bool]
+	exportFormat         *ui.Signal[string]
+	exportBusy           *ui.Signal[bool]
+	exportError          *ui.Signal[string]
+	exportSummary        *ui.Signal[string]
+	shortcutsOpen        *ui.Signal[bool]
+	aboutOpen            *ui.Signal[bool]
+	updateChecking       *ui.Signal[bool]
+	updateCheckStatus    *ui.Signal[string]
+	updateStatusToken    uint64
+	updateInfo           *ui.Signal[*updatecheck.Release]
+	updateOpen           *ui.Signal[bool]
+	downloadState        *ui.Signal[string]
+	downloadPath         *ui.Signal[string]
+	downloadProgress     *ui.Signal[float32]
+	downloadDetail       *ui.Signal[string]
+	downloadError        *ui.Signal[string]
 
 	httpTabs     *ui.Signal[[]*request]
 	httpSelected *ui.Signal[int]
@@ -231,65 +234,67 @@ func New(opts Options) (*App, error) {
 	history := buildRuntimeHistory(ws.History, requests)
 
 	a := &App{
-		store:             st,
-		httpClient:        httpengine.New(httpengine.Options{UserAgent: "WireReq"}),
-		wsClient:          wsengine.New(wsengine.Options{}),
-		secretStore:       secretStore,
-		saveFile:          opts.SaveFile,
-		fetchRelease:      fetchRelease,
-		downloadRelease:   downloadRelease,
-		installUpdate:     installUpdate,
-		writeClipboard:    writeClipboard,
-		exportScopeMap:    make(map[string]export.Scope),
-		exportScopeMeta:   make(map[string]exportScopeMeta),
-		logger:            logger,
-		mode:              ui.NewSignal(modeHTTP),
-		notice:            ui.NewSignal(""),
-		sidebarTab:        ui.NewSignal(sidebarCollections),
-		query:             ui.NewSignal(""),
-		env:               ui.NewSignal(activeEnv),
-		sidebarWidth:      ui.NewSignal[float32](sidebarWidthDefault),
-		requestHeight:     ui.NewSignal[float32](requestHeightDefault),
-		collections:       collections,
-		nodes:             map[string]*treeNode{},
-		requests:          requests,
-		envs:              ui.NewSignalFunc(environments, nil),
-		history:           ui.NewSignalFunc(history, nil),
-		treeRev:           ui.NewSignal(0),
-		treeExpanded:      ui.NewSet[string](),
-		renameTarget:      ui.NewSignal[*treeNode](nil),
-		renameDraft:       ui.NewSignal(""),
-		deleteOpen:        ui.NewSignal(false),
-		deleteTarget:      ui.NewSignal[*treeNode](nil),
-		envManagerOpen:    ui.NewSignal(false),
-		envDeleteOpen:     ui.NewSignal(false),
-		envDeleteTarget:   ui.NewSignal[*environment](nil),
-		importOpen:        ui.NewSignal(false),
-		importSource:      ui.NewSignal(""),
-		importError:       ui.NewSignal(""),
-		importBusy:        ui.NewSignal(false),
-		importDragOver:    ui.NewSignal(false),
-		importDone:        ui.NewSignal(false),
-		importSummary:     ui.NewSignal(""),
-		importWarnings:    ui.NewSignal(""),
-		exportOpen:        ui.NewSignal(false),
-		exportScope:       ui.NewSignal(""),
-		exportScopes:      ui.NewSignalFunc([]string{"全部请求"}, nil),
-		exportFormat:      ui.NewSignal("Postman v2.1"),
-		exportBusy:        ui.NewSignal(false),
-		exportError:       ui.NewSignal(""),
-		exportSummary:     ui.NewSignal(""),
-		shortcutsOpen:     ui.NewSignal(false),
-		aboutOpen:         ui.NewSignal(false),
-		updateChecking:    ui.NewSignal(false),
-		updateCheckStatus: ui.NewSignal(""),
-		updateInfo:        ui.NewSignal[*updatecheck.Release](nil),
-		updateOpen:        ui.NewSignal(false),
-		downloadState:     ui.NewSignal("idle"),
-		downloadPath:      ui.NewSignal(""),
-		downloadProgress:  ui.NewSignal[float32](0),
-		downloadDetail:    ui.NewSignal(""),
-		downloadError:     ui.NewSignal(""),
+		store:                 st,
+		httpClient:            httpengine.New(httpengine.Options{UserAgent: "WireReq"}),
+		wsClient:              wsengine.New(wsengine.Options{}),
+		secretStore:           secretStore,
+		saveFile:              opts.SaveFile,
+		fetchRelease:          fetchRelease,
+		downloadRelease:       downloadRelease,
+		installUpdate:         installUpdate,
+		writeClipboard:        writeClipboard,
+		exportCollectionNames: make(map[string]string),
+		logger:                logger,
+		mode:                  ui.NewSignal(modeHTTP),
+		notice:                ui.NewSignal(""),
+		sidebarTab:            ui.NewSignal(sidebarCollections),
+		query:                 ui.NewSignal(""),
+		env:                   ui.NewSignal(activeEnv),
+		sidebarWidth:          ui.NewSignal[float32](sidebarWidthDefault),
+		requestHeight:         ui.NewSignal[float32](requestHeightDefault),
+		collections:           collections,
+		nodes:                 map[string]*treeNode{},
+		requests:              requests,
+		envs:                  ui.NewSignalFunc(environments, nil),
+		history:               ui.NewSignalFunc(history, nil),
+		treeRev:               ui.NewSignal(0),
+		treeExpanded:          ui.NewSet[string](),
+		renameTarget:          ui.NewSignal[*treeNode](nil),
+		renameDraft:           ui.NewSignal(""),
+		deleteOpen:            ui.NewSignal(false),
+		deleteTarget:          ui.NewSignal[*treeNode](nil),
+		envManagerOpen:        ui.NewSignal(false),
+		envDeleteOpen:         ui.NewSignal(false),
+		envDeleteTarget:       ui.NewSignal[*environment](nil),
+		importOpen:            ui.NewSignal(false),
+		importSource:          ui.NewSignal(""),
+		importError:           ui.NewSignal(""),
+		importBusy:            ui.NewSignal(false),
+		importDragOver:        ui.NewSignal(false),
+		importDone:            ui.NewSignal(false),
+		importSummary:         ui.NewSignal(""),
+		importWarnings:        ui.NewSignal(""),
+		exportOpen:            ui.NewSignal(false),
+		exportCollection:      ui.NewSignal(""),
+		exportCollectionOpts:  ui.NewSignalFunc([]string{""}, nil),
+		exportScopeMode:       ui.NewSignal("all"),
+		exportSelectedIDs:     ui.NewSignalFunc([]string{}, nil),
+		exportPickerOpen:      ui.NewSignal(false),
+		exportFormat:          ui.NewSignal("Postman v2.1"),
+		exportBusy:            ui.NewSignal(false),
+		exportError:           ui.NewSignal(""),
+		exportSummary:         ui.NewSignal(""),
+		shortcutsOpen:         ui.NewSignal(false),
+		aboutOpen:             ui.NewSignal(false),
+		updateChecking:        ui.NewSignal(false),
+		updateCheckStatus:     ui.NewSignal(""),
+		updateInfo:            ui.NewSignal[*updatecheck.Release](nil),
+		updateOpen:            ui.NewSignal(false),
+		downloadState:         ui.NewSignal("idle"),
+		downloadPath:          ui.NewSignal(""),
+		downloadProgress:      ui.NewSignal[float32](0),
+		downloadDetail:        ui.NewSignal(""),
+		downloadError:         ui.NewSignal(""),
 	}
 	a.indexTree()
 
@@ -541,6 +546,7 @@ func (a *App) View() {
 	a.environmentDeleteDialog()
 	a.importDialog()
 	a.exportDialog()
+	a.exportPickerDialog()
 	a.shortcutsDialog()
 	a.aboutDialog()
 	a.updateDialog()
