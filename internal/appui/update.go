@@ -3,6 +3,7 @@ package appui
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -80,6 +81,7 @@ func (a *App) checkForUpdate(ctx *ui.Context, manual, notify bool) {
 			a.downloadPath.Set("")
 			a.downloadError.Set("")
 			a.downloadProgress.Set(0)
+			a.downloadDetail.Set("")
 			a.updateInfo.Set(release)
 			a.updateOpen.Set(true)
 			if notify {
@@ -157,7 +159,7 @@ func (a *App) aboutDialog() {
 var (
 	updateDialogStyle = s.Of(s.Width(460), s.Gap(10))
 	updateNotesStyle  = s.Of(
-		s.Width(s.Fill), s.Height(220), s.Padding(8, 10), s.Radius(6),
+		s.Width(s.Fill), s.Padding(8, 10), s.Radius(6),
 		s.Background(s.Palette.Surface), s.TextColor(s.Palette.Text),
 		s.FontSize(12),
 	)
@@ -170,6 +172,23 @@ const (
 	downloadErrorState  = "error"
 	downloadCancelled   = "cancelled"
 )
+
+func formatDownloadProgress(done, total int64) string {
+	if total <= 0 {
+		if done < 0 {
+			return "未知大小"
+		}
+		return formatBytes(int(done))
+	}
+	percent := float64(done) / float64(total) * 100
+	if percent < 0 {
+		percent = 0
+	}
+	if percent > 100 {
+		percent = 100
+	}
+	return fmt.Sprintf("%s / %s（%.0f%%）", formatBytes(int(done)), formatBytes(int(total)), percent)
+}
 
 func downloadDestination(dataDir string) string {
 	home, err := os.UserHomeDir()
@@ -192,7 +211,9 @@ func (a *App) startDownload(ctx *ui.Context, release *updatecheck.Release) {
 	a.downloadPath.Set("")
 	a.downloadError.Set("")
 	a.downloadProgress.Set(0)
+	a.downloadDetail.Set(formatDownloadProgress(0, asset.Size))
 	a.downloadState.Set(downloadDownloading)
+	assetSize := asset.Size
 
 	a.downloadToken++
 	token := a.downloadToken
@@ -200,13 +221,19 @@ func (a *App) startDownload(ctx *ui.Context, release *updatecheck.Release) {
 	a.downloadCancel = cancel
 	go func() {
 		path, err := a.downloadRelease(downloadCtx, asset, downloadDestination(a.store.Dir()), func(done, total int64) {
-			progress := float32(0)
-			if total > 0 && done > 0 {
-				progress = float32(done) / float32(total)
+			size := total
+			if size <= 0 {
+				size = assetSize
 			}
+			progress := float32(0)
+			if size > 0 && done > 0 {
+				progress = float32(done) / float32(size)
+			}
+			detail := formatDownloadProgress(done, size)
 			ctx.Post(func() {
 				if a.downloadToken == token {
 					a.downloadProgress.Set(progress)
+					a.downloadDetail.Set(detail)
 				}
 			})
 		})
@@ -219,7 +246,21 @@ func (a *App) startDownload(ctx *ui.Context, release *updatecheck.Release) {
 			case err == nil:
 				a.downloadPath.Set(path)
 				a.downloadProgress.Set(1)
+				size := assetSize
+				if size <= 0 {
+					if info, statErr := os.Stat(path); statErr == nil {
+						size = info.Size()
+					}
+				}
+				a.downloadDetail.Set("已完成 " + formatBytes(int(size)))
 				a.downloadState.Set(downloadDone)
+				message, installErr := a.installUpdate(path, filepath.Base(path))
+				if installErr != nil {
+					a.downloadError.Set("安装失败：" + installErr.Error())
+					a.downloadState.Set(downloadErrorState)
+					return
+				}
+				a.downloadDetail.Set(message)
 			case errors.Is(err, context.Canceled):
 				a.downloadError.Set("已取消下载")
 				a.downloadState.Set(downloadCancelled)
@@ -237,6 +278,21 @@ func (a *App) cancelDownload() {
 	}
 }
 
+func (a *App) retryInstall() {
+	path := a.downloadPath.Peek()
+	if path == "" {
+		return
+	}
+	message, err := a.installUpdate(path, filepath.Base(path))
+	if err != nil {
+		a.downloadError.Set("安装失败：" + err.Error())
+		return
+	}
+	a.downloadError.Set("")
+	a.downloadDetail.Set(message)
+	a.downloadState.Set(downloadDone)
+}
+
 func (a *App) updateDialog() {
 	ui.Dialog(a.updateOpen, func(_ ui.Element) {
 		ui.Column().Style(updateDialogStyle).Children(func() {
@@ -251,18 +307,25 @@ func (a *App) updateDialog() {
 			if notes == "" {
 				notes = "（该版本未提供说明）"
 			}
-			ui.ScrollView().Style(s.Width(s.Fill), s.Height(220)).Children(func() {
-				ui.Text(notes).Style(updateNotesStyle).Selectable()
+			ui.ScrollView().Style(s.Width(s.Fill), s.Height(220), s.Overflow(s.Scroll)).Children(func() {
+				ui.Text(notes).Style(updateNotesStyle)
 			})
 			ui.DynamicOn(a.downloadState.Get, func(state string) {
 				switch state {
 				case downloadDownloading:
-					ui.Text("正在下载…").Style(paramsHintStyle)
+					ui.DynamicOn(a.downloadDetail.Get, func(detail string) {
+						ui.Text("正在下载… " + detail).Style(paramsHintStyle)
+					})
 					ui.DynamicOn(a.downloadProgress.Get, func(progress float32) {
 						ui.ProgressBar(progress).Style(s.Width(s.Fill))
 					})
 				case downloadDone:
 					ui.Text("已下载到 " + a.downloadPath.Peek()).Style(paramsHintStyle)
+					ui.DynamicOn(a.downloadDetail.Get, func(detail string) {
+						if strings.TrimSpace(detail) != "" {
+							ui.Text(detail).Style(paramsHintStyle)
+						}
+					})
 				case downloadErrorState, downloadCancelled:
 					ui.Text(a.downloadError.Peek()).Style(paramsHintStyle)
 				}
@@ -287,6 +350,14 @@ func (a *App) updateDialog() {
 							OnClick(func() { a.updateOpen.Set(false) }).
 							Style(responseLiveButtonStyle)
 						if state == downloadErrorState {
+							if a.downloadPath.Peek() != "" {
+								ui.Button("打开所在目录").Label("打开下载目录").
+									OnClick(func() { mygo.Shell.ShowItemInFolder(a.downloadPath.Get()) }).
+									Style(responseLiveButtonStyle)
+								ui.Button("手动安装").Label("手动安装").
+									OnClick(a.retryInstall).
+									Style(responseLiveButtonStyle)
+							}
 							ui.Button("打开下载页面").Label("打开下载页面").
 								OnClick(func() { ui.Current().OpenURL(info.URL) }).
 								Style(responseLiveButtonStyle)

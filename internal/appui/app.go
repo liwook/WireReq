@@ -46,6 +46,9 @@ type Options struct {
 	// DownloadRelease downloads a release asset to destDir and returns the
 	// saved path. Nil uses updatecheck.Download with a dedicated HTTP client.
 	DownloadRelease func(context.Context, *updatecheck.Asset, string, func(done, total int64)) (string, error)
+	// InstallUpdate handles the downloaded installer for the current platform.
+	// Nil uses the platform-specific default behavior.
+	InstallUpdate func(path, assetName string) (string, error)
 }
 
 // App holds the persisted workspace state and the UI-only state of the
@@ -58,6 +61,7 @@ type App struct {
 	saveFile        func(suggestedName string, data []byte) (string, error)
 	fetchRelease    func(context.Context) (*updatecheck.Release, error)
 	downloadRelease func(context.Context, *updatecheck.Asset, string, func(done, total int64)) (string, error)
+	installUpdate   func(path, assetName string) (string, error)
 	downloadCancel  context.CancelFunc
 	downloadToken   uint64
 	logger          *slog.Logger
@@ -106,6 +110,7 @@ type App struct {
 	downloadState     *ui.Signal[string]
 	downloadPath      *ui.Signal[string]
 	downloadProgress  *ui.Signal[float32]
+	downloadDetail    *ui.Signal[string]
 	downloadError     *ui.Signal[string]
 
 	httpTabs     *ui.Signal[[]*request]
@@ -194,6 +199,10 @@ func New(opts Options) (*App, error) {
 			return updatecheck.Download(ctx, &http.Client{}, asset, destDir, onProgress)
 		}
 	}
+	installUpdate := opts.InstallUpdate
+	if installUpdate == nil {
+		installUpdate = installDownloadedUpdate
+	}
 
 	collections, requests, _ := buildRuntimeWorkspace(ws.Nodes)
 	environments := buildRuntimeEnvironments(ws.Environments)
@@ -207,6 +216,7 @@ func New(opts Options) (*App, error) {
 		saveFile:          opts.SaveFile,
 		fetchRelease:      fetchRelease,
 		downloadRelease:   downloadRelease,
+		installUpdate:     installUpdate,
 		logger:            logger,
 		mode:              ui.NewSignal(modeHTTP),
 		notice:            ui.NewSignal(""),
@@ -246,6 +256,7 @@ func New(opts Options) (*App, error) {
 		downloadState:     ui.NewSignal("idle"),
 		downloadPath:      ui.NewSignal(""),
 		downloadProgress:  ui.NewSignal[float32](0),
+		downloadDetail:    ui.NewSignal(""),
 		downloadError:     ui.NewSignal(""),
 	}
 	a.indexTree()

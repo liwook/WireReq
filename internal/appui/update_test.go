@@ -17,13 +17,18 @@ func newTestAppWithFetch(t *testing.T, fetch func(context.Context) (*updatecheck
 	return newTestAppWithUpdateDeps(t, fetch, nil)
 }
 
-func newTestAppWithUpdateDeps(t *testing.T, fetch func(context.Context) (*updatecheck.Release, error), download func(context.Context, *updatecheck.Asset, string, func(int64, int64)) (string, error)) (*App, *ui.Tester) {
+func newTestAppWithUpdateDeps(t *testing.T, fetch func(context.Context) (*updatecheck.Release, error), download func(context.Context, *updatecheck.Asset, string, func(int64, int64)) (string, error), install ...func(string, string) (string, error)) (*App, *ui.Tester) {
 	t.Helper()
+	installFn := func(string, string) (string, error) { return "测试安装已启动", nil }
+	if len(install) > 0 && install[0] != nil {
+		installFn = install[0]
+	}
 	app, err := New(Options{
 		DataDir:         writeTestWorkspace(t, testWorkspaceData()),
 		Secrets:         newMemorySecrets(),
 		FetchRelease:    fetch,
 		DownloadRelease: download,
+		InstallUpdate:   installFn,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -227,6 +232,18 @@ func currentPlatformRelease() *updatecheck.Release {
 	}
 }
 
+func TestFormatDownloadProgress(t *testing.T) {
+	if got := formatBytes(1536); got != "1.5 KB" {
+		t.Errorf("formatBytes(1536) = %q", got)
+	}
+	if got := formatDownloadProgress(512, 1024); got != "512 B / 1.0 KB（50%）" {
+		t.Errorf("formatDownloadProgress(512, 1024) = %q", got)
+	}
+	if got := formatDownloadProgress(512, -1); got != "512 B" {
+		t.Errorf("formatDownloadProgress with unknown total = %q", got)
+	}
+}
+
 func TestUpdateDialogDownloadsMatchingAsset(t *testing.T) {
 	release := currentPlatformRelease()
 	app, tt := newTestAppWithUpdateDeps(t,
@@ -250,6 +267,31 @@ func TestUpdateDialogDownloadsMatchingAsset(t *testing.T) {
 	}
 	if !tt.HasText("已下载到") || !tt.HasText("打开所在目录") {
 		t.Error("download result actions are missing")
+	}
+	if app.downloadDetail.Peek() != "测试安装已启动" {
+		t.Errorf("install detail = %q", app.downloadDetail.Peek())
+	}
+}
+
+func TestUpdateDialogInstallFailureKeepsManualActions(t *testing.T) {
+	release := currentPlatformRelease()
+	app, tt := newTestAppWithUpdateDeps(t,
+		func(context.Context) (*updatecheck.Release, error) { return release, nil },
+		func(_ context.Context, asset *updatecheck.Asset, destDir string, _ func(int64, int64)) (string, error) {
+			return filepath.Join(destDir, asset.Name), nil
+		},
+		func(string, string) (string, error) { return "", errors.New("installer blocked") },
+	)
+	app.updateInfo.Set(release)
+	app.updateOpen.Set(true)
+	tt.Frame()
+
+	if err := tt.Click("下载"); err != nil {
+		t.Fatal(err)
+	}
+	waitForDownloadState(t, app, tt, downloadErrorState)
+	if !tt.HasText("安装失败") || !tt.HasText("手动安装") || !tt.HasText("打开所在目录") {
+		t.Error("install failure actions are missing")
 	}
 }
 
