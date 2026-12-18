@@ -34,7 +34,9 @@ func CURL(nodes []workspace.Node, name string) (Result, error) {
 				if builder.Len() > len("# WireReq cURL export\n") {
 					builder.WriteString("\n")
 				}
-				builder.WriteString("# " + node.Request.Name + "\n")
+				builder.WriteString("# ")
+				builder.WriteString(node.Request.Name)
+				builder.WriteString("\n")
 				builder.WriteString(curlCommand(node.Request))
 				builder.WriteString("\n")
 			}
