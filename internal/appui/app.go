@@ -59,6 +59,7 @@ type App struct {
 	fetchRelease    func(context.Context) (*updatecheck.Release, error)
 	downloadRelease func(context.Context, *updatecheck.Asset, string, func(done, total int64)) (string, error)
 	downloadCancel  context.CancelFunc
+	downloadToken   uint64
 	logger          *slog.Logger
 
 	mode          *ui.Signal[int]

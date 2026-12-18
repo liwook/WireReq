@@ -160,6 +160,8 @@ func (a *App) startDownload(ctx *ui.Context, release *updatecheck.Release) {
 	a.downloadProgress.Set(0)
 	a.downloadState.Set(downloadDownloading)
 
+	a.downloadToken++
+	token := a.downloadToken
 	downloadCtx, cancel := context.WithCancel(context.Background())
 	a.downloadCancel = cancel
 	go func() {
@@ -168,9 +170,16 @@ func (a *App) startDownload(ctx *ui.Context, release *updatecheck.Release) {
 			if total > 0 && done > 0 {
 				progress = float32(done) / float32(total)
 			}
-			ctx.Post(func() { a.downloadProgress.Set(progress) })
+			ctx.Post(func() {
+				if a.downloadToken == token {
+					a.downloadProgress.Set(progress)
+				}
+			})
 		})
 		ctx.Post(func() {
+			if a.downloadToken != token {
+				return
+			}
 			a.downloadCancel = nil
 			switch {
 			case err == nil:
@@ -219,9 +228,9 @@ func (a *App) updateDialog() {
 						ui.ProgressBar(progress).Style(s.Width(s.Fill))
 					})
 				case downloadDone:
-					ui.Text("已下载到 " + a.downloadPath.Get()).Style(paramsHintStyle)
+					ui.Text("已下载到 " + a.downloadPath.Peek()).Style(paramsHintStyle)
 				case downloadErrorState, downloadCancelled:
-					ui.Text(a.downloadError.Get()).Style(paramsHintStyle)
+					ui.Text(a.downloadError.Peek()).Style(paramsHintStyle)
 				}
 			})
 			ui.Row().Style(bodyToolbarStyle).Children(func() {

@@ -75,13 +75,18 @@ func TestRequestSectionCount(t *testing.T) {
 func TestRequestModelRoundTrip(t *testing.T) {
 	var source workspace.Request
 	fixture := testWorkspaceData()
-	for _, folder := range fixture.Collections[0].Folders {
-		for _, req := range folder.Requests {
-			if req.ID == testLoginID {
-				source = req
+	var walk func([]workspace.Folder)
+	walk = func(folders []workspace.Folder) {
+		for _, folder := range folders {
+			for _, req := range folder.Requests {
+				if req.ID == testLoginID {
+					source = req
+				}
 			}
+			walk(folder.Folders)
 		}
 	}
+	walk(fixture.Collections[0].Folders)
 	if source.ID == "" {
 		t.Fatal("login fixture request not found")
 	}
