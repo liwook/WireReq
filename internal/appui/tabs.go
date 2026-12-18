@@ -33,6 +33,7 @@ func (a *App) settingsButton() {
 		menu.Separator()
 		menu.Item("导入集合").Icon(importMenuIcon).Shortcut(ui.Cmd, ui.KeyI).
 			OnClick(func() { a.openImportDialog() })
+		menu.Item("导出").OnClick(func() { a.openExportDialog("") })
 	}, ui.PopoverMenuButtonOptions{
 		Placement: ui.Placement{Align: s.End},
 		Panel:     s.Of(s.Width(260), s.Radius(10), s.Padding(4)),

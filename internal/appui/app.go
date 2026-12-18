@@ -7,8 +7,10 @@ import (
 	"net/http"
 	"slices"
 
+	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/liwook/WireReq/internal/export"
 	"github.com/liwook/WireReq/internal/httpengine"
 	"github.com/liwook/WireReq/internal/logging"
 	"github.com/liwook/WireReq/internal/secrets"
@@ -49,6 +51,8 @@ type Options struct {
 	// InstallUpdate handles the downloaded installer for the current platform.
 	// Nil uses the platform-specific default behavior.
 	InstallUpdate func(path, assetName string) (string, error)
+	// WriteClipboard copies text for cURL exports. Nil uses MyGo's clipboard.
+	WriteClipboard func(text string) error
 }
 
 // App holds the persisted workspace state and the UI-only state of the
@@ -62,6 +66,9 @@ type App struct {
 	fetchRelease    func(context.Context) (*updatecheck.Release, error)
 	downloadRelease func(context.Context, *updatecheck.Asset, string, func(done, total int64)) (string, error)
 	installUpdate   func(path, assetName string) (string, error)
+	writeClipboard  func(text string) error
+	exportResult    *export.Result
+	exportScopeMap  map[string]export.Scope
 	downloadCancel  context.CancelFunc
 	downloadToken   uint64
 	logger          *slog.Logger
@@ -100,6 +107,13 @@ type App struct {
 	importDone        *ui.Signal[bool]
 	importSummary     *ui.Signal[string]
 	importWarnings    *ui.Signal[string]
+	exportOpen        *ui.Signal[bool]
+	exportScope       *ui.Signal[string]
+	exportScopes      *ui.Signal[[]string]
+	exportFormat      *ui.Signal[string]
+	exportBusy        *ui.Signal[bool]
+	exportError       *ui.Signal[string]
+	exportSummary     *ui.Signal[string]
 	shortcutsOpen     *ui.Signal[bool]
 	aboutOpen         *ui.Signal[bool]
 	updateChecking    *ui.Signal[bool]
@@ -203,6 +217,13 @@ func New(opts Options) (*App, error) {
 	if installUpdate == nil {
 		installUpdate = installDownloadedUpdate
 	}
+	writeClipboard := opts.WriteClipboard
+	if writeClipboard == nil {
+		writeClipboard = func(text string) error {
+			mygo.Clipboard.WriteText(text)
+			return nil
+		}
+	}
 
 	collections, requests, _ := buildRuntimeWorkspace(ws.Nodes)
 	environments := buildRuntimeEnvironments(ws.Environments)
@@ -217,6 +238,8 @@ func New(opts Options) (*App, error) {
 		fetchRelease:      fetchRelease,
 		downloadRelease:   downloadRelease,
 		installUpdate:     installUpdate,
+		writeClipboard:    writeClipboard,
+		exportScopeMap:    make(map[string]export.Scope),
 		logger:            logger,
 		mode:              ui.NewSignal(modeHTTP),
 		notice:            ui.NewSignal(""),
@@ -247,6 +270,13 @@ func New(opts Options) (*App, error) {
 		importDone:        ui.NewSignal(false),
 		importSummary:     ui.NewSignal(""),
 		importWarnings:    ui.NewSignal(""),
+		exportOpen:        ui.NewSignal(false),
+		exportScope:       ui.NewSignal(""),
+		exportScopes:      ui.NewSignalFunc([]string{"全部请求"}, nil),
+		exportFormat:      ui.NewSignal("Postman v2.1"),
+		exportBusy:        ui.NewSignal(false),
+		exportError:       ui.NewSignal(""),
+		exportSummary:     ui.NewSignal(""),
 		shortcutsOpen:     ui.NewSignal(false),
 		aboutOpen:         ui.NewSignal(false),
 		updateChecking:    ui.NewSignal(false),
@@ -508,6 +538,7 @@ func (a *App) View() {
 	a.environmentDialog()
 	a.environmentDeleteDialog()
 	a.importDialog()
+	a.exportDialog()
 	a.shortcutsDialog()
 	a.aboutDialog()
 	a.updateDialog()

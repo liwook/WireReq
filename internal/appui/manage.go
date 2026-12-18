@@ -378,6 +378,8 @@ func (a *App) treeContextMenu(node *treeNode, menu *ui.Menu) {
 		menu.Item("新建请求").OnClick(func() { a.newRequestIn(node, a.mode.Peek()) })
 		menu.Item("新建文件夹").OnClick(func() { a.addFolder(node) })
 		menu.Separator()
+		menu.Item("导出…").OnClick(func() { a.openExportDialogForNode(node) })
+		menu.Separator()
 		menu.Item("重命名").OnClick(func() { a.beginRename(node) })
 		menu.Item("删除集合").OnClick(func() { a.beginDelete(node) }).
 			Disabled(len(a.collections) <= 1)
@@ -385,10 +387,14 @@ func (a *App) treeContextMenu(node *treeNode, menu *ui.Menu) {
 		menu.Item("新建请求").OnClick(func() { a.newRequestIn(node, a.mode.Peek()) })
 		menu.Item("新建子文件夹").OnClick(func() { a.addFolder(node) })
 		menu.Separator()
+		menu.Item("导出…").OnClick(func() { a.openExportDialogForNode(node) })
+		menu.Separator()
 		menu.Item("重命名").OnClick(func() { a.beginRename(node) })
 		a.addMoveMenu(menu, node)
 		menu.Item("删除文件夹").OnClick(func() { a.beginDelete(node) })
 	case nodeRequest:
+		menu.Item("导出…").OnClick(func() { a.openExportDialogForNode(node) })
+		menu.Separator()
 		menu.Item("重命名").OnClick(func() { a.beginRename(node) })
 		a.addMoveMenu(menu, node)
 		menu.Item("删除请求").OnClick(func() { a.beginDelete(node) })

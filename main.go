@@ -37,7 +37,7 @@ func main() {
 			SaveFile: func(suggestedName string, data []byte) (string, error) {
 				path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
 					Parent:      window,
-					Title:       "保存响应",
+					Title:       "保存文件",
 					DefaultPath: suggestedName,
 				})
 				if err != nil || path == "" {
