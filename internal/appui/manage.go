@@ -71,14 +71,14 @@ func (a *App) addCollection() {
 	a.treeRev.Update(func(n int) int { return n + 1 })
 }
 
-func (a *App) addFolder(collection *treeNode) {
-	if collection == nil || collection.kind != nodeCollection {
+func (a *App) addFolder(parent *treeNode) {
+	if parent == nil || (parent.kind != nodeCollection && parent.kind != nodeFolder) {
 		return
 	}
 	folder := containerNode(nodeFolder, workspace.NewID("folder"), "新文件夹")
-	appendChild(collection, folder)
+	appendChild(parent, folder)
 	a.nodes[folder.id] = folder
-	a.expandTo(collection)
+	a.expandTo(parent)
 	a.treeSelected.Set(folder.id)
 	a.treeRev.Update(func(n int) int { return n + 1 })
 }
@@ -289,31 +289,47 @@ func (a *App) moveTargets(node *treeNode) []*treeNode {
 		return nil
 	}
 	var targets []*treeNode
-	for _, collection := range a.collections {
-		if node.kind == nodeFolder {
-			if collection != node.parent {
-				targets = append(targets, collection)
+	var walk func(*treeNode)
+	walk = func(parent *treeNode) {
+		for _, child := range parent.children {
+			if child.kind != nodeFolder || containsNode(node, child) {
+				continue
 			}
-			continue
-		}
-		if collection != node.parent {
-			targets = append(targets, collection)
-		}
-		for _, child := range collection.children {
-			if child.kind == nodeFolder && child != node.parent {
-				targets = append(targets, child)
-			}
+			targets = append(targets, child)
+			walk(child)
 		}
 	}
+	for _, collection := range a.collections {
+		if !containsNode(node, collection) {
+			targets = append(targets, collection)
+		}
+		walk(collection)
+	}
 	return targets
+}
+
+func containsNode(node, candidate *treeNode) bool {
+	if candidate == nil {
+		return false
+	}
+	for current := candidate; current != nil; current = current.parent {
+		if current == node {
+			return true
+		}
+	}
+	return false
 }
 
 func moveTargetLabel(target *treeNode) string {
 	if target == nil {
 		return ""
 	}
-	if target.kind == nodeFolder && target.parent != nil {
-		return target.parent.nameNow() + " / " + target.nameNow()
+	if target.kind == nodeFolder {
+		var parts []string
+		for node := target; node != nil && node.kind == nodeFolder; node = node.parent {
+			parts = append([]string{node.nameNow()}, parts...)
+		}
+		return strings.Join(parts, " / ")
 	}
 	return "集合：" + target.nameNow()
 }
@@ -331,7 +347,10 @@ func (a *App) moveNode(node, target *treeNode) {
 			return
 		}
 	case nodeFolder:
-		if target.kind != nodeCollection {
+		if target.kind != nodeCollection && target.kind != nodeFolder {
+			return
+		}
+		if containsNode(node, target) {
 			return
 		}
 	default:
@@ -364,6 +383,7 @@ func (a *App) treeContextMenu(node *treeNode, menu *ui.Menu) {
 			Disabled(len(a.collections) <= 1)
 	case nodeFolder:
 		menu.Item("新建请求").OnClick(func() { a.newRequestIn(node, a.mode.Peek()) })
+		menu.Item("新建子文件夹").OnClick(func() { a.addFolder(node) })
 		menu.Separator()
 		menu.Item("重命名").OnClick(func() { a.beginRename(node) })
 		a.addMoveMenu(menu, node)

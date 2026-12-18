@@ -294,14 +294,7 @@ func buildRuntimeWorkspace(collections []workspace.Collection) ([]*treeNode, map
 		collection := containerNode(nodeCollection, col.ID, col.Name)
 		expanded = append(expanded, col.ID)
 		for _, folder := range col.Folders {
-			node := containerNode(nodeFolder, folder.ID, folder.Name)
-			expanded = append(expanded, folder.ID)
-			for _, value := range folder.Requests {
-				req := requestFromModel(value)
-				requests[req.id] = req
-				appendChild(node, requestNode(req))
-			}
-			appendChild(collection, node)
+			appendChild(collection, buildFolderNode(folder, requests, &expanded))
 		}
 		for _, value := range col.Requests {
 			req := requestFromModel(value)
@@ -311,6 +304,20 @@ func buildRuntimeWorkspace(collections []workspace.Collection) ([]*treeNode, map
 		roots = append(roots, collection)
 	}
 	return roots, requests, expanded
+}
+
+func buildFolderNode(folder workspace.Folder, requests map[string]*request, expanded *[]string) *treeNode {
+	node := containerNode(nodeFolder, folder.ID, folder.Name)
+	*expanded = append(*expanded, folder.ID)
+	for _, value := range folder.Requests {
+		req := requestFromModel(value)
+		requests[req.id] = req
+		appendChild(node, requestNode(req))
+	}
+	for _, child := range folder.Folders {
+		appendChild(node, buildFolderNode(child, requests, expanded))
+	}
+	return node
 }
 
 func (a *App) indexTree() {

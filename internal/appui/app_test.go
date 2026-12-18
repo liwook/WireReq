@@ -532,7 +532,7 @@ func TestContextMenusOfferNodeActions(t *testing.T) {
 	tt.Frame()
 
 	rightClickTreeItem(t, tt, "用户模块")
-	for _, want := range []string{"新建请求", "重命名", "移动到", "删除文件夹"} {
+	for _, want := range []string{"新建请求", "新建子文件夹", "重命名", "移动到", "删除文件夹"} {
 		if !hasMenuItem(tt, want) {
 			t.Errorf("folder menu missing %q: %v", want, tt.Menu())
 		}
@@ -609,6 +609,64 @@ func TestNewCollectionFolderAndRename(t *testing.T) {
 	}
 	if got := reloaded.collections[1]; got.nameNow() != "新集合" || len(got.children) != 1 || got.children[0].nameNow() != "接口" {
 		t.Errorf("reloaded managed tree = %+v", got)
+	}
+}
+
+func TestNestedFoldersRoundTripAndMoveGuard(t *testing.T) {
+	ws := workspace.Workspace{
+		SchemaVersion: workspace.SchemaVersion,
+		Collections: []workspace.Collection{{
+			ID:   "col_nested",
+			Name: "嵌套集合",
+			Folders: []workspace.Folder{{
+				ID:   "folder_parent",
+				Name: "beyond项目",
+				Folders: []workspace.Folder{{
+					ID:   "folder_child",
+					Name: "applet",
+					Requests: []workspace.Request{{
+						ID: "req_nested", Name: "嵌套请求", Kind: workspace.KindHTTP,
+						Method: "GET", URL: "https://example.test/",
+						Body: workspace.Body{Mode: workspace.BodyNone}, Auth: workspace.Auth{Type: workspace.AuthNone},
+					}},
+				}},
+			}},
+		}},
+	}
+	app, tt := newTestAppAt(t, writeTestWorkspace(t, ws), false)
+
+	collection := app.collections[0]
+	if len(collection.children) != 1 || collection.children[0].nameNow() != "beyond项目" {
+		t.Fatalf("collection children = %+v", collection.children)
+	}
+	parent := collection.children[0]
+	if len(parent.children) != 1 || parent.children[0].nameNow() != "applet" {
+		t.Fatalf("parent children = %+v", parent.children)
+	}
+	child := parent.children[0]
+	if len(child.children) != 1 || child.children[0].request == nil {
+		t.Fatalf("child children = %+v", child.children)
+	}
+
+	snapshot := app.snapshotWorkspace()
+	if len(snapshot.Collections[0].Folders) != 1 ||
+		len(snapshot.Collections[0].Folders[0].Folders) != 1 ||
+		len(snapshot.Collections[0].Folders[0].Folders[0].Requests) != 1 {
+		t.Fatalf("snapshot lost nested folders: %+v", snapshot.Collections[0].Folders)
+	}
+
+	app.moveNode(parent, child)
+	if parent.parent != collection {
+		t.Error("moving a folder into its descendant was accepted")
+	}
+
+	rightClickTreeItem(t, tt, "beyond项目")
+	if err := tt.ChooseMenuItem("新建子文件夹"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if len(parent.children) != 2 {
+		t.Fatalf("children after adding subfolder = %d, want 2", len(parent.children))
 	}
 }
 

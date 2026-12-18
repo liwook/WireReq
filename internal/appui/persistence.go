@@ -24,13 +24,7 @@ func (a *App) snapshotWorkspace() workspace.Workspace {
 		for _, child := range col.children {
 			switch child.kind {
 			case nodeFolder:
-				wf := workspace.Folder{ID: child.id, Name: child.name.Get()}
-				for _, leaf := range child.children {
-					if leaf.request != nil {
-						wf.Requests = append(wf.Requests, leaf.request.toWorkspace())
-					}
-				}
-				wc.Folders = append(wc.Folders, wf)
+				wc.Folders = append(wc.Folders, folderFromTree(child))
 			case nodeRequest:
 				if child.request != nil {
 					wc.Requests = append(wc.Requests, child.request.toWorkspace())
@@ -47,6 +41,19 @@ func (a *App) snapshotWorkspace() workspace.Workspace {
 	}
 	ws.Session = a.sessionSnapshot()
 	return ws
+}
+
+func folderFromTree(node *treeNode) workspace.Folder {
+	folder := workspace.Folder{ID: node.id, Name: node.name.Get()}
+	for _, child := range node.children {
+		switch {
+		case child.request != nil:
+			folder.Requests = append(folder.Requests, child.request.toWorkspace())
+		case child.kind == nodeFolder:
+			folder.Folders = append(folder.Folders, folderFromTree(child))
+		}
+	}
+	return folder
 }
 
 func (a *App) sessionSnapshot() workspace.Session {
