@@ -36,7 +36,9 @@ The OpenAPI import dialog:
 - **OpenAPI import:** OpenAPI 3.0 and 3.1 JSON or YAML from a local file or HTTP(S) URL; each operation becomes an HTTP request with server-prefixed URLs, path/query/header parameters, and JSON request-body examples.
 - **Postman import:** Postman Collection v2.1 JSON from a local file or HTTP(S) URL, with automatic format detection and drag-and-drop. Folders, requests, query parameters, headers, body modes, auth inheritance, response examples, and collection variables are imported; variables create an environment, while scripts and unsupported fields are skipped with warnings.
 - **Workspace:** collections, request tabs, local autosave, and request history that keeps the newest 100 records with URLs reduced to scheme/host/path and without headers, bodies, authentication material, or resolved secret values.
-- **Native UI** on Windows, macOS, and Linux. The first UI language is Chinese.
+- **Preferences:** Simplified Chinese / English UI language and light / dark / follow-system theme, available from the settings menu and applied immediately across restarts.
+- **Updates:** Windows silent installs restart the app automatically after the installer and the old process exit; manual installs on macOS, Linux, and non-`.exe` packages show a clear manual-start hint.
+- **Native UI** on Windows, macOS, and Linux.
 
 Not planned for the current release: scripts and assertions, OAuth2 browser flows, GraphQL/gRPC, a mock server, cloud sync, and plugins.
 
@@ -61,8 +63,9 @@ CI runs formatting checks, tests with a coverage summary, `go vet`, MyGo vet, an
 To publish a release, make sure the version in `mygo.json` matches the tag, then push a `v*` tag and GitHub Actions packages Windows, macOS, and Linux and creates the GitHub Release:
 
 ```sh
-git tag v0.4.1
-git push origin main v0.3.2
+git tag vX.Y.Z
+git push origin main
+git push origin vX.Y.Z
 ```
 
 ## Keyboard shortcuts
