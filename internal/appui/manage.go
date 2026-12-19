@@ -2,6 +2,7 @@ package appui
 
 import (
 	"fmt"
+	"github.com/liwook/WireReq/internal/i18n"
 	"slices"
 	"strings"
 
@@ -44,7 +45,7 @@ func (a *App) ensureTarget(target *treeNode) *treeNode {
 		}
 	}
 	if len(a.collections) == 0 {
-		collection := containerNode(nodeCollection, workspace.NewID("col"), "默认集合")
+		collection := containerNode(nodeCollection, workspace.NewID("col"), i18n.S("默认集合"))
 		a.collections = append(a.collections, collection)
 		a.nodes[collection.id] = collection
 	}
@@ -113,12 +114,12 @@ func (a *App) commitRename() {
 func (a *App) renameDialog() {
 	ui.DialogFor(a.renameTarget, func(_ *treeNode, _ ui.Element) {
 		ui.Column().Style(s.Width(320), s.Gap(10)).Children(func() {
-			ui.Text("重命名").Style(s.FontSize(15), s.FontWeight(s.Bold))
+			ui.Text(i18n.L("重命名")).Style(s.FontSize(15), s.FontWeight(s.Bold))
 			ui.TextInput(a.renameDraft).OnSubmit(func() { a.commitRename() }).
-				Label("名称").Style(s.Width(s.Fill))
+				Label(i18n.S("名称")).Style(s.Width(s.Fill))
 			ui.Row().Style(s.Gap(8), s.Justify(s.End)).Children(func() {
-				ui.Button("取消").OnClick(func() { a.renameTarget.Set(nil) })
-				ui.Button("保存").Disabled(func() bool {
+				ui.Button(i18n.L("取消")).OnClick(func() { a.renameTarget.Set(nil) })
+				ui.Button(i18n.L("保存")).Disabled(func() bool {
 					return strings.TrimSpace(a.renameDraft.Get()) == ""
 				}).OnClick(func() { a.commitRename() })
 			})
@@ -143,33 +144,33 @@ func deleteDialogTitle(node *treeNode) string {
 	}
 	switch node.kind {
 	case nodeCollection:
-		return fmt.Sprintf("删除集合“%s”？", node.nameNow())
+		return fmt.Sprintf(i18n.S("删除集合“%s”？"), node.nameNow())
 	case nodeFolder:
-		return fmt.Sprintf("删除文件夹“%s”？", node.nameNow())
+		return fmt.Sprintf(i18n.S("删除文件夹“%s”？"), node.nameNow())
 	case nodeRequest:
-		return fmt.Sprintf("删除请求“%s”？", node.nameNow())
+		return fmt.Sprintf(i18n.S("删除请求“%s”？"), node.nameNow())
 	default:
-		return "删除？"
+		return i18n.S("删除？")
 	}
 }
 
 func deleteDialogMessage(node *treeNode) string {
 	if node == nil || node.kind == nodeRequest {
-		return "此操作无法撤销。"
+		return i18n.S("此操作无法撤销。")
 	}
 	count := countRequests(node)
 	if count > 0 {
-		return fmt.Sprintf("其中的 %d 个请求也会被删除，此操作无法撤销。", count)
+		return fmt.Sprintf(i18n.S("其中的 %d 个请求也会被删除，此操作无法撤销。"), count)
 	}
-	return "此操作无法撤销。"
+	return i18n.S("此操作无法撤销。")
 }
 
 func (a *App) deleteDialog() {
 	ui.AlertDialog(a.deleteOpen,
 		func() string { return deleteDialogTitle(a.deleteTarget.Get()) },
 		func() string { return deleteDialogMessage(a.deleteTarget.Get()) },
-		ui.AlertButton{Label: "取消", OnClick: func() { a.deleteTarget.Set(nil) }},
-		ui.AlertButton{Label: "删除", Destructive: true, OnClick: func() {
+		ui.AlertButton{Label: i18n.S("取消"), OnClick: func() { a.deleteTarget.Set(nil) }},
+		ui.AlertButton{Label: i18n.S("删除"), Destructive: true, OnClick: func() {
 			node := a.deleteTarget.Peek()
 			a.deleteTarget.Set(nil)
 			a.deleteNode(node)
@@ -331,7 +332,7 @@ func moveTargetLabel(target *treeNode) string {
 		}
 		return strings.Join(parts, " / ")
 	}
-	return "集合：" + target.nameNow()
+	return i18n.S("集合：") + target.nameNow()
 }
 
 func (a *App) moveNode(node, target *treeNode) {
@@ -375,29 +376,29 @@ func (a *App) treeContextMenu(node *treeNode, menu *ui.Menu) {
 	}
 	switch node.kind {
 	case nodeCollection:
-		menu.Item("新建请求").OnClick(func() { a.newRequestIn(node, a.mode.Peek()) })
-		menu.Item("新建文件夹").OnClick(func() { a.addFolder(node) })
+		menu.Item(i18n.S("新建请求")).OnClick(func() { a.newRequestIn(node, a.mode.Peek()) })
+		menu.Item(i18n.S("新建文件夹")).OnClick(func() { a.addFolder(node) })
 		menu.Separator()
-		menu.Item("重命名").OnClick(func() { a.beginRename(node) })
-		menu.Item("删除集合").OnClick(func() { a.beginDelete(node) }).
+		menu.Item(i18n.S("重命名")).OnClick(func() { a.beginRename(node) })
+		menu.Item(i18n.S("删除集合")).OnClick(func() { a.beginDelete(node) }).
 			Disabled(len(a.collections) <= 1)
 		menu.Separator()
-		menu.Item("导出…").OnClick(func() { a.openExportDialogForNode(node) })
+		menu.Item(i18n.S("导出…")).OnClick(func() { a.openExportDialogForNode(node) })
 	case nodeFolder:
-		menu.Item("新建请求").OnClick(func() { a.newRequestIn(node, a.mode.Peek()) })
-		menu.Item("新建子文件夹").OnClick(func() { a.addFolder(node) })
+		menu.Item(i18n.S("新建请求")).OnClick(func() { a.newRequestIn(node, a.mode.Peek()) })
+		menu.Item(i18n.S("新建子文件夹")).OnClick(func() { a.addFolder(node) })
 		menu.Separator()
-		menu.Item("重命名").OnClick(func() { a.beginRename(node) })
+		menu.Item(i18n.S("重命名")).OnClick(func() { a.beginRename(node) })
 		a.addMoveMenu(menu, node)
-		menu.Item("删除文件夹").OnClick(func() { a.beginDelete(node) })
+		menu.Item(i18n.S("删除文件夹")).OnClick(func() { a.beginDelete(node) })
 		menu.Separator()
-		menu.Item("导出…").OnClick(func() { a.openExportDialogForNode(node) })
+		menu.Item(i18n.S("导出…")).OnClick(func() { a.openExportDialogForNode(node) })
 	case nodeRequest:
-		menu.Item("重命名").OnClick(func() { a.beginRename(node) })
+		menu.Item(i18n.S("重命名")).OnClick(func() { a.beginRename(node) })
 		a.addMoveMenu(menu, node)
-		menu.Item("删除请求").OnClick(func() { a.beginDelete(node) })
+		menu.Item(i18n.S("删除请求")).OnClick(func() { a.beginDelete(node) })
 		menu.Separator()
-		menu.Item("导出…").OnClick(func() { a.openExportDialogForNode(node) })
+		menu.Item(i18n.S("导出…")).OnClick(func() { a.openExportDialogForNode(node) })
 	}
 }
 
@@ -406,7 +407,7 @@ func (a *App) addMoveMenu(menu *ui.Menu, node *treeNode) {
 	if len(targets) == 0 {
 		return
 	}
-	menu.Submenu("移动到", func(sub *ui.Menu) {
+	menu.Submenu(i18n.S("移动到"), func(sub *ui.Menu) {
 		for _, target := range targets {
 			target := target
 			sub.Item(moveTargetLabel(target)).OnClick(func() { a.moveNode(node, target) })

@@ -2,6 +2,7 @@ package appui
 
 import (
 	"fmt"
+	"github.com/liwook/WireReq/internal/i18n"
 	"regexp"
 	"strings"
 
@@ -33,19 +34,19 @@ func (a *App) resolveRequest(spec workspace.Request) (workspace.Request, error) 
 	if spec.URL, err = resolveText(spec.URL, "URL", values); err != nil {
 		return workspace.Request{}, err
 	}
-	if spec.PathParams, err = resolveKV(spec.PathParams, "路径参数", values, false); err != nil {
+	if spec.PathParams, err = resolveKV(spec.PathParams, i18n.S("路径参数"), values, false); err != nil {
 		return workspace.Request{}, err
 	}
-	if spec.QueryParams, err = resolveKV(spec.QueryParams, "查询参数", values, true); err != nil {
+	if spec.QueryParams, err = resolveKV(spec.QueryParams, i18n.S("查询参数"), values, true); err != nil {
 		return workspace.Request{}, err
 	}
-	if spec.Headers, err = resolveKV(spec.Headers, "请求头", values, true); err != nil {
+	if spec.Headers, err = resolveKV(spec.Headers, i18n.S("请求头"), values, true); err != nil {
 		return workspace.Request{}, err
 	}
 	if spec.Auth, err = resolveAuth(spec.Auth, values); err != nil {
 		return workspace.Request{}, err
 	}
-	if spec.Subprotocol, err = resolveText(spec.Subprotocol, "WebSocket 子协议", values); err != nil {
+	if spec.Subprotocol, err = resolveText(spec.Subprotocol, i18n.S("WebSocket 子协议"), values); err != nil {
 		return workspace.Request{}, err
 	}
 	if spec.Body, err = resolveBody(spec.Body, values); err != nil {
@@ -73,7 +74,7 @@ func resolveText(value, where string, values map[string]string) (string, error) 
 		return replacement
 	})
 	if foundMissing {
-		return "", fmt.Errorf("%s中使用了未定义的环境变量 {{%s}}", where, missing)
+		return "", fmt.Errorf(i18n.S("%s中使用了未定义的环境变量 {{%s}}"), where, missing)
 	}
 	return resolved, nil
 }
@@ -87,14 +88,14 @@ func resolveKV(rows []workspace.KV, where string, values map[string]string, reso
 		if !out[i].Enabled {
 			continue
 		}
-		rowLabel := fmt.Sprintf("%s第 %d 行", where, i+1)
+		rowLabel := fmt.Sprintf(i18n.S("%s第 %d 行"), where, i+1)
 		var err error
 		if resolveKeys {
-			if out[i].Key, err = resolveText(out[i].Key, rowLabel+"的键", values); err != nil {
+			if out[i].Key, err = resolveText(out[i].Key, rowLabel+i18n.S("的键"), values); err != nil {
 				return nil, err
 			}
 		}
-		if out[i].Value, err = resolveText(out[i].Value, rowLabel+"的值", values); err != nil {
+		if out[i].Value, err = resolveText(out[i].Value, rowLabel+i18n.S("的值"), values); err != nil {
 			return nil, err
 		}
 	}
@@ -103,19 +104,19 @@ func resolveKV(rows []workspace.KV, where string, values map[string]string, reso
 
 func resolveAuth(auth workspace.Auth, values map[string]string) (workspace.Auth, error) {
 	var err error
-	if auth.Username, err = resolveText(auth.Username, "鉴权用户名", values); err != nil {
+	if auth.Username, err = resolveText(auth.Username, i18n.S("鉴权用户名"), values); err != nil {
 		return workspace.Auth{}, err
 	}
 	if auth.Token.Value, err = resolveText(auth.Token.Value, "Bearer Token", values); err != nil {
 		return workspace.Auth{}, err
 	}
-	if auth.Password.Value, err = resolveText(auth.Password.Value, "鉴权密码", values); err != nil {
+	if auth.Password.Value, err = resolveText(auth.Password.Value, i18n.S("鉴权密码"), values); err != nil {
 		return workspace.Auth{}, err
 	}
-	if auth.APIKeyName, err = resolveText(auth.APIKeyName, "API Key 名称", values); err != nil {
+	if auth.APIKeyName, err = resolveText(auth.APIKeyName, i18n.S("API Key 名称"), values); err != nil {
 		return workspace.Auth{}, err
 	}
-	if auth.APIKeyValue.Value, err = resolveText(auth.APIKeyValue.Value, "API Key 值", values); err != nil {
+	if auth.APIKeyValue.Value, err = resolveText(auth.APIKeyValue.Value, i18n.S("API Key 值"), values); err != nil {
 		return workspace.Auth{}, err
 	}
 	return auth, nil
@@ -125,11 +126,11 @@ func resolveBody(body workspace.Body, values map[string]string) (workspace.Body,
 	var err error
 	switch body.Mode {
 	case workspace.BodyJSON, workspace.BodyText:
-		if body.Text, err = resolveText(body.Text, "请求体", values); err != nil {
+		if body.Text, err = resolveText(body.Text, i18n.S("请求体"), values); err != nil {
 			return workspace.Body{}, err
 		}
 	case workspace.BodyForm:
-		if body.Form, err = resolveKV(body.Form, "表单", values, true); err != nil {
+		if body.Form, err = resolveKV(body.Form, i18n.S("表单"), values, true); err != nil {
 			return workspace.Body{}, err
 		}
 	case workspace.BodyMultipart:
@@ -138,24 +139,24 @@ func resolveBody(body workspace.Body, values map[string]string) (workspace.Body,
 			if !parts[i].Enabled {
 				continue
 			}
-			partLabel := fmt.Sprintf("Multipart 第 %d 个字段", i+1)
-			if parts[i].Name, err = resolveText(parts[i].Name, partLabel+"的名称", values); err != nil {
+			partLabel := fmt.Sprintf(i18n.S("Multipart 第 %d 个字段"), i+1)
+			if parts[i].Name, err = resolveText(parts[i].Name, partLabel+i18n.S("的名称"), values); err != nil {
 				return workspace.Body{}, err
 			}
-			if parts[i].ContentType, err = resolveText(parts[i].ContentType, partLabel+"的内容类型", values); err != nil {
+			if parts[i].ContentType, err = resolveText(parts[i].ContentType, partLabel+i18n.S("的内容类型"), values); err != nil {
 				return workspace.Body{}, err
 			}
 			if parts[i].Kind == "file" {
-				if parts[i].FilePath, err = resolveText(parts[i].FilePath, partLabel+"的文件路径", values); err != nil {
+				if parts[i].FilePath, err = resolveText(parts[i].FilePath, partLabel+i18n.S("的文件路径"), values); err != nil {
 					return workspace.Body{}, err
 				}
-			} else if parts[i].Value, err = resolveText(parts[i].Value, partLabel+"的值", values); err != nil {
+			} else if parts[i].Value, err = resolveText(parts[i].Value, partLabel+i18n.S("的值"), values); err != nil {
 				return workspace.Body{}, err
 			}
 		}
 		body.Multipart = parts
 	case workspace.BodyBinary:
-		if body.FilePath, err = resolveText(body.FilePath, "二进制文件路径", values); err != nil {
+		if body.FilePath, err = resolveText(body.FilePath, i18n.S("二进制文件路径"), values); err != nil {
 			return workspace.Body{}, err
 		}
 	}

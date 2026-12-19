@@ -2,6 +2,7 @@ package appui
 
 import (
 	"context"
+	"github.com/liwook/WireReq/internal/i18n"
 	"net/http"
 	"sort"
 	"strconv"
@@ -32,6 +33,10 @@ const (
 
 	multipartText = "text"
 	multipartFile = "file"
+
+	composeText   = "文本"
+	composeJSON   = "JSON"
+	composeBinary = "二进制"
 
 	authNone     = "无鉴权"
 	authBearer   = "Bearer Token"
@@ -208,10 +213,14 @@ func normalizeMultipartKind(kind string) string {
 
 func multipartKindName(kind string) string {
 	if kind == multipartFile {
-		return "文件"
+		return i18n.S("文件")
 	}
-	return "文本"
+	return i18n.S("文本")
 }
+
+func localizedBodyMode(value string) string    { return i18n.S(value) }
+func localizedAuthType(value string) string    { return i18n.S(value) }
+func localizedComposeType(value string) string { return i18n.S(value) }
 
 const asyncFormatThresholdBytes = 500 << 10 // 500 KB
 
@@ -259,7 +268,7 @@ func newResponseVariant(v workspace.ResponseVariant) *responseVariant {
 			Buffer:       buf,
 			ReadOnly:     true,
 			SoftWrap:     true,
-			Label:        "响应正文",
+			Label:        i18n.S("响应正文"),
 			NoActiveLine: true,
 		}
 	}
@@ -343,7 +352,7 @@ func newStreamResponseVariant(id string, status int, contentType, finalURL strin
 			Buffer:       buf,
 			ReadOnly:     true,
 			SoftWrap:     true,
-			Label:        "响应正文",
+			Label:        i18n.S("响应正文"),
 			NoActiveLine: true,
 		},
 	}
@@ -430,7 +439,7 @@ func newFormattedEditor(body, kind string) *editor.State {
 	} else if kind == "html" {
 		buf.SetLanguage(editor.LanguageNamed("HTML"))
 	}
-	return &editor.State{Buffer: buf, ReadOnly: true, SoftWrap: true, Label: "响应正文", NoActiveLine: true}
+	return &editor.State{Buffer: buf, ReadOnly: true, SoftWrap: true, Label: i18n.S("响应正文"), NoActiveLine: true}
 }
 
 func languageForContentType(contentType string) *editor.Language {
@@ -541,7 +550,7 @@ func requestFromModel(m workspace.Request) *request {
 		paramsTab:       ui.NewSignal(0),
 		pathParams:      newKVList(m.ID+"-path", m.PathParams),
 		bodyMode:        ui.NewSignal(bodyMode),
-		body:            &editor.State{Buffer: bodyBuf, SoftWrap: true, Label: "请求正文"},
+		body:            &editor.State{Buffer: bodyBuf, SoftWrap: true, Label: i18n.S("请求正文")},
 		form:            newKVList(m.ID+"-form", m.Body.Form),
 		multipart:       newMultipartList(m.ID+"-multipart", m.Body.Multipart),
 		binaryPath:      ui.NewSignal(m.Body.FilePath),
@@ -562,7 +571,7 @@ func requestFromModel(m workspace.Request) *request {
 		subprotocol:     ui.NewSignal(m.Subprotocol),
 		messages:        ui.NewSignalFunc([]*wsMessage{}, nil),
 		compose:         ui.NewSignal(""),
-		composeType:     ui.NewSignal("文本"),
+		composeType:     ui.NewSignal(composeText),
 		wsBinaryPath:    ui.NewSignal(""),
 		wsState:         ui.NewSignal(wsDisconnected),
 		wsError:         ui.NewSignal(""),
@@ -622,7 +631,7 @@ func (r *request) toWorkspace() workspace.Request {
 func (r *request) cloneForEphemeral() *request {
 	model := r.toWorkspace()
 	model.ID = workspace.NewID("history-tab")
-	model.Name = r.name.Peek() + "（历史）"
+	model.Name = r.name.Peek() + i18n.S("（历史）")
 	model.ResponseVariants = nil
 	model.Auth = workspace.Auth{Type: r.toWorkspaceAuth().Type}
 	switch r.authType.Peek() {
@@ -698,9 +707,9 @@ func apiKeyLocationToWorkspace(location string) workspace.APIKeyLocation {
 
 func apiKeyLocationName(location string) string {
 	if location == apiKeyQuery {
-		return "查询参数"
+		return i18n.S("查询参数")
 	}
-	return "请求头"
+	return i18n.S("请求头")
 }
 
 func (r *request) sensitiveAuthValue(field, value string) workspace.SensitiveValue {

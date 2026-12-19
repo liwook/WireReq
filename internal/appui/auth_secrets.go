@@ -3,6 +3,7 @@ package appui
 import (
 	"errors"
 	"fmt"
+	"github.com/liwook/WireReq/internal/i18n"
 	"regexp"
 	"strings"
 	"time"
@@ -53,7 +54,7 @@ func (a *App) loadAuthSecrets() {
 		case errors.Is(err, secrets.ErrNotFound):
 			req.authError.Set("")
 		case err != nil:
-			req.authError.Set("读取凭据失败：" + err.Error())
+			req.authError.Set(i18n.S("读取凭据失败：") + err.Error())
 			failed++
 		default:
 			target.Set(value)
@@ -62,7 +63,7 @@ func (a *App) loadAuthSecrets() {
 	}
 	if failed > 0 {
 		a.logger.Warn("load auth secrets failed", "count", failed)
-		a.notice.Set(fmt.Sprintf("%d 个已保存的凭据无法读取，请检查系统凭据存储。", failed))
+		a.notice.Set(fmt.Sprintf(i18n.S("%d 个已保存的凭据无法读取，请检查系统凭据存储。"), failed))
 	}
 }
 
@@ -93,7 +94,7 @@ func (a *App) flushAuthSecrets(req *request) {
 func (a *App) saveAuthSecrets(req *request) {
 	if err := a.writeAuthSecrets(req); err != nil {
 		a.logger.Error("save auth secret failed", "requestID", req.id, "err", err)
-		msg := "凭据保存失败：" + err.Error()
+		msg := i18n.S("凭据保存失败：") + err.Error()
 		req.authError.Set(msg)
 		a.notice.Set(msg)
 		return
@@ -154,6 +155,6 @@ func (a *App) forgetRequestSecrets(requestIDs map[string]bool) {
 	}
 	if firstErr != nil {
 		a.logger.Warn("delete auth secrets failed", "err", firstErr)
-		a.notice.Set("凭据清理失败：" + firstErr.Error())
+		a.notice.Set(i18n.S("凭据清理失败：") + firstErr.Error())
 	}
 }

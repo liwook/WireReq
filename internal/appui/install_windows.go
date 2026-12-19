@@ -52,14 +52,15 @@ func escapePowerShell(s string) string {
 
 // installDownloadedUpdate runs the NSIS installer silently. The installer
 // reads InstallLocation from the registry, so it updates the existing install
-// in place. A detached helper waits for the installer to exit and relaunches
-// the new version after the current app has been closed by the installer.
-func installDownloadedUpdate(path, assetName string) (string, error) {
+// in place. A detached helper waits for both the installer and the current
+// app to exit before starting the new version; otherwise the single instance
+// lock would swallow the relaunch while the old process is still running.
+func installDownloadedUpdate(path, assetName string) (InstallResult, error) {
 	if !strings.HasSuffix(strings.ToLower(assetName), ".exe") {
 		if err := startDetachedProcess("rundll32.exe", "SHELL32.DLL,ShellExec_RunDLL", path); err != nil {
-			return "", err
+			return InstallResult{}, err
 		}
-		return "已打开安装包", nil
+		return manualInstallerResult(), nil
 	}
 
 	cmd := exec.Command(path, "/S")
@@ -67,22 +68,23 @@ func installDownloadedUpdate(path, assetName string) (string, error) {
 		CreationFlags: windows.DETACHED_PROCESS | windows.CREATE_NEW_PROCESS_GROUP,
 	}
 	if err := cmd.Start(); err != nil {
-		return "", err
+		return InstallResult{}, err
 	}
 
 	exe := windowsInstalledExe()
 	if exe == "" {
-		return "正在静默安装，请手动启动新版本", nil
+		return silentManualStartResult(), nil
 	}
 	quoted := escapePowerShell(exe)
 	script := fmt.Sprintf(
-		"$ErrorActionPreference='SilentlyContinue'; $p=Get-Process -Id %d -ErrorAction SilentlyContinue; "+
-			"while ($p) { Start-Sleep -Milliseconds 300; $p=Get-Process -Id %d -ErrorAction SilentlyContinue }; "+
+		"$ErrorActionPreference='SilentlyContinue'; $deadline=(Get-Date).AddMinutes(5); "+
+			"while ((Get-Process -Id %d -ErrorAction SilentlyContinue) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 300 }; "+
+			"while ((Get-Process -Id %d -ErrorAction SilentlyContinue) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 300 }; "+
 			"Start-Sleep -Milliseconds 500; if (Test-Path '%s') { Start-Process -FilePath '%s' }",
-		cmd.Process.Pid, cmd.Process.Pid, quoted, quoted,
+		cmd.Process.Pid, os.Getpid(), quoted, quoted,
 	)
 	if err := startDetachedProcess("powershell.exe", "-NoProfile", "-WindowStyle", "Hidden", "-Command", script); err != nil {
-		return "正在静默安装，请手动启动新版本", nil
+		return silentManualStartResult(), nil
 	}
-	return "正在静默安装并自动重启…", nil
+	return silentRestartResult(), nil
 }

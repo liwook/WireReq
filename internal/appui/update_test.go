@@ -17,9 +17,12 @@ func newTestAppWithFetch(t *testing.T, fetch func(context.Context) (*updatecheck
 	return newTestAppWithUpdateDeps(t, fetch, nil)
 }
 
-func newTestAppWithUpdateDeps(t *testing.T, fetch func(context.Context) (*updatecheck.Release, error), download func(context.Context, *updatecheck.Asset, string, func(int64, int64)) (string, error), install ...func(string, string) (string, error)) (*App, *ui.Tester) {
+func newTestAppWithUpdateDeps(t *testing.T, fetch func(context.Context) (*updatecheck.Release, error), download func(context.Context, *updatecheck.Asset, string, func(int64, int64)) (string, error), install ...func(string, string) (InstallResult, error)) (*App, *ui.Tester) {
 	t.Helper()
-	installFn := func(string, string) (string, error) { return "测试安装已启动", nil }
+	relaunched := make(chan []string, 1)
+	installFn := func(string, string) (InstallResult, error) {
+		return InstallResult{Outcome: InstallManualInstallerOpened, DetailKey: "测试安装已启动"}, nil
+	}
 	if len(install) > 0 && install[0] != nil {
 		installFn = install[0]
 	}
@@ -29,6 +32,9 @@ func newTestAppWithUpdateDeps(t *testing.T, fetch func(context.Context) (*update
 		FetchRelease:    fetch,
 		DownloadRelease: download,
 		InstallUpdate:   installFn,
+		Relaunch: func(args ...string) {
+			relaunched <- args
+		},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -280,7 +286,7 @@ func TestUpdateDialogInstallFailureKeepsManualActions(t *testing.T) {
 		func(_ context.Context, asset *updatecheck.Asset, destDir string, _ func(int64, int64)) (string, error) {
 			return filepath.Join(destDir, asset.Name), nil
 		},
-		func(string, string) (string, error) { return "", errors.New("installer blocked") },
+		func(string, string) (InstallResult, error) { return InstallResult{}, errors.New("installer blocked") },
 	)
 	app.updateInfo.Set(release)
 	app.updateOpen.Set(true)

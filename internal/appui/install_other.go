@@ -10,13 +10,13 @@ import (
 
 // installDownloadedUpdate opens the downloaded installer on macOS and reveals
 // the download on Linux, where unattended installation needs elevated rights.
-func installDownloadedUpdate(path, assetName string) (string, error) {
+func installDownloadedUpdate(path, assetName string) (InstallResult, error) {
 	if runtime.GOOS == "darwin" {
 		if err := mygo.Shell.OpenPath(path); err != nil {
-			return "", err
+			return InstallResult{}, err
 		}
-		return "已打开安装包", nil
+		return manualInstallerResult(), nil
 	}
 	mygo.Shell.ShowItemInFolder(path)
-	return "已打开下载目录", nil
+	return manualFolderResult(), nil
 }

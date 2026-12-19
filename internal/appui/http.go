@@ -2,6 +2,7 @@ package appui
 
 import (
 	"fmt"
+	"github.com/liwook/WireReq/internal/i18n"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -57,27 +58,27 @@ func (a *App) httpMain(req *request) {
 func (a *App) httpRequest(req *request) {
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background)).Children(func() {
 		ui.Row().Style(requestBarStyle).Children(func() {
-			methodSelect := ui.Select(req.method, httpMethods).Label("请求方法").Style(requestMethodStyle)
+			methodSelect := ui.Select(req.method, httpMethods).Label(i18n.S("请求方法")).Style(requestMethodStyle)
 			methodSelect.Style(s.Dynamic(func() s.Attr {
 				c := methodColor(req.method.Get())
 				return s.Of(s.Background(c.Alpha(0.10)), s.BorderColor(c), s.TextColor(c))
 			}))
-			ui.TextInput(req.url).Placeholder("输入请求 URL").Label("请求 URL").Style(requestURLStyle)
+			ui.TextInput(req.url).Placeholder(i18n.S("输入请求 URL")).Label(i18n.S("请求 URL")).Style(requestURLStyle)
 			ui.Show(func() bool { return !req.sending.Get() },
 				func() {
-					ui.PrimaryButton("发送").Label("发送").Tooltip(shortcutTooltip("发送请求", ui.Cmd, ui.KeyEnter)).
+					ui.PrimaryButton(i18n.L("发送")).Label(i18n.S("发送")).Tooltip(shortcutTooltip(i18n.S("发送请求"), ui.Cmd, ui.KeyEnter)).
 						OnClick(func() { a.sendRequest(req) }).Style(requestSendStyle)
 				},
 				func() {
-					ui.Button("取消").Label("取消").
-						Tooltip(shortcutTooltip("取消本次请求", ui.Cmd, ui.KeyPeriod) + " 或 " + ui.ShortcutText(0, ui.KeyEscape)).
+					ui.Button(i18n.L("取消")).Label(i18n.S("取消")).
+						Tooltip(shortcutTooltip(i18n.S("取消本次请求"), ui.Cmd, ui.KeyPeriod) + i18n.S(" 或 ") + ui.ShortcutText(0, ui.KeyEscape)).
 						OnClick(func() { a.cancelRequest(req) }).Style(requestSendStyle)
 				})
 		})
 
 		ui.Row().Style(optionTabsRowStyle).Children(func() {
 			tabs := ui.Tabs(req.section, "Params", "Headers", "Body", "Auth")
-			tabs.Label("请求配置")
+			tabs.Label(i18n.S("请求配置"))
 			for section := range 4 {
 				index := section
 				tabs.Choice(index).Children(func() {
@@ -102,13 +103,13 @@ func (a *App) paramsPanel(req *request) ui.Element {
 	panel := ui.Column().Style(panelFillStyle)
 	panel.Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
-			control := ui.Segmented(req.paramsTab, "查询参数", "路径参数")
-			control.Label("参数类型")
-			control.Choice(0).Label("查询参数")
-			control.Choice(1).Label("路径参数")
+			control := ui.Segmented(req.paramsTab, i18n.S("查询参数"), i18n.S("路径参数"))
+			control.Label(i18n.S("参数类型"))
+			control.Choice(0).Label(i18n.S("查询参数"))
+			control.Choice(1).Label(i18n.S("路径参数"))
 			control.Style(paramsTypeStyle)
 			ui.Spacer()
-			ui.Text("URL 路径中使用 {name} 占位").Style(paramsHintStyle).
+			ui.Text(i18n.L("URL 路径中使用 {name} 占位")).Style(paramsHintStyle).
 				Hidden(func() bool { return req.paramsTab.Get() != 1 })
 		})
 		ui.Show(func() bool { return req.paramsTab.Get() == 0 },
@@ -122,10 +123,10 @@ func (a *App) httpBodyPanel(req *request) ui.Element {
 	panel := ui.Column().Style(panelFillStyle)
 	panel.Children(func() {
 		ui.Row().Style(bodyToolbarStyle).Children(func() {
-			ui.Text("Body 类型").Style(bodyModeLabelStyle)
-			ui.Select(req.bodyMode, bodyModeOptions).
+			ui.Text(i18n.L("Body 类型")).Style(bodyModeLabelStyle)
+			ui.SelectNamed(req.bodyMode, bodyModeOptions, localizedBodyMode).
 				OnChange(func() { a.bodyModeChanged(req) }).
-				Label("Body 类型").Style(bodyTypeSelectStyle)
+				Label(i18n.S("Body 类型")).Style(bodyTypeSelectStyle)
 		})
 		ui.DynamicOn(func() string { return req.bodyMode.Get() }, func(mode string) {
 			switch mode {
@@ -140,7 +141,7 @@ func (a *App) httpBodyPanel(req *request) ui.Element {
 			case bodyBinary:
 				a.binaryBodyPanel(req)
 			default:
-				emptyState("∅", "没有请求体", "Body 类型选择“无”时不会发送请求体。")
+				emptyState("∅", i18n.L("没有请求体"), i18n.L("Body 类型选择“无”时不会发送请求体。"))
 			}
 		})
 	})
@@ -167,14 +168,14 @@ func (a *App) multipartBodyPanel(req *request) {
 		ui.Row().Style(multipartToolbarStyle).Children(func() {
 			ui.Text("multipart/form-data").Style(paramsHintStyle)
 			ui.Spacer()
-			ui.Button("+ 文本字段").Label("添加文本字段").Tooltip("添加文本字段").
+			ui.Button(i18n.L("+ 文本字段")).Label(i18n.S("添加文本字段")).Tooltip(i18n.S("添加文本字段")).
 				OnClick(func() { req.multipart.add(multipartText) }).Style(kvAddButtonStyle)
-			ui.Button("+ 文件").Label("添加文件").Tooltip("添加文件").
+			ui.Button(i18n.L("+ 文件")).Label(i18n.S("添加文件")).Tooltip(i18n.S("添加文件")).
 				OnClick(func() { req.multipart.add(multipartFile) }).Style(kvAddButtonStyle)
 		})
 		ui.Show(func() bool { return len(req.multipart.parts.Get()) == 0 },
 			func() {
-				emptyState("◫", "还没有 Multipart 字段", "添加文本字段或文件后即可发送。")
+				emptyState("◫", i18n.L("还没有 Multipart 字段"), i18n.L("添加文本字段或文件后即可发送。"))
 			},
 			func() {
 				ui.ScrollView().Style(multipartListStyle).Children(func() {
@@ -189,26 +190,26 @@ func (a *App) multipartBodyPanel(req *request) {
 func multipartPartView(list *multipartList, part *multipartPart) {
 	ui.Column().Style(multipartCardStyle).Children(func() {
 		ui.Row().Style(multipartRowStyle).Children(func() {
-			ui.Checkbox(part.enabled, "").Label("启用此部分").
+			ui.Checkbox(part.enabled, "").Label(i18n.S("启用此部分")).
 				Style(s.Gap(0), s.Width(18), s.Height(18), s.NoShrink(true))
-			ui.TextInput(part.name).Placeholder("字段名").Label("字段名").
+			ui.TextInput(part.name).Placeholder(i18n.S("字段名")).Label(i18n.S("字段名")).
 				Style(s.Grow(1), s.MinWidth(0))
 			kind := ui.SelectNamed(part.kind, []string{multipartText, multipartFile}, multipartKindName)
-			kind.Label("部分类型").Style(multipartKindStyle)
-			ui.Button("×").Label("删除此部分").Tooltip("删除此部分").
+			kind.Label(i18n.S("部分类型")).Style(multipartKindStyle)
+			ui.Button("×").Label(i18n.S("删除此部分")).Tooltip(i18n.S("删除此部分")).
 				OnClick(func() { list.remove(part.id) }).Style(kvDeleteButtonStyle)
 		})
 		ui.Row().Style(multipartRowStyle).Children(func() {
 			ui.Show(func() bool { return part.kind.Get() == multipartFile },
 				func() {
-					ui.TextInput(part.filePath).Placeholder("文件路径").Label("文件路径").
+					ui.TextInput(part.filePath).Placeholder(i18n.S("文件路径")).Label(i18n.S("文件路径")).
 						Style(s.Grow(1), s.MinWidth(0))
 				},
 				func() {
-					ui.TextInput(part.value).Placeholder("字段值").Label("字段值").
+					ui.TextInput(part.value).Placeholder(i18n.S("字段值")).Label(i18n.S("字段值")).
 						Style(s.Grow(1), s.MinWidth(0))
 				})
-			ui.TextInput(part.contentType).Placeholder("Content-Type").Label("内容类型").
+			ui.TextInput(part.contentType).Placeholder("Content-Type").Label(i18n.S("内容类型")).
 				Style(multipartContentTypeStyle)
 		})
 	})
@@ -216,8 +217,8 @@ func multipartPartView(list *multipartList, part *multipartPart) {
 
 func (a *App) binaryBodyPanel(req *request) {
 	ui.Column().Style(panelFillStyle).Children(func() {
-		ui.Text("以原始字节发送文件内容").Style(paramsHintStyle)
-		ui.TextInput(req.binaryPath).Placeholder("输入文件路径").Label("文件路径").
+		ui.Text(i18n.L("以原始字节发送文件内容")).Style(paramsHintStyle)
+		ui.TextInput(req.binaryPath).Placeholder(i18n.S("输入文件路径")).Label(i18n.S("文件路径")).
 			Style(s.Width(s.Fill))
 	})
 }
@@ -226,10 +227,10 @@ func (a *App) httpAuthPanel(req *request) ui.Element {
 	panel := ui.Column().Style(panelFillStyle)
 	panel.Children(func() {
 		ui.Row().Style(authRowStyle).Children(func() {
-			ui.Text("鉴权类型").Style(bodyModeLabelStyle)
-			ui.Select(req.authType, []string{authNone, authBearer, authBasic, authAPIKey}).
+			ui.Text(i18n.L("鉴权类型")).Style(bodyModeLabelStyle)
+			ui.SelectNamed(req.authType, []string{authNone, authBearer, authBasic, authAPIKey}, localizedAuthType).
 				OnChange(func() { a.authTypeChanged(req) }).
-				Label("鉴权类型").Style(authTypeStyle)
+				Label(i18n.S("鉴权类型")).Style(authTypeStyle)
 		})
 		ui.DynamicOn(func() string { return req.authType.Get() }, func(kind string) {
 			switch kind {
@@ -240,7 +241,7 @@ func (a *App) httpAuthPanel(req *request) ui.Element {
 			case authAPIKey:
 				a.apiKeyAuthFields(req)
 			default:
-				ui.Text("当前请求不使用鉴权。").Style(bodyModeLabelStyle)
+				ui.Text(i18n.L("当前请求不使用鉴权。")).Style(bodyModeLabelStyle)
 			}
 		})
 		ui.Text(req.authError).Style(fieldErrorStyle).
@@ -255,7 +256,7 @@ func (a *App) bearerAuthFields(req *request) {
 		input := ui.TextInput(req.authToken)
 		input.OnChange(func() { a.authSecretChanged(req) })
 		input.OnFocusLeave(func() { a.flushAuthSecrets(req) })
-		input.Placeholder("输入 Token 或 {{token}}").
+		input.Placeholder(i18n.S("输入 Token 或 {{token}}")).
 			Password(true).
 			Label("Token").
 			Style(tokenInputStyle)
@@ -264,36 +265,36 @@ func (a *App) bearerAuthFields(req *request) {
 
 func (a *App) basicAuthFields(req *request) {
 	ui.Column().Style(fieldStackStyle).Children(func() {
-		ui.Text("用户名").Style(fieldLabelStyle)
-		ui.TextInput(req.authUsername).Placeholder("输入用户名").
-			Label("用户名").Style(s.Width(400), s.MaxWidth(s.Fill))
-		ui.Text("密码").Style(fieldLabelStyle)
+		ui.Text(i18n.L("用户名")).Style(fieldLabelStyle)
+		ui.TextInput(req.authUsername).Placeholder(i18n.S("输入用户名")).
+			Label(i18n.S("用户名")).Style(s.Width(400), s.MaxWidth(s.Fill))
+		ui.Text(i18n.L("密码")).Style(fieldLabelStyle)
 		password := ui.TextInput(req.authPassword)
 		password.OnChange(func() { a.authSecretChanged(req) })
 		password.OnFocusLeave(func() { a.flushAuthSecrets(req) })
-		password.Placeholder("输入密码").
+		password.Placeholder(i18n.S("输入密码")).
 			Password(true).
-			Label("密码").
+			Label(i18n.S("密码")).
 			Style(s.Width(400), s.MaxWidth(s.Fill))
 	})
 }
 
 func (a *App) apiKeyAuthFields(req *request) {
 	ui.Column().Style(fieldStackStyle).Children(func() {
-		ui.Text("API Key 名称").Style(fieldLabelStyle)
-		ui.TextInput(req.authAPIKeyName).Placeholder("例如 X-API-Key").
-			Label("API Key 名称").Style(s.Width(400), s.MaxWidth(s.Fill))
-		ui.Text("API Key 值").Style(fieldLabelStyle)
+		ui.Text(i18n.L("API Key 名称")).Style(fieldLabelStyle)
+		ui.TextInput(req.authAPIKeyName).Placeholder(i18n.S("例如 X-API-Key")).
+			Label(i18n.S("API Key 名称")).Style(s.Width(400), s.MaxWidth(s.Fill))
+		ui.Text(i18n.L("API Key 值")).Style(fieldLabelStyle)
 		value := ui.TextInput(req.authAPIKeyValue)
 		value.OnChange(func() { a.authSecretChanged(req) })
 		value.OnFocusLeave(func() { a.flushAuthSecrets(req) })
-		value.Placeholder("输入 API Key").
+		value.Placeholder(i18n.S("输入 API Key")).
 			Password(true).
-			Label("API Key 值").
+			Label(i18n.S("API Key 值")).
 			Style(s.Width(400), s.MaxWidth(s.Fill))
-		ui.Text("发送位置").Style(fieldLabelStyle)
+		ui.Text(i18n.L("发送位置")).Style(fieldLabelStyle)
 		ui.SelectNamed(req.authAPIKeyIn, []string{apiKeyHeader, apiKeyQuery}, apiKeyLocationName).
-			Label("发送位置").Style(s.Width(180), s.MinWidth(0))
+			Label(i18n.S("发送位置")).Style(s.Width(180), s.MinWidth(0))
 	})
 }
 
@@ -385,14 +386,14 @@ func (a *App) responseToolbar(req *request, state responseViewState) {
 		}
 		ui.Row().Style(responseTabsRowStyle).Children(func() {
 			tabs := ui.Tabs(req.responseTab, "Body", "Headers")
-			tabs.Label("响应内容")
+			tabs.Label(i18n.S("响应内容"))
 			if variant != nil && len(variant.headers) > 0 {
 				tabs.Choice(1).Children(func() {
 					ui.Text(fmt.Sprintf("%d", len(variant.headers))).Style(countBadgeStyle)
 				})
 			}
 			ui.Spacer()
-			ui.Button("保存当前响应").Label("保存当前响应").
+			ui.Button(i18n.L("保存当前响应")).Label(i18n.S("保存当前响应")).
 				Disabled(func() bool { return !canSaveCurrentResponse(req) }).
 				Tooltip(func() string { return variantSaveHint(req) }).
 				OnClick(func() { a.saveCurrentResponse(req) }).
@@ -405,17 +406,17 @@ func (a *App) responseToolbar(req *request, state responseViewState) {
 				ui.Show(func() bool { return variant.canPreviewImage && variant.showHex != nil }, func() {
 					ui.Button(func() string {
 						if variant.showHex.Get() {
-							return "图片"
+							return i18n.S("图片")
 						}
 						return "Hex"
-					}).Label("切换图片预览").Tooltip("切换图片预览与十六进制视图").
+					}).Label(i18n.S("切换图片预览")).Tooltip(i18n.S("切换图片预览与十六进制视图")).
 						OnClick(func() { variant.showHex.Set(!variant.showHex.Get()) }).
 						Style(responseLiveButtonStyle)
 				})
-				ui.Button("复制").Label("复制响应正文").Tooltip("复制响应正文").
+				ui.Button(i18n.L("复制")).Label(i18n.S("复制响应正文")).Tooltip(i18n.S("复制响应正文")).
 					OnClick(func() { a.copyResponseBody(variant) }).
 					Style(responseLiveButtonStyle)
-				ui.Button("保存文件").Label("保存响应正文").Tooltip("保存响应正文").
+				ui.Button(i18n.L("保存文件")).Label(i18n.S("保存响应正文")).Tooltip(i18n.S("保存响应正文")).
 					Disabled(func() bool { return a.saveFile == nil }).
 					OnClick(func() { a.saveResponseBody(variant) }).
 					Style(responseLiveButtonStyle)
@@ -427,18 +428,18 @@ func (a *App) responseToolbar(req *request, state responseViewState) {
 func (a *App) formatButton(v *responseVariant) {
 	label := func() string {
 		if v.jsonFormatted.Get() {
-			return "格式化"
+			return i18n.S("格式化")
 		}
-		return "原始"
+		return i18n.S("原始")
 	}
-	button := ui.Button(label).Label("响应格式").Tooltip("选择响应正文的显示格式").
+	button := ui.Button(label).Label(i18n.S("响应格式")).Tooltip(i18n.S("选择响应正文的显示格式")).
 		Style(responseLiveButtonStyle)
 	button.Menu(func(menu *ui.Menu) {
 		kinds := []struct{ label, value string }{
-			{"自动（按 Content-Type）", "auto"},
+			{i18n.S("自动（按 Content-Type）"), "auto"},
 			{"JSON", "json"},
 			{"HTML", "html"},
-			{"纯文本", "text"},
+			{i18n.S("纯文本"), "text"},
 		}
 		for _, k := range kinds {
 			item := k
@@ -449,9 +450,9 @@ func (a *App) formatButton(v *responseVariant) {
 				})
 		}
 		menu.Separator()
-		menu.Item("显示原文").Radio(!v.jsonFormatted.Peek()).
+		menu.Item(i18n.S("显示原文")).Radio(!v.jsonFormatted.Peek()).
 			OnClick(func() { v.jsonFormatted.Set(false) })
-		menu.Item("显示格式化结果").Radio(v.jsonFormatted.Peek()).
+		menu.Item(i18n.S("显示格式化结果")).Radio(v.jsonFormatted.Peek()).
 			OnClick(func() { v.jsonFormatted.Set(true) })
 	})
 }
@@ -500,20 +501,20 @@ func responseStatusBar(req *request, v *responseVariant, canShowLive bool) {
 		})
 		if v.truncated {
 			inlineDivider()
-			tag("已截断", s.Palette.Warning)
+			tag(i18n.S("已截断"), s.Palette.Warning)
 		}
 		ui.Spacer()
 		if v.live {
-			tag("实时", s.Palette.Accent)
+			tag(i18n.S("实时"), s.Palette.Accent)
 			return
 		}
 		if canShowLive {
-			ui.Button("实时响应").Label("查看实时响应").
-				Tooltip("查看最新发送状态和响应").
+			ui.Button(i18n.L("实时响应")).Label(i18n.S("查看实时响应")).
+				Tooltip(i18n.S("查看最新发送状态和响应")).
 				OnClick(func() { req.showLive.Set(true) }).
 				Style(responseLiveButtonStyle)
 		}
-		tag("示例", s.Palette.TextMuted)
+		tag(i18n.S("示例"), s.Palette.TextMuted)
 		if name := variantNameNote(v); name != "" {
 			ui.Text(name).Style(responseMetaStyle)
 		}
@@ -522,9 +523,9 @@ func responseStatusBar(req *request, v *responseVariant, canShowLive bool) {
 
 func responseLoadingState() {
 	ui.Column().Style(emptyBoxStyle).Children(func() {
-		ui.Spinner().Label("正在发送请求")
-		ui.Text("正在发送请求").Style(emptyTitleStyle)
-		ui.Text("可在请求栏取消本次请求。").Style(emptyTextStyle)
+		ui.Spinner().Label(i18n.S("正在发送请求"))
+		ui.Text(i18n.L("正在发送请求")).Style(emptyTitleStyle)
+		ui.Text(i18n.L("可在请求栏取消本次请求。")).Style(emptyTextStyle)
 	})
 }
 
@@ -533,13 +534,13 @@ func responseErrorState(message string) {
 		ui.Box().Style(emptyGlyphBoxStyle).Children(func() {
 			ui.Text("!").Style(emptyGlyphStyle, s.TextColor(s.Palette.Danger))
 		})
-		ui.Text("请求未完成").Style(emptyTitleStyle)
+		ui.Text(i18n.L("请求未完成")).Style(emptyTitleStyle)
 		ui.Text(message).Style(emptyTextStyle)
 	})
 }
 
 func responseEmptyState() {
-	emptyState("≡", "还没有响应", "发送请求后可在此查看响应。")
+	emptyState("≡", i18n.L("还没有响应"), i18n.L("发送请求后可在此查看响应。"))
 }
 
 func (a *App) responseBodyPanel(v *responseVariant) ui.Element {
@@ -553,7 +554,7 @@ func (a *App) responseBodyPanel(v *responseVariant) ui.Element {
 	panel.Children(func() {
 		if v.truncated {
 			ui.Box().Style(responseBodyBannerStyle).Children(func() {
-				ui.Text("响应内容超过上限，已截断显示。").Style(responseBodyBannerTextStyle)
+				ui.Text(i18n.L("响应内容超过上限，已截断显示。")).Style(responseBodyBannerTextStyle)
 			})
 		}
 		ui.Watch(func() string {
@@ -595,7 +596,7 @@ func (a *App) responseBodyPanel(v *responseVariant) ui.Element {
 				busy := v.formatBusy != nil && v.formatBusy.Peek()
 				if busy {
 					ui.Box().Style(responseBodyBannerStyle).Children(func() {
-						ui.Text("响应较大，正在后台格式化，当前显示原文。").Style(responseBodyBannerTextStyle)
+						ui.Text(i18n.L("响应较大，正在后台格式化，当前显示原文。")).Style(responseBodyBannerTextStyle)
 					})
 				}
 				formatted := v.jsonFormatted != nil && v.jsonFormatted.Peek()
@@ -611,7 +612,7 @@ func (a *App) responseImagePanel(v *responseVariant) ui.Element {
 	panel.Children(func() {
 		if v.truncated {
 			ui.Box().Style(responseBodyBannerStyle).Children(func() {
-				ui.Text("响应内容超过上限，已截断显示。").Style(responseBodyBannerTextStyle)
+				ui.Text(i18n.L("响应内容超过上限，已截断显示。")).Style(responseBodyBannerTextStyle)
 			})
 		}
 		ui.DynamicOn(func() bool { return v.showHex != nil && v.showHex.Get() }, func(showHex bool) {
@@ -626,8 +627,8 @@ func (a *App) responseImagePanel(v *responseVariant) ui.Element {
 					a.logger.Warn("image preview failed", "contentType", v.contentType, "err", err)
 				}
 				ui.Column().Style(responseBinaryStyle).Children(func() {
-					ui.Text("图片预览不可用").Style(responseBinaryTitleStyle)
-					ui.Text(err.Error() + "，已回退到 Hex 预览。").Style(responseBodyBannerTextStyle)
+					ui.Text(i18n.L("图片预览不可用")).Style(responseBinaryTitleStyle)
+					ui.Text(err.Error() + i18n.S("，已回退到 Hex 预览。")).Style(responseBodyBannerTextStyle)
 					responseHexPreview(v)
 				})
 				return
@@ -642,13 +643,13 @@ func (a *App) responseImagePanel(v *responseVariant) ui.Element {
 
 func responseHexSection(v *responseVariant) {
 	ui.Column().Style(responseBinaryStyle).Children(func() {
-		ui.Text("十六进制预览").Style(responseBinaryTitleStyle)
+		ui.Text(i18n.L("十六进制预览")).Style(responseBinaryTitleStyle)
 		ui.Text(responseMetaText(v.contentType, formatBytes(v.size))).Style(responseBinaryMetaStyle)
 		if v.body == "" {
-			ui.Text("空响应").Style(responseBinaryHintStyle)
+			ui.Text(i18n.L("空响应")).Style(responseBinaryHintStyle)
 			return
 		}
-		ui.Text(fmt.Sprintf("以下为前 %d 字节的十六进制预览。", min(len(v.body), binaryPreviewBytes))).
+		ui.Text(fmt.Sprintf(i18n.S("以下为前 %d 字节的十六进制预览。"), min(len(v.body), binaryPreviewBytes))).
 			Style(responseBinaryHintStyle)
 		responseHexPreview(v)
 	})
@@ -664,17 +665,17 @@ func responseBinaryPanel(v *responseVariant) ui.Element {
 	panel := ui.Column().Style(responseBodyFrameStyle)
 	panel.Children(func() {
 		ui.Column().Style(responseBinaryStyle).Children(func() {
-			ui.Text("二进制响应").Style(responseBinaryTitleStyle)
+			ui.Text(i18n.L("二进制响应")).Style(responseBinaryTitleStyle)
 			ui.Text(fmt.Sprintf("%s · %s", contentTypeLabel(v.contentType), formatBytes(v.size))).
 				Style(responseBinaryMetaStyle)
 			if v.truncated {
-				ui.Text("响应内容超过上限，已截断显示。").Style(responseBodyBannerTextStyle)
+				ui.Text(i18n.L("响应内容超过上限，已截断显示。")).Style(responseBodyBannerTextStyle)
 			}
 			if v.body == "" {
-				ui.Text("空响应").Style(responseBinaryHintStyle)
+				ui.Text(i18n.L("空响应")).Style(responseBinaryHintStyle)
 				return
 			}
-			ui.Text(fmt.Sprintf("以下为前 %d 字节的十六进制预览。", min(len(v.body), binaryPreviewBytes))).
+			ui.Text(fmt.Sprintf(i18n.S("以下为前 %d 字节的十六进制预览。"), min(len(v.body), binaryPreviewBytes))).
 				Style(responseBinaryHintStyle)
 			responseHexPreview(v)
 		})
@@ -701,18 +702,18 @@ func (a *App) responseHeadersPanel(v *responseVariant) ui.Element {
 }
 
 func (a *App) variantMenuButton(req *request) {
-	button := ui.Button("").Label("状态变体").Tooltip("查看保存的响应变体").
+	button := ui.Button("").Label(i18n.S("状态变体")).Tooltip(i18n.S("查看保存的响应变体")).
 		Style(variantMenuButtonStyle)
 	button.Children(func() {
 		ui.Text("◷").Style(variantMenuGlyphStyle)
 	})
 	button.Menu(func(m *ui.Menu) {
 		if hasLiveState(req) {
-			m.Item("实时响应").Checked(req.showLive.Peek()).OnClick(func() { req.showLive.Set(true) })
+			m.Item(i18n.S("实时响应")).Checked(req.showLive.Peek()).OnClick(func() { req.showLive.Set(true) })
 			m.Separator()
 		}
 		if len(req.variants.Get()) == 0 {
-			m.Item("还没有保存的响应变体").Disabled(true)
+			m.Item(i18n.S("还没有保存的响应变体")).Disabled(true)
 			return
 		}
 		for _, v := range req.variants.Peek() {
@@ -733,7 +734,7 @@ func bodyPreview(body string) string {
 		preview = string(runes[:84]) + "…"
 	}
 	if preview == "" {
-		return "空响应体"
+		return i18n.S("空响应体")
 	}
 	return preview
 }

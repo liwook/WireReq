@@ -1,6 +1,7 @@
 package appui
 
 import (
+	"github.com/liwook/WireReq/internal/i18n"
 	"net/url"
 	"strings"
 	"time"
@@ -84,7 +85,7 @@ func (a *App) openHistoryEntry(entry *historyEntry) {
 		return
 	}
 	if entry.req == nil || a.requests[entry.req.id] != entry.req {
-		a.notice.Set("这条历史记录对应的请求已不存在。")
+		a.notice.Set(i18n.S("这条历史记录对应的请求已不存在。"))
 		return
 	}
 	clone := entry.req.cloneForEphemeral()

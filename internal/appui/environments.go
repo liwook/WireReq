@@ -3,6 +3,7 @@ package appui
 import (
 	"errors"
 	"fmt"
+	"github.com/liwook/WireReq/internal/i18n"
 	"strings"
 	"time"
 
@@ -25,7 +26,7 @@ func (a *App) loadEnvSecrets() {
 			switch {
 			case errors.Is(err, secrets.ErrNotFound):
 			case err != nil:
-				env.secretError.Set("读取凭据失败：" + err.Error())
+				env.secretError.Set(i18n.S("读取凭据失败：") + err.Error())
 				failed++
 			default:
 				variable.value.Set(value)
@@ -34,7 +35,7 @@ func (a *App) loadEnvSecrets() {
 	}
 	if failed > 0 {
 		a.logger.Warn("load environment secrets failed", "count", failed)
-		a.notice.Set(fmt.Sprintf("%d 个环境变量凭据无法读取，请检查系统凭据存储。", failed))
+		a.notice.Set(fmt.Sprintf(i18n.S("%d 个环境变量凭据无法读取，请检查系统凭据存储。"), failed))
 	}
 }
 
@@ -77,7 +78,7 @@ func (a *App) flushEnvSecrets(env *environment) {
 func (a *App) saveEnvSecrets(env *environment) {
 	if err := a.writeEnvSecrets(env); err != nil {
 		a.logger.Error("save environment secrets failed", "environmentID", env.id, "err", err)
-		msg := "环境凭据保存失败：" + err.Error()
+		msg := i18n.S("环境凭据保存失败：") + err.Error()
 		env.secretError.Set(msg)
 		a.notice.Set(msg)
 		return
@@ -160,7 +161,7 @@ func (a *App) deleteEnvironment(env *environment) {
 	}
 	if firstErr != nil {
 		a.logger.Warn("delete environment secrets failed", "environmentID", env.id, "err", firstErr)
-		a.notice.Set("环境凭据清理失败：" + firstErr.Error())
+		a.notice.Set(i18n.S("环境凭据清理失败：") + firstErr.Error())
 	}
 }
 
@@ -170,7 +171,7 @@ func (a *App) deleteEnvVariable(env *environment, variable *envVariable) {
 	}
 	if err := a.secretStore.Delete(secrets.EnvironmentKey(env.id, variable.id)); err != nil {
 		a.logger.Warn("delete environment variable secret failed", "environmentID", env.id, "err", err)
-		msg := "环境凭据清理失败：" + err.Error()
+		msg := i18n.S("环境凭据清理失败：") + err.Error()
 		env.secretError.Set(msg)
 		a.notice.Set(msg)
 	}
@@ -184,7 +185,7 @@ func (a *App) environmentDeleteDialog() {
 			if env == nil {
 				return ""
 			}
-			return fmt.Sprintf("删除环境“%s”？", env.name.Get())
+			return fmt.Sprintf(i18n.S("删除环境“%s”？"), env.name.Get())
 		},
 		func() string {
 			env := a.envDeleteTarget.Get()
@@ -193,12 +194,12 @@ func (a *App) environmentDeleteDialog() {
 			}
 			count := len(env.variables.Get())
 			if count > 0 {
-				return fmt.Sprintf("其中的 %d 个变量也会被删除，环境密钥会从系统凭据存储中移除。", count)
+				return fmt.Sprintf(i18n.S("其中的 %d 个变量也会被删除，环境密钥会从系统凭据存储中移除。"), count)
 			}
-			return "此操作无法撤销。"
+			return i18n.S("此操作无法撤销。")
 		},
-		ui.AlertButton{Label: "取消", OnClick: func() { a.envDeleteTarget.Set(nil) }},
-		ui.AlertButton{Label: "删除", Destructive: true, OnClick: func() {
+		ui.AlertButton{Label: i18n.S("取消"), OnClick: func() { a.envDeleteTarget.Set(nil) }},
+		ui.AlertButton{Label: i18n.S("删除"), Destructive: true, OnClick: func() {
 			env := a.envDeleteTarget.Peek()
 			a.envDeleteTarget.Set(nil)
 			a.deleteEnvironment(env)
@@ -210,17 +211,17 @@ func (a *App) environmentDialog() {
 	ui.Dialog(a.envManagerOpen, func(_ ui.Element) {
 		ui.Column().Style(envManagerStyle).Children(func() {
 			ui.Row().Style(envManagerHeaderStyle).Children(func() {
-				ui.Text("环境管理").Style(envManagerTitleStyle)
+				ui.Text(i18n.L("环境管理")).Style(envManagerTitleStyle)
 				ui.Spacer()
-				ui.Button("关闭").Label("关闭").OnClick(func() { a.envManagerOpen.Set(false) })
+				ui.Button(i18n.L("关闭")).Label(i18n.S("关闭")).OnClick(func() { a.envManagerOpen.Set(false) })
 			})
 			ui.Row().Style(authRowStyle).Children(func() {
-				ui.Text("当前环境").Style(bodyModeLabelStyle)
+				ui.Text(i18n.L("当前环境")).Style(bodyModeLabelStyle)
 				ui.SelectNamed(a.env, a.environmentIDs, a.environmentName).
-					Label("当前环境").Style(envManagerSelectStyle)
-				ui.Button("新建").Label("新建环境").OnClick(func() { a.addEnvironment() }).
+					Label(i18n.S("当前环境")).Style(envManagerSelectStyle)
+				ui.Button(i18n.L("新建")).Label(i18n.S("新建环境")).OnClick(func() { a.addEnvironment() }).
 					Style(importButtonStyle)
-				ui.Button("删除").Label("删除环境").
+				ui.Button(i18n.L("删除")).Label(i18n.S("删除环境")).
 					Disabled(func() bool { return len(a.envs.Get()) <= 1 }).
 					OnClick(func() {
 						if env := a.activeEnvironment(); env != nil {
@@ -233,12 +234,12 @@ func (a *App) environmentDialog() {
 					return
 				}
 				ui.Column().Style(envManagerBodyStyle).Children(func() {
-					ui.Text("环境名称").Style(fieldLabelStyle)
-					ui.TextInput(env.name).Label("环境名称").Style(s.Width(s.Fill))
+					ui.Text(i18n.L("环境名称")).Style(fieldLabelStyle)
+					ui.TextInput(env.name).Label(i18n.S("环境名称")).Style(s.Width(s.Fill))
 					ui.Row().Style(envVariableToolbarStyle).Children(func() {
-						ui.Text("变量").Style(sectionTitleStyle)
+						ui.Text(i18n.L("变量")).Style(sectionTitleStyle)
 						ui.Spacer()
-						ui.Button("+ 添加变量").Label("添加变量").OnClick(func() { env.addVariable() }).
+						ui.Button(i18n.L("+ 添加变量")).Label(i18n.S("添加变量")).OnClick(func() { env.addVariable() }).
 							Style(kvAddButtonStyle)
 					})
 					ui.Text(env.secretError).Style(fieldErrorStyle).
@@ -246,8 +247,8 @@ func (a *App) environmentDialog() {
 					ui.Show(func() bool { return len(env.variables.Get()) == 0 },
 						func() {
 							ui.Column().Style(envEmptyStackStyle).Children(func() {
-								ui.Text("还没有环境变量").Style(envEmptyTitleStyle)
-								ui.Text("添加变量后，可在请求中用 {{变量名}} 引用。").Style(emptyTextStyle)
+								ui.Text(i18n.L("还没有环境变量")).Style(envEmptyTitleStyle)
+								ui.Text(i18n.L("添加变量后，可在请求中用 {{变量名}} 引用。")).Style(emptyTextStyle)
 							})
 						},
 						func() {
@@ -266,21 +267,21 @@ func (a *App) environmentDialog() {
 func (a *App) envVariableView(env *environment, variable *envVariable) {
 	ui.Column().Style(envVariableCardStyle).Children(func() {
 		ui.Row().Style(envVariableRowStyle).Children(func() {
-			ui.TextInput(variable.name).Placeholder("变量名").Label("变量名").
+			ui.TextInput(variable.name).Placeholder(i18n.S("变量名")).Label(i18n.S("变量名")).
 				Style(s.Grow(1), s.MinWidth(0))
-			secret := ui.Checkbox(variable.secret, "密钥")
-			secret.Label("密钥")
-			secret.Tooltip("将值保存到系统凭据存储，不写入工作区文件")
+			secret := ui.Checkbox(variable.secret, i18n.S("密钥"))
+			secret.Label(i18n.S("密钥"))
+			secret.Tooltip(i18n.S("将值保存到系统凭据存储，不写入工作区文件"))
 			secret.OnChange(func() { a.envVariableSecretChanged(env) })
 			secret.Style(envSecretStyle)
-			ui.Button("×").Label("删除变量").Tooltip("删除变量").
+			ui.Button("×").Label(i18n.S("删除变量")).Tooltip(i18n.S("删除变量")).
 				OnClick(func() { a.deleteEnvVariable(env, variable) }).
 				Style(kvDeleteButtonStyle)
 		})
 		value := ui.TextInput(variable.value)
 		value.OnChange(func() { a.envVariableValueChanged(env, variable) })
 		value.OnFocusLeave(func() { a.envVariableValueLeft(env, variable) })
-		value.Placeholder("变量值").Password(variable.secret).Label("变量值").
+		value.Placeholder(i18n.S("变量值")).Password(variable.secret).Label(i18n.S("变量值")).
 			Style(s.Width(s.Fill))
 	})
 }

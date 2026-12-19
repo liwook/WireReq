@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/liwook/WireReq/internal/export"
 	"github.com/liwook/WireReq/internal/httpengine"
+	"github.com/liwook/WireReq/internal/i18n"
 	"github.com/liwook/WireReq/internal/logging"
 	"github.com/liwook/WireReq/internal/secrets"
 	"github.com/liwook/WireReq/internal/store"
@@ -50,7 +51,9 @@ type Options struct {
 	DownloadRelease func(context.Context, *updatecheck.Asset, string, func(done, total int64)) (string, error)
 	// InstallUpdate handles the downloaded installer for the current platform.
 	// Nil uses the platform-specific default behavior.
-	InstallUpdate func(path, assetName string) (string, error)
+	InstallUpdate func(path, assetName string) (InstallResult, error)
+	// Relaunch restarts the app after a silent install. Nil uses MyGo's Relaunch.
+	Relaunch func(args ...string)
 	// WriteClipboard copies text for cURL exports. Nil uses MyGo's clipboard.
 	WriteClipboard func(text string) error
 }
@@ -65,7 +68,9 @@ type App struct {
 	saveFile              func(suggestedName string, data []byte) (string, error)
 	fetchRelease          func(context.Context) (*updatecheck.Release, error)
 	downloadRelease       func(context.Context, *updatecheck.Asset, string, func(done, total int64)) (string, error)
-	installUpdate         func(path, assetName string) (string, error)
+	installUpdate         func(path, assetName string) (InstallResult, error)
+	relaunch              func(args ...string)
+	lastRelaunchArgs      []string
 	writeClipboard        func(text string) error
 	exportResult          *export.Result
 	exportCollectionNames map[string]string
@@ -131,6 +136,13 @@ type App struct {
 	downloadDetail       *ui.Signal[string]
 	downloadError        *ui.Signal[string]
 
+	language        *ui.Signal[i18n.Language]
+	theme           *ui.Signal[string]
+	preferencesOpen *ui.Signal[bool]
+	saveState       *ui.Signal[string]
+	appliedLanguage i18n.Language
+	appliedTheme    string
+
 	httpTabs     *ui.Signal[[]*request]
 	httpSelected *ui.Signal[int]
 	wsTabs       *ui.Signal[[]*request]
@@ -191,6 +203,13 @@ func New(opts Options) (*App, error) {
 	if loaded.Recovered {
 		needsSave = true
 	}
+	preferredLanguage := i18n.ParseLanguage(ws.Preferences.Language)
+	preferredTheme := normalizeTheme(ws.Preferences.Theme)
+	if string(preferredLanguage) != ws.Preferences.Language || preferredTheme != ws.Preferences.Theme {
+		ws.Preferences = workspace.Preferences{Language: string(preferredLanguage), Theme: preferredTheme}
+		needsSave = true
+	}
+	i18n.SetLanguage(preferredLanguage)
 	if needsSave {
 		if err := st.Save(ws); err != nil {
 			return nil, err
@@ -242,6 +261,7 @@ func New(opts Options) (*App, error) {
 		fetchRelease:          fetchRelease,
 		downloadRelease:       downloadRelease,
 		installUpdate:         installUpdate,
+		relaunch:              opts.Relaunch,
 		writeClipboard:        writeClipboard,
 		exportCollectionNames: make(map[string]string),
 		logger:                logger,
@@ -295,6 +315,12 @@ func New(opts Options) (*App, error) {
 		downloadProgress:      ui.NewSignal[float32](0),
 		downloadDetail:        ui.NewSignal(""),
 		downloadError:         ui.NewSignal(""),
+		language:              ui.NewSignal(preferredLanguage),
+		theme:                 ui.NewSignal(preferredTheme),
+		preferencesOpen:       ui.NewSignal(false),
+		saveState:             ui.NewSignal(""),
+		appliedLanguage:       preferredLanguage,
+		appliedTheme:          preferredTheme,
 	}
 	a.indexTree()
 
@@ -521,8 +547,7 @@ func purpleThemes() (*ui.Theme, *ui.Theme) {
 
 // View returns the content of the window. It is called once for the window.
 func (a *App) View() {
-	light, dark := purpleThemes()
-	ui.Current().SetThemes(light, dark)
+	a.installThemeWatcher()
 	a.installWatchers()
 	a.installAutosave()
 	a.installSecretNotice()
@@ -547,6 +572,7 @@ func (a *App) View() {
 	a.importDialog()
 	a.exportDialog()
 	a.exportPickerDialog()
+	a.preferencesDialog()
 	a.shortcutsDialog()
 	a.aboutDialog()
 	a.updateDialog()
@@ -688,14 +714,14 @@ func (a *App) workbench() {
 					if req := a.httpActive.Peek(); req != nil {
 						a.httpWorkspace(req)
 					} else {
-						emptyState("⇄", "还没有打开的请求", "从左侧选择一个请求，或点击顶部的 + 新建请求。")
+						emptyState("⇄", i18n.L("还没有打开的请求"), i18n.L("从左侧选择一个请求，或点击顶部的 + 新建请求。"))
 					}
 					return
 				}
 				if req := a.wsActive.Peek(); req != nil {
 					a.wsWorkspace(req)
 				} else {
-					emptyState("⇆", "还没有打开的 WebSocket 连接", "从左侧选择 WebSocket 连接，或点击顶部的 + 新建连接。")
+					emptyState("⇆", i18n.L("还没有打开的 WebSocket 连接"), i18n.L("从左侧选择 WebSocket 连接，或点击顶部的 + 新建连接。"))
 				}
 			})
 		})

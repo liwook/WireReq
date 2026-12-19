@@ -3,6 +3,7 @@ package appui
 import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/liwook/WireReq/internal/i18n"
 )
 
 func (a *App) topBar() {
@@ -12,26 +13,34 @@ func (a *App) topBar() {
 				a.tabStrip()
 			})
 		})
+		ui.DynamicOn(a.saveState.Get, func(state string) {
+			if state != "" {
+				ui.Text(state).Style(saveStatusStyle)
+			}
+		})
 		a.settingsButton()
 	})
 }
 
 func (a *App) settingsButton() {
-	button := ui.Button("").Label("设置").Tooltip("设置").Style(settingsButtonStyle)
+	button := ui.Button("").Label(a.trs("设置")).Tooltip(a.trs("设置")).Style(settingsButtonStyle)
 	button.Children(func() {
 		ui.Text("⚙").Style(settingsGlyphStyle)
 	})
 	button.PopoverMenuButton(func(menu *ui.Menu) {
 		menu.MaxWidth(280)
-		menu.Item("快捷键说明").Icon(keyboardMenuIcon).
+		menu.Item(a.trs("偏好设置")).
+			OnClick(func() { a.preferencesOpen.Set(true) })
+		menu.Separator()
+		menu.Item(a.trs("快捷键说明")).Icon(keyboardMenuIcon).
 			OnClick(func() { a.shortcutsOpen.Set(true) })
-		menu.Item("关于 WireReq").Icon(infoMenuIcon).
+		menu.Item(a.trs("关于 WireReq")).Icon(infoMenuIcon).
 			OnClick(func() {
 				a.clearUpdateStatus()
 				a.aboutOpen.Set(true)
 			})
 		menu.Separator()
-		menu.Item("导入集合").Icon(importMenuIcon).Shortcut(ui.Cmd, ui.KeyI).
+		menu.Item(a.trs("导入集合")).Icon(importMenuIcon).Shortcut(ui.Cmd, ui.KeyI).
 			OnClick(func() { a.openImportDialog() })
 	}, ui.PopoverMenuButtonOptions{
 		Placement: ui.Placement{Align: s.End},
@@ -44,10 +53,10 @@ func (a *App) settingsButton() {
 // buttons. New request modes are listed first so a future protocol such as
 // gRPC can be added here without changing either button.
 func (a *App) newItemMenu(menu *ui.Menu) {
-	menu.Item("新建 HTTP 请求").OnClick(func() { a.newRequest(modeHTTP) })
-	menu.Item("新建 WS 连接").OnClick(func() { a.newRequest(modeWS) })
+	menu.Item(i18n.S("新建 HTTP 请求")).OnClick(func() { a.newRequest(modeHTTP) })
+	menu.Item(i18n.S("新建 WS 连接")).OnClick(func() { a.newRequest(modeWS) })
 	menu.Separator()
-	menu.Item("新建集合").OnClick(func() { a.addCollection() })
+	menu.Item(i18n.S("新建集合")).OnClick(func() { a.addCollection() })
 }
 
 func (a *App) tabStrip() {
@@ -106,8 +115,8 @@ func (a *App) tabStrip() {
 		}
 		ui.Watch(func() int { return selected.Get() }, func(_, _ int) { revealActive() })
 		ui.Current().After(0, revealActive)
-		ui.Button("+").Label("新建").
-			Tooltip(shortcutTooltip("新建 HTTP 请求 / WS 连接 / 集合", ui.Cmd, ui.KeyN)).
+		ui.Button("+").Label(i18n.S("新建")).
+			Tooltip(shortcutTooltip(i18n.S("新建 HTTP 请求 / WS 连接 / 集合"), ui.Cmd, ui.KeyN)).
 			Style(newTabButtonStyle).
 			Menu(a.newItemMenu)
 		ui.Spacer()

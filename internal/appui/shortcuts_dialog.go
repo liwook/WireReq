@@ -3,6 +3,7 @@ package appui
 import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/liwook/WireReq/internal/i18n"
 )
 
 type shortcutRow struct {
@@ -15,20 +16,20 @@ var shortcutGroups = []struct {
 	rows  []shortcutRow
 }{
 	{
-		title: "请求",
+		title: i18n.S("请求"),
 		rows: []shortcutRow{
-			{"Ctrl/Cmd + N", "新建请求"},
-			{"Ctrl/Cmd + Enter", "发送当前请求；WS 已连接时发送消息"},
-			{"Ctrl/Cmd + .  或  Esc", "取消正在发送的请求或正在连接的 WS"},
+			{"Ctrl/Cmd + N", i18n.S("新建请求")},
+			{"Ctrl/Cmd + Enter", i18n.S("发送当前请求；WS 已连接时发送消息")},
+			{i18n.S("Ctrl/Cmd + .  或  Esc"), i18n.S("取消正在发送的请求或正在连接的 WS")},
 		},
 	},
 	{
-		title: "视图",
+		title: i18n.S("视图"),
 		rows: []shortcutRow{
-			{"Ctrl/Cmd + 1", "切换到集合"},
-			{"Ctrl/Cmd + 2", "切换到历史"},
-			{"Ctrl/Cmd + 3", "打开环境管理"},
-			{"Ctrl/Cmd + I", "导入集合"},
+			{"Ctrl/Cmd + 1", i18n.S("切换到集合")},
+			{"Ctrl/Cmd + 2", i18n.S("切换到历史")},
+			{"Ctrl/Cmd + 3", i18n.S("打开环境管理")},
+			{"Ctrl/Cmd + I", i18n.S("导入集合")},
 		},
 	},
 }
@@ -46,8 +47,8 @@ var (
 func (a *App) shortcutsDialog() {
 	ui.Dialog(a.shortcutsOpen, func(_ ui.Element) {
 		ui.Column().Style(shortcutsDialogStyle).Children(func() {
-			ui.Text("快捷键").Style(envManagerTitleStyle)
-			ui.Text("Windows / Linux 使用 Ctrl，macOS 使用 Cmd。").Style(paramsHintStyle)
+			ui.Text(i18n.L("快捷键")).Style(envManagerTitleStyle)
+			ui.Text(i18n.L("Windows / Linux 使用 Ctrl，macOS 使用 Cmd。")).Style(paramsHintStyle)
 			for _, group := range shortcutGroups {
 				ui.Column().Style(shortcutGroupStyle).Children(func() {
 					ui.Text(group.title).Style(fieldLabelStyle)
@@ -62,7 +63,7 @@ func (a *App) shortcutsDialog() {
 			}
 			ui.Row().Style(bodyToolbarStyle).Children(func() {
 				ui.Spacer()
-				ui.Button("关闭").Label("关闭快捷键说明").
+				ui.Button(i18n.L("关闭")).Label(i18n.S("关闭快捷键说明")).
 					OnClick(func() { a.shortcutsOpen.Set(false) }).
 					Style(responseLiveButtonStyle)
 			})

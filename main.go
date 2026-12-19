@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/liwook/WireReq/internal/appui"
+	"github.com/liwook/WireReq/internal/i18n"
 	"github.com/liwook/WireReq/internal/logging"
 )
 
@@ -24,6 +25,9 @@ func main() {
 			log.Fatal(err)
 		}
 
+		appui.EnableThemeApply()
+		mygo.Theme.SetSource(appui.InitialThemeSource(dir))
+
 		logger, closer, err = logging.New(dir)
 		if err != nil {
 			logger = slog.New(slog.NewTextHandler(os.Stderr, nil))
@@ -37,7 +41,7 @@ func main() {
 			SaveFile: func(suggestedName string, data []byte) (string, error) {
 				path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
 					Parent:      window,
-					Title:       "保存文件",
+					Title:       i18n.S("保存文件"),
 					DefaultPath: suggestedName,
 				})
 				if err != nil || path == "" {

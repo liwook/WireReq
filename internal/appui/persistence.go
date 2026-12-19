@@ -15,6 +15,7 @@ func (a *App) snapshotWorkspace() workspace.Workspace {
 	ws := workspace.Workspace{
 		SchemaVersion:     workspace.SchemaVersion,
 		ActiveEnvironment: a.env.Get(),
+		Preferences:       a.preferencesSnapshot(),
 	}
 	for _, root := range a.collections {
 		ws.Nodes = append(ws.Nodes, nodeFromTree(root))
@@ -102,6 +103,7 @@ func (a *App) installAutosave() {
 		if snapshot == "" || snapshot == a.lastSaved {
 			return
 		}
+		a.saveState.Set(a.trs("正在保存…"))
 		var ws workspace.Workspace
 		if err := json.Unmarshal([]byte(snapshot), &ws); err != nil {
 			a.reportSaveError(err)
@@ -113,6 +115,7 @@ func (a *App) installAutosave() {
 		}
 		a.lastSaved = snapshot
 		a.lastSaveError = ""
+		a.saveState.Set(a.trs("已保存"))
 	})
 }
 
@@ -122,8 +125,9 @@ func (a *App) reportSaveError(err error) {
 		return
 	}
 	a.lastSaveError = msg
+	a.saveState.Set(a.trs("保存失败"))
 	a.logSaveError(err)
-	ui.Current().Toast("保存失败：" + msg)
+	ui.Current().Toast(a.trs("保存失败：") + msg)
 }
 
 func (a *App) logSaveError(err error) {

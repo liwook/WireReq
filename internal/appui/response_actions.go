@@ -3,6 +3,7 @@ package appui
 import (
 	"encoding/base64"
 	"fmt"
+	"github.com/liwook/WireReq/internal/i18n"
 	"mime"
 	"strings"
 
@@ -16,11 +17,11 @@ func (a *App) copyResponseBody(v *responseVariant) {
 	clipboard := ui.Current().Clipboard()
 	if v.binary {
 		clipboard.SetText(base64.StdEncoding.EncodeToString([]byte(v.body)))
-		a.notice.Set("已复制二进制响应的 Base64 文本")
+		a.notice.Set(i18n.S("已复制二进制响应的 Base64 文本"))
 		return
 	}
 	clipboard.SetText(v.body)
-	a.notice.Set("已复制响应正文")
+	a.notice.Set(i18n.S("已复制响应正文"))
 }
 
 func (a *App) saveResponseBody(v *responseVariant) {
@@ -36,9 +37,9 @@ func (a *App) saveResponseBody(v *responseVariant) {
 			switch {
 			case err != nil:
 				a.logger.Error("save response failed", "name", name, "err", err)
-				a.notice.Set("保存响应失败：" + err.Error())
+				a.notice.Set(i18n.S("保存响应失败：") + err.Error())
 			case path != "":
-				a.notice.Set("响应已保存到 " + path)
+				a.notice.Set(i18n.S("响应已保存到 ") + path)
 			}
 		})
 	}()

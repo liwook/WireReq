@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/liwook/WireReq/internal/i18n"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -40,7 +41,7 @@ func (a *App) checkForUpdate(ctx *ui.Context, manual, notify bool) {
 		a.updateStatusToken++
 		token = a.updateStatusToken
 		a.updateChecking.Set(true)
-		a.updateCheckStatus.Set("正在检查更新…")
+		a.updateCheckStatus.Set(i18n.S("正在检查更新…"))
 	} else {
 		token = a.updateStatusToken
 	}
@@ -58,14 +59,14 @@ func (a *App) checkForUpdate(ctx *ui.Context, manual, notify bool) {
 			}
 			if err != nil || release == nil {
 				if manual {
-					a.updateCheckStatus.Set("检查失败，请稍后重试")
+					a.updateCheckStatus.Set(i18n.S("检查失败，请稍后重试"))
 					a.clearUpdateStatusLater(ctx, token)
 				}
 				return
 			}
 			if !updatecheck.Newer(mygo.App.Version(), release.Version) {
 				if manual {
-					a.updateCheckStatus.Set("当前已是最新版本 v" + strings.TrimPrefix(release.Version, "v"))
+					a.updateCheckStatus.Set(i18n.S("当前已是最新版本 v") + strings.TrimPrefix(release.Version, "v"))
 					a.clearUpdateStatusLater(ctx, token)
 				}
 				return
@@ -110,15 +111,15 @@ const updateNotificationID = "wirereq-update"
 func notifyUpdate(version string) {
 	n := mygo.NewNotification(mygo.NotificationOptions{
 		ID:       updateNotificationID,
-		Title:    "WireReq 有新版本",
+		Title:    i18n.S("WireReq 有新版本"),
 		Subtitle: "v" + strings.TrimPrefix(version, "v"),
-		Body:     "点击查看更新说明并下载。",
+		Body:     i18n.S("点击查看更新说明并下载。"),
 	})
 	_ = n.Show()
 }
 
 var (
-	aboutDialogStyle = s.Of(s.Width(400), s.Gap(10))
+	aboutDialogStyle = s.Of(s.Width(440), s.Gap(10))
 	aboutBrandStyle  = s.Of(s.FontSize(20), s.FontWeight(s.Bold), s.TextColor(accentStrong))
 	aboutStatusStyle = s.Of(
 		s.Width(210), s.SingleLine(true), s.NoShrink(true),
@@ -135,20 +136,20 @@ func (a *App) aboutDialog() {
 			ui.Text("WireReq").Style(aboutBrandStyle)
 			version := strings.TrimSpace(mygo.App.Version())
 			if version == "" {
-				version = "开发版本"
+				version = i18n.S("开发版本")
 			}
-			ui.Text("版本 v" + version).Style(paramsHintStyle)
-			ui.Text("本地优先的 HTTP / WebSocket 桌面客户端。").Style(paramsHintStyle)
+			ui.Text(i18n.S("版本 v") + version).Style(paramsHintStyle)
+			ui.Text(i18n.L("本地优先的 HTTP / WebSocket 桌面客户端。")).Style(paramsHintStyle)
 			ui.Row().Style(bodyToolbarStyle).Children(func() {
 				ui.DynamicOn(a.updateCheckStatus.Get, func(status string) {
 					ui.Text(status).Style(aboutStatusStyle)
 				})
 				ui.Spacer()
-				ui.Button("检查更新").Label("检查更新").
+				ui.Button(i18n.L("检查更新")).Label(i18n.S("检查更新")).
 					Disabled(func() bool { return a.updateChecking.Get() }).
 					OnClick(func() { a.checkForUpdate(ui.Current(), true, false) }).
 					Style(s.Height(28), s.Padding(4, 12), s.NoShrink(true))
-				ui.Button("关闭").Label("关闭关于").
+				ui.Button(i18n.L("关闭")).Label(i18n.S("关闭关于")).
 					OnClick(func() { a.aboutOpen.Set(false) }).
 					Style(responseLiveButtonStyle)
 			})
@@ -157,7 +158,7 @@ func (a *App) aboutDialog() {
 }
 
 var (
-	updateDialogStyle = s.Of(s.Width(460), s.Gap(10))
+	updateDialogStyle = s.Of(s.Width(520), s.Gap(10))
 	updateNotesStyle  = s.Of(
 		s.Width(s.Fill), s.Padding(8, 10), s.Radius(6),
 		s.Background(s.Palette.Surface), s.TextColor(s.Palette.Text),
@@ -176,7 +177,7 @@ const (
 func formatDownloadProgress(done, total int64) string {
 	if total <= 0 {
 		if done < 0 {
-			return "未知大小"
+			return i18n.S("未知大小")
 		}
 		return formatBytes(int(done))
 	}
@@ -252,17 +253,17 @@ func (a *App) startDownload(ctx *ui.Context, release *updatecheck.Release) {
 						size = info.Size()
 					}
 				}
-				a.downloadDetail.Set("已完成 " + formatBytes(int(size)))
+				a.downloadDetail.Set(i18n.S("已完成 ") + formatBytes(int(size)))
 				a.downloadState.Set(downloadDone)
-				message, installErr := a.installUpdate(path, filepath.Base(path))
+				result, installErr := a.installUpdate(path, filepath.Base(path))
 				if installErr != nil {
-					a.downloadError.Set("安装失败：" + installErr.Error())
+					a.downloadError.Set(a.trs("安装失败：") + installErr.Error())
 					a.downloadState.Set(downloadErrorState)
 					return
 				}
-				a.downloadDetail.Set(message)
+				a.applyInstallResult(result)
 			case errors.Is(err, context.Canceled):
-				a.downloadError.Set("已取消下载")
+				a.downloadError.Set(i18n.S("已取消下载"))
 				a.downloadState.Set(downloadCancelled)
 			default:
 				a.downloadError.Set(err.Error())
@@ -283,29 +284,29 @@ func (a *App) retryInstall() {
 	if path == "" {
 		return
 	}
-	message, err := a.installUpdate(path, filepath.Base(path))
+	result, err := a.installUpdate(path, filepath.Base(path))
 	if err != nil {
-		a.downloadError.Set("安装失败：" + err.Error())
+		a.downloadError.Set(a.trs("安装失败：") + err.Error())
 		return
 	}
 	a.downloadError.Set("")
-	a.downloadDetail.Set(message)
+	a.applyInstallResult(result)
 	a.downloadState.Set(downloadDone)
 }
 
 func (a *App) updateDialog() {
 	ui.Dialog(a.updateOpen, func(_ ui.Element) {
 		ui.Column().Style(updateDialogStyle).Children(func() {
-			ui.Text("发现新版本").Style(envManagerTitleStyle)
+			ui.Text(i18n.L("发现新版本")).Style(envManagerTitleStyle)
 			info := a.updateInfo.Peek()
 			if info == nil {
 				return
 			}
-			ui.Text("当前 " + mygo.App.Version() + " → 新版本 " + info.Version).
+			ui.Text(i18n.S("当前 ") + mygo.App.Version() + i18n.S(" → 新版本 ") + info.Version).
 				Style(paramsHintStyle)
 			notes := strings.TrimSpace(info.Notes)
 			if notes == "" {
-				notes = "（该版本未提供说明）"
+				notes = i18n.S("（该版本未提供说明）")
 			}
 			ui.ScrollView().Style(s.Width(s.Fill), s.Height(220), s.Overflow(s.Scroll)).Children(func() {
 				ui.Text(notes).Style(updateNotesStyle)
@@ -314,13 +315,13 @@ func (a *App) updateDialog() {
 				switch state {
 				case downloadDownloading:
 					ui.DynamicOn(a.downloadDetail.Get, func(detail string) {
-						ui.Text("正在下载… " + detail).Style(paramsHintStyle)
+						ui.Text(i18n.S("正在下载… ") + detail).Style(paramsHintStyle)
 					})
 					ui.DynamicOn(a.downloadProgress.Get, func(progress float32) {
 						ui.ProgressBar(progress).Style(s.Width(s.Fill))
 					})
 				case downloadDone:
-					ui.Text("已下载到 " + a.downloadPath.Peek()).Style(paramsHintStyle)
+					ui.Text(i18n.S("已下载到 ") + a.downloadPath.Peek()).Style(paramsHintStyle)
 					ui.DynamicOn(a.downloadDetail.Get, func(detail string) {
 						if strings.TrimSpace(detail) != "" {
 							ui.Text(detail).Style(paramsHintStyle)
@@ -335,34 +336,34 @@ func (a *App) updateDialog() {
 				ui.DynamicOn(a.downloadState.Get, func(state string) {
 					switch state {
 					case downloadDownloading:
-						ui.Button("取消").Label("取消下载").
+						ui.Button(i18n.L("取消")).Label(i18n.S("取消下载")).
 							OnClick(a.cancelDownload).
 							Style(responseLiveButtonStyle)
 					case downloadDone:
-						ui.Button("打开所在目录").Label("打开下载目录").
+						ui.Button(i18n.L("打开所在目录")).Label(i18n.S("打开下载目录")).
 							OnClick(func() { mygo.Shell.ShowItemInFolder(a.downloadPath.Get()) }).
 							Style(responseLiveButtonStyle)
-						ui.Button("关闭").Label("关闭更新").
+						ui.Button(i18n.L("关闭")).Label(i18n.S("关闭更新")).
 							OnClick(func() { a.updateOpen.Set(false) }).
 							Style(responseLiveButtonStyle)
 					default:
-						ui.Button("稍后").Label("稍后再说").
+						ui.Button(i18n.L("稍后")).Label(i18n.S("稍后再说")).
 							OnClick(func() { a.updateOpen.Set(false) }).
 							Style(responseLiveButtonStyle)
 						if state == downloadErrorState {
 							if a.downloadPath.Peek() != "" {
-								ui.Button("打开所在目录").Label("打开下载目录").
+								ui.Button(i18n.L("打开所在目录")).Label(i18n.S("打开下载目录")).
 									OnClick(func() { mygo.Shell.ShowItemInFolder(a.downloadPath.Get()) }).
 									Style(responseLiveButtonStyle)
-								ui.Button("手动安装").Label("手动安装").
+								ui.Button(i18n.L("手动安装")).Label(i18n.S("手动安装")).
 									OnClick(a.retryInstall).
 									Style(responseLiveButtonStyle)
 							}
-							ui.Button("打开下载页面").Label("打开下载页面").
+							ui.Button(i18n.L("打开下载页面")).Label(i18n.S("打开下载页面")).
 								OnClick(func() { ui.Current().OpenURL(info.URL) }).
 								Style(responseLiveButtonStyle)
 						}
-						ui.Button("下载").Label("下载安装包").
+						ui.Button(i18n.L("下载")).Label(i18n.S("下载安装包")).
 							OnClick(func() { a.startDownload(ui.Current(), info) }).
 							Style(s.Height(28), s.Padding(4, 12), s.NoShrink(true))
 					}

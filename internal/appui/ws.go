@@ -2,6 +2,7 @@ package appui
 
 import (
 	"fmt"
+	"github.com/liwook/WireReq/internal/i18n"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -12,7 +13,7 @@ func (a *App) wsWorkspace(req *request) {
 	ui.Column().Style(wsPageStyle).Children(func() {
 		ui.Row().Style(wsConnectionBarStyle).Children(func() {
 			neutralBadge(func() string { return "WS" })
-			urlInput := ui.TextInput(req.url).Placeholder("ws:// 或 wss://").Label("WebSocket 地址")
+			urlInput := ui.TextInput(req.url).Placeholder(i18n.S("ws:// 或 wss://")).Label(i18n.S("WebSocket 地址"))
 			urlInput.Disabled(func() bool { return req.wsState.Get() != wsDisconnected })
 			urlInput.Style(wsURLStyle)
 			ui.Text(func() string { return wsStatusLabel(req) }).Style(wsStatusStyle).
@@ -37,7 +38,7 @@ func (a *App) wsWorkspace(req *request) {
 		})
 
 		ui.Row().Style(optionTabsRowStyle).Children(func() {
-			ui.Tabs(req.wsSection, "消息", "Headers").Label("WebSocket 内容")
+			ui.Tabs(req.wsSection, i18n.S("消息"), "Headers").Label(i18n.S("WebSocket 内容"))
 		})
 
 		ui.Box().Style(wsSectionContentStyle).Children(func() {
@@ -51,16 +52,16 @@ func (a *App) wsMessagesPanel(req *request) ui.Element {
 	panel := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(8))
 	panel.Children(func() {
 		ui.Row().Style(sectionHeaderStyle).Children(func() {
-			ui.Text("消息流").Style(sectionTitleStyle)
+			ui.Text(i18n.L("消息流")).Style(sectionTitleStyle)
 			ui.Spacer()
-			ui.Text(func() string { return fmt.Sprintf("%d 条", len(req.messages.Get())) }).
+			ui.Text(func() string { return fmt.Sprintf(i18n.S("%d 条"), len(req.messages.Get())) }).
 				Style(responseMetaStyle)
 		})
 
 		ui.Box().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0)).Children(func() {
 			ui.Show(func() bool { return len(req.messages.Get()) == 0 },
 				func() {
-					emptyState("⇢", "还没有消息", "连接后，发送或接收的消息会显示在这里。")
+					emptyState("⇢", i18n.L("还没有消息"), i18n.L("连接后，发送或接收的消息会显示在这里。"))
 				},
 				func() {
 					ui.ScrollView().Style(wsMessagesStyle).Children(func() {
@@ -73,25 +74,25 @@ func (a *App) wsMessagesPanel(req *request) ui.Element {
 
 		ui.Column().Style(wsComposerStyle).Children(func() {
 			ui.Row().Style(wsComposerToolbarStyle).Children(func() {
-				ui.Text("发送消息").Style(bodyModeLabelStyle)
-				ui.Select(req.composeType, []string{"文本", "JSON", "二进制"}).
-					Label("消息类型").Style(wsComposeTypeStyle)
+				ui.Text(i18n.L("发送消息")).Style(bodyModeLabelStyle)
+				ui.SelectNamed(req.composeType, []string{composeText, composeJSON, composeBinary}, localizedComposeType).
+					Label(i18n.S("消息类型")).Style(wsComposeTypeStyle)
 				ui.Spacer()
 				ui.Text(func() string { return wsComposeHint(req) }).Style(wsComposeHintStyle).
 					Hidden(func() bool { return wsComposeHint(req) == "" })
 			})
 			ui.DynamicOn(func() string { return req.composeType.Get() }, func(kind string) {
-				if kind == "二进制" {
-					ui.TextInput(req.wsBinaryPath).Placeholder("输入文件路径").Label("二进制文件路径").
+				if kind == composeBinary {
+					ui.TextInput(req.wsBinaryPath).Placeholder(i18n.S("输入文件路径")).Label(i18n.S("二进制文件路径")).
 						Style(wsComposePathStyle)
 					return
 				}
-				ui.TextArea(req.compose).Placeholder("输入要发送的消息").Label("消息内容").
+				ui.TextArea(req.compose).Placeholder(i18n.S("输入要发送的消息")).Label(i18n.S("消息内容")).
 					Style(wsComposeStyle)
 			})
 			ui.Row().Style(wsComposerToolbarStyle).Children(func() {
 				ui.Spacer()
-				ui.PrimaryButton("发送").Label("发送").
+				ui.PrimaryButton(i18n.L("发送")).Label(i18n.S("发送")).
 					Tooltip(func() string { return shortcutTooltip(wsSendTooltip(req), ui.Cmd, ui.KeyEnter) }).
 					Disabled(func() bool {
 						return req.wsState.Get() != wsConnected || req.wsSending.Get()
@@ -107,8 +108,8 @@ func (a *App) wsHeadersPanel(req *request) ui.Element {
 	panel := ui.Column().Style(wsHeaderPanelStyle)
 	panel.Children(func() {
 		ui.Row().Style(bodyToolbarStyle).Children(func() {
-			ui.Text("子协议").Style(bodyModeLabelStyle)
-			ui.TextInput(req.subprotocol).Placeholder("例如 json").Label("WebSocket 子协议").
+			ui.Text(i18n.L("子协议")).Style(bodyModeLabelStyle)
+			ui.TextInput(req.subprotocol).Placeholder(i18n.S("例如 json")).Label(i18n.S("WebSocket 子协议")).
 				Style(s.Width(260))
 		})
 		kvPanel(req.headers)
@@ -120,11 +121,11 @@ func wsMessageView(msg *wsMessage) {
 	ui.Column().Style(wsMessageStyle).Children(func() {
 		ui.Row().Style(wsMessageMetaStyle).Children(func() {
 			arrow := "←"
-			label := "接收"
+			label := i18n.S("接收")
 			color := s.Palette.Success
 			if msg.direction == wsSent {
 				arrow = "→"
-				label = "发送"
+				label = i18n.S("发送")
 				color = s.Palette.Accent
 			}
 			ui.Text(arrow).Style(s.FontSize(15), s.FontWeight(s.Bold), s.TextColor(color))
@@ -144,7 +145,7 @@ func wsTypeColor(kind string) s.Color {
 	switch strings.ToLower(kind) {
 	case "json":
 		return s.Palette.Accent
-	case "二进制":
+	case composeBinary:
 		return purple
 	default:
 		return s.Palette.TextMuted
@@ -173,30 +174,30 @@ func wsStatusColor(req *request) s.Color {
 func wsConnectTooltip(req *request) string {
 	switch req.wsState.Get() {
 	case wsConnecting:
-		return "取消连接"
+		return i18n.S("取消连接")
 	case wsConnected:
-		return "断开连接"
+		return i18n.S("断开连接")
 	default:
-		return "连接 WebSocket"
+		return i18n.S("连接 WebSocket")
 	}
 }
 
 func wsComposeHint(req *request) string {
 	if req.wsSending.Get() {
-		return "发送中…"
+		return i18n.S("发送中…")
 	}
 	if req.wsState.Get() != wsConnected {
-		return "连接后发送"
+		return i18n.S("连接后发送")
 	}
 	return ""
 }
 
 func wsSendTooltip(req *request) string {
 	if req.wsSending.Get() {
-		return "发送中"
+		return i18n.S("发送中")
 	}
 	if req.wsState.Get() != wsConnected {
-		return "连接后才能发送"
+		return i18n.S("连接后才能发送")
 	}
-	return "发送消息"
+	return i18n.S("发送消息")
 }
