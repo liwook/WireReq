@@ -62,6 +62,12 @@ type Node struct {
 	Children []Node   `json:"children,omitempty"`
 }
 
+// Preferences are application-wide UI settings persisted with the workspace.
+type Preferences struct {
+	Language string `json:"language,omitempty"`
+	Theme    string `json:"theme,omitempty"`
+}
+
 // Workspace is the whole user workspace.
 type Workspace struct {
 	SchemaVersion     int            `json:"schemaVersion"`
@@ -70,6 +76,7 @@ type Workspace struct {
 	ActiveEnvironment string         `json:"activeEnvironment,omitempty"`
 	History           []HistoryEntry `json:"history,omitempty"`
 	Session           Session        `json:"session,omitempty"`
+	Preferences       Preferences    `json:"preferences,omitempty"`
 }
 
 // SessionTab is one restored tab: the request it refers to and the config
