@@ -29,7 +29,7 @@ func (a *App) settingsButton() {
 	})
 	button.PopoverMenuButton(func(menu *ui.Menu) {
 		menu.MaxWidth(280)
-		menu.Item(a.trs("外观")).
+		menu.Item(a.trs("外观")).Icon(appearanceMenuIcon).
 			OnClick(func() { a.preferencesOpen.Set(true) })
 		menu.Separator()
 		menu.Item(a.trs("快捷键说明")).Icon(keyboardMenuIcon).
