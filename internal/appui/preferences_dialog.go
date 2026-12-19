@@ -20,7 +20,7 @@ var (
 func (a *App) preferencesDialog() {
 	ui.Dialog(a.preferencesOpen, func(_ ui.Element) {
 		ui.Column().Style(preferencesDialogStyle).Children(func() {
-			ui.Text(a.tr("偏好设置")).Style(envManagerTitleStyle)
+			ui.Text(a.tr("外观")).Style(envManagerTitleStyle)
 			ui.Text(a.tr("这些设置会立即生效并自动保存。")).Style(preferencesHintStyle)
 
 			ui.Box().Style(preferencesGroupStyle).Children(func() {
@@ -37,13 +37,13 @@ func (a *App) preferencesDialog() {
 					ui.Radio(a.theme, themeLight, a.trs("浅色")).Style(preferencesRadioStyle)
 					ui.Radio(a.theme, themeDark, a.trs("深色")).Style(preferencesRadioStyle)
 					ui.Radio(a.theme, themeSystem, a.trs("跟随系统")).Style(preferencesRadioStyle)
-				}).Label(a.trs("外观主题"))
+				}).Label(a.trs("主题"))
 				ui.Text(a.tr("跟随系统会自动响应系统外观变化。")).Style(preferencesHintStyle)
 			})
 
 			ui.Row().Style(bodyToolbarStyle).Children(func() {
 				ui.Spacer()
-				ui.Button(a.tr("完成")).Label(a.trs("关闭偏好设置")).
+				ui.Button(a.tr("完成")).Label(a.trs("关闭外观")).
 					OnClick(func() { a.preferencesOpen.Set(false) }).
 					Style(responseLiveButtonStyle)
 			})

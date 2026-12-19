@@ -31,14 +31,14 @@ func TestPreferencesDialogSwitchesLanguageAndTheme(t *testing.T) {
 	if err := tt.Click("设置"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.Click("偏好设置"); err != nil {
+	if err := tt.Click("外观"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	if !app.preferencesOpen.Peek() {
 		t.Fatal("preferences dialog did not open")
 	}
-	for _, want := range []string{"偏好设置", "语言", "简体中文", "主题", "跟随系统"} {
+	for _, want := range []string{"外观", "语言", "简体中文", "主题", "跟随系统"} {
 		if !tt.HasText(want) {
 			t.Errorf("preferences dialog missing %q", want)
 		}
