@@ -80,5 +80,7 @@ func TestGenerateScreenshots(t *testing.T) {
 	render("m4-import.png", func(_ *App, tt *ui.Tester) {
 		tt.Click("设置")
 		tt.Click("导入集合")
+		tt.Frame()
+		tt.Click("导入")
 	})
 }
