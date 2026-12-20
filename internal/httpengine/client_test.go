@@ -1143,3 +1143,59 @@ func TestDoStreamChunkError(t *testing.T) {
 		t.Fatalf("chunk error = %v, want %v", err, stop)
 	}
 }
+
+func TestNoCacheHeaders(t *testing.T) {
+	var headers http.Header
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		headers = r.Header.Clone()
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(server.Close)
+
+	client := New(Options{NoCacheHeaders: true})
+	resp, err := client.Do(context.Background(), httpRequest("GET", server.URL))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d", resp.StatusCode)
+	}
+	if got := headers.Get("Cache-Control"); got != "no-cache" {
+		t.Errorf("Cache-Control = %q", got)
+	}
+	if got := headers.Get("Pragma"); got != "no-cache" {
+		t.Errorf("Pragma = %q", got)
+	}
+}
+
+func TestFollowRedirectsCanBeDisabled(t *testing.T) {
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("target"))
+	}))
+	t.Cleanup(target.Close)
+	source := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, target.URL, http.StatusFound)
+	}))
+	t.Cleanup(source.Close)
+
+	follow := true
+	client := New(Options{FollowRedirects: &follow})
+	resp, err := client.Do(context.Background(), httpRequest("GET", source.URL))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK || string(resp.Body) != "target" {
+		t.Fatalf("followed response = %d %q", resp.StatusCode, resp.Body)
+	}
+
+	follow = false
+	client = New(Options{FollowRedirects: &follow})
+	resp, err = client.Do(context.Background(), httpRequest("GET", source.URL))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusFound {
+		t.Fatalf("status = %d, want 302", resp.StatusCode)
+	}
+}

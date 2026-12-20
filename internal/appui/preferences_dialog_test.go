@@ -35,8 +35,11 @@ func TestPreferencesDialogSwitchesLanguageAndTheme(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !app.preferencesOpen.Peek() {
-		t.Fatal("preferences dialog did not open")
+	if !app.settingsOpen.Peek() {
+		t.Fatal("settings dialog did not open")
+	}
+	if app.settingsPage.Peek() != settingsPageAppearance {
+		t.Fatalf("settings page = %q", app.settingsPage.Peek())
 	}
 	for _, want := range []string{"外观", "语言", "简体中文", "主题", "跟随系统"} {
 		if !tt.HasText(want) {
@@ -60,10 +63,10 @@ func TestPreferencesDialogSwitchesLanguageAndTheme(t *testing.T) {
 		t.Errorf("theme = %q", app.theme.Peek())
 	}
 
-	if err := tt.Click("Done"); err != nil {
+	if err := tt.Click("Close settings"); err != nil {
 		t.Fatal(err)
 	}
-	if app.preferencesOpen.Peek() {
-		t.Fatal("preferences dialog did not close")
+	if app.settingsOpen.Peek() {
+		t.Fatal("settings dialog did not close")
 	}
 }

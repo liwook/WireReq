@@ -176,6 +176,11 @@ func openImportFromSettings(t *testing.T, tt *ui.Tester) {
 	if err := tt.Click("导入集合"); err != nil {
 		t.Fatal(err)
 	}
+	tt.Frame()
+	if err := tt.Click("导入"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
 }
 
 type memorySecrets struct {

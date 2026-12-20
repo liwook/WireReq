@@ -36,8 +36,13 @@ func TestPreferencesDefaultAndNormalize(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if loaded.Workspace.Preferences != (workspace.Preferences{Language: "zh-CN", Theme: "system"}) {
-		t.Errorf("normalized preferences = %+v", loaded.Workspace.Preferences)
+	prefs := loaded.Workspace.Preferences
+	if prefs.Language != "zh-CN" || prefs.Theme != "system" || prefs.Accent != accentPurple ||
+		prefs.Background != backgroundStandard || prefs.FontScale != defaultFontScale ||
+		prefs.RequestTimeoutMs == nil || *prefs.RequestTimeoutMs != defaultRequestTimeoutMs ||
+		prefs.FollowRedirects == nil || !*prefs.FollowRedirects ||
+		prefs.OnWindowClose != closeExit || prefs.Density != densityStandard {
+		t.Errorf("normalized preferences = %+v", prefs)
 	}
 }
 
@@ -69,8 +74,9 @@ func TestPreferencesApplyAndPersist(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if loaded.Workspace.Preferences != (workspace.Preferences{Language: "en-US", Theme: "dark"}) {
-		t.Errorf("persisted preferences = %+v", loaded.Workspace.Preferences)
+	prefs := loaded.Workspace.Preferences
+	if prefs.Language != "en-US" || prefs.Theme != "dark" {
+		t.Errorf("persisted preferences = %+v", prefs)
 	}
 }
 

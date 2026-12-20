@@ -66,8 +66,15 @@ func TestAboutDialogShowsVersionAndUpdateCheck(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
+	if err := tt.Click("查看"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
 	if !app.aboutOpen.Peek() {
 		t.Fatal("about dialog did not open")
+	}
+	if !app.settingsOpen.Peek() {
+		t.Fatal("settings dialog closed when opening about")
 	}
 	for _, want := range []string{"WireReq", "版本", "检查更新"} {
 		if !tt.HasText(want) {
@@ -89,6 +96,10 @@ func TestAboutDialogClearsStatusOnOpen(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := tt.Click("关于 WireReq"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click("查看"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
