@@ -18,35 +18,22 @@ func (a *App) topBar() {
 
 func (a *App) titleBar() {
 	ui.Row().DragWindow().Style(
-		s.Width(s.Fill), s.Height(32), s.NoShrink(true), s.Align(s.Center),
+		s.Width(s.Fill), s.Height(32), s.NoShrink(true), s.Align(s.Center), s.Background(s.Palette.Surface),
 	).Children(func() {
-		ui.Row().Style(s.Dynamic(func() s.Attr {
-			return s.Of(
-				s.Width(a.sidebarWidth.Get()), s.Height(32), s.NoShrink(true), s.Align(s.Center),
-				s.Background(s.Palette.Surface),
-				s.BorderWidth(0, 1, 0, 0), s.BorderColor(s.Palette.Border),
-			)
-		})).Children(func() {
-			ui.Row().Style(titleBarBrandRowStyle).Children(func() {
-				if a.titleIcon != nil {
-					ui.Image(a.titleIcon).Style(s.Width(18), s.Height(18), s.Radius(4))
-				} else {
-					ui.Box().Style(titleBarBrandMarkStyle).Children(func() {
-						ui.Text("W").Style(s.FontSize(11), s.FontWeight(s.Bold), s.TextColor(s.Palette.AccentText))
-					})
-				}
-				ui.Text("WireReq").Style(titleBarBrandNameStyle)
-			})
+		ui.Row().Style(titleBarBrandRowStyle).Children(func() {
+			if a.titleIcon != nil {
+				ui.Image(a.titleIcon).Style(s.Width(18), s.Height(18), s.Radius(4))
+			} else {
+				ui.Box().Style(titleBarBrandMarkStyle).Children(func() {
+					ui.Text("W").Style(s.FontSize(11), s.FontWeight(s.Bold), s.TextColor(s.Palette.AccentText))
+				})
+			}
+			ui.Text("WireReq").Style(titleBarBrandNameStyle)
 		})
-
-		ui.Row().Style(
-			s.Grow(1), s.MinWidth(0), s.Height(32), s.Align(s.Center), s.Background(s.Palette.Background),
-		).Children(func() {
-			ui.Spacer()
-			a.settingsButton()
-			ui.Box().Style(s.Width(1), s.Height(18), s.Background(s.Palette.Border))
-			a.windowButtons()
-		})
+		ui.Spacer()
+		a.settingsButton()
+		ui.Box().Style(s.Width(1), s.Height(18), s.Background(s.Palette.Border))
+		a.windowButtons()
 	})
 }
 

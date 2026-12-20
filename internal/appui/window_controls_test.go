@@ -60,3 +60,24 @@ func TestWindowControlsStartInRestoreStateWhenMaximized(t *testing.T) {
 		t.Fatal("restore button was not shown for a maximized window")
 	}
 }
+
+func TestShellInsetResetsWhenMaximized(t *testing.T) {
+	app, _ := newEmptyTestApp(t)
+	var onMaximize, onUnmaximize func()
+	app.SetWindowControls(WindowControls{
+		IsMaximized:  func() bool { return false },
+		OnMaximize:   func(fn func()) { onMaximize = fn },
+		OnUnmaximize: func(fn func()) { onUnmaximize = fn },
+	})
+	if app.shellRadius() != shellCornerRadius || app.shellPadding() != shellInset {
+		t.Fatalf("normal shell = %v/%v", app.shellRadius(), app.shellPadding())
+	}
+	onMaximize()
+	if app.shellRadius() != 0 || app.shellPadding() != 0 {
+		t.Fatalf("maximized shell = %v/%v", app.shellRadius(), app.shellPadding())
+	}
+	onUnmaximize()
+	if app.shellRadius() != shellCornerRadius || app.shellPadding() != shellInset {
+		t.Fatalf("restored shell = %v/%v", app.shellRadius(), app.shellPadding())
+	}
+}

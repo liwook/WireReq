@@ -35,7 +35,15 @@ var (
 	rootStyle = s.Of(
 		s.Width(s.Fill),
 		s.Height(s.Fill),
+		s.Background(s.Palette.Surface),
+	)
+	innerPanelStyle = s.Of(
+		s.Width(s.Fill),
+		s.Height(s.Fill),
+		s.MinWidth(0),
+		s.MinHeight(0),
 		s.Background(s.Palette.Background),
+		s.Overflow(s.Clip),
 	)
 
 	sidebarStyle = s.Of(

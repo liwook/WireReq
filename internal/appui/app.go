@@ -602,10 +602,24 @@ func (a *App) View() {
 	ui.Column().Style(rootStyle).Children(func() {
 		a.installShortcuts()
 		a.titleBar()
-		ui.Split(a.sidebarWidth, a.sidebar, a.workbench).
-			Limits(ui.SplitLimits{FirstMin: 220, FirstMax: 380}).
-			Reset(sidebarWidthDefault).
-			Style(s.Width(s.Fill), s.Height(s.Fill))
+		ui.Box().Style(s.Dynamic(func() s.Attr {
+			p := a.shellPadding()
+			return s.Of(s.Grow(1), s.MinWidth(0), s.MinHeight(0), s.Padding(p))
+		})).Children(func() {
+			ui.Box().Style(s.Dynamic(func() s.Attr {
+				r := a.shellRadius()
+				attr := s.Of(innerPanelStyle, s.Radius(r))
+				if r > 0 {
+					return s.Of(attr, s.BorderWidth(1), s.BorderColor(s.Palette.Border))
+				}
+				return attr
+			})).Children(func() {
+				ui.Split(a.sidebarWidth, a.sidebar, a.workbench).
+					Limits(ui.SplitLimits{FirstMin: 220, FirstMax: 380}).
+					Reset(sidebarWidthDefault).
+					Style(s.Width(s.Fill), s.Height(s.Fill))
+			})
+		})
 	})
 	a.renameDialog()
 	a.deleteDialog()
