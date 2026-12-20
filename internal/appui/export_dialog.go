@@ -29,7 +29,7 @@ var exportFormatIcons = map[string]string{
 var (
 	exportDialogStyle = s.Of(s.Width(520), s.Gap(10))
 
-	exportSectionTitleStyle = s.Of(s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(s.Palette.TextMuted))
+	exportSectionTitleStyle = s.Of(fontSize(12), s.FontWeight(s.Semibold), s.TextColor(s.Palette.TextMuted))
 
 	exportFormatCardStyle = s.Of(
 		s.Width(120), s.Height(64), s.Radius(8), s.Gap(4), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true),
@@ -41,7 +41,7 @@ var (
 	)
 	exportFormatIconStyle = s.Of(
 		s.Width(26), s.Height(22), s.Radius(6), s.Align(s.Center), s.Justify(s.Center),
-		s.FontSize(10), s.FontWeight(s.Bold), s.SingleLine(true),
+		fontSize(10), s.FontWeight(s.Bold), s.SingleLine(true),
 	)
 
 	exportSelectTriggerStyle = s.Of(
@@ -50,7 +50,7 @@ var (
 		s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
 		s.Overflow(s.Clip),
 	)
-	exportSelectTextStyle = s.Of(s.FontSize(12), s.SingleLine(true), s.MinWidth(0), s.NoShrink(false))
+	exportSelectTextStyle = s.Of(fontSize(12), s.SingleLine(true), s.MinWidth(0), s.NoShrink(false))
 
 	exportRangeButtonStyle = s.Of(
 		s.Width(s.Fill), s.Height(36), s.Padding(0, 10), s.Radius(6), s.Align(s.Center), s.Gap(8),
@@ -59,19 +59,19 @@ var (
 	)
 
 	exportCancelButtonStyle = s.Of(
-		s.Height(30), s.Padding(4, 14), s.Radius(7), s.FontSize(12), s.NoShrink(true),
+		s.Height(30), s.Padding(4, 14), s.Radius(7), fontSize(12), s.NoShrink(true),
 		s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
 		s.TextColor(s.Palette.TextMuted), s.Hover(s.Background(s.Palette.SurfaceHover)),
 	)
 	exportPrimaryButtonStyle = s.Of(
-		s.Height(30), s.Padding(6, 14), s.Radius(6), s.FontSize(12), s.NoShrink(true),
+		s.Height(30), s.Padding(6, 14), s.Radius(6), fontSize(12), s.NoShrink(true),
 		s.Background(accentStrong), s.BorderWidth(0),
 		s.TextColor(s.LightDark(s.Hex("#ffffff"), s.Hex("#ffffff"))),
 		s.Hover(s.Background(accentHover)),
 		s.Focused(s.Background(accentHover)),
 	)
 	exportSecondaryButtonStyle = s.Of(
-		s.Height(30), s.Padding(6, 12), s.Radius(6), s.FontSize(12), s.NoShrink(true),
+		s.Height(30), s.Padding(6, 12), s.Radius(6), fontSize(12), s.NoShrink(true),
 		s.Background(cyan.Alpha(0.12)), s.BorderWidth(1), s.BorderColor(cyan), s.TextColor(cyan),
 		s.Hover(s.Background(cyan.Alpha(0.2))),
 	)
@@ -365,7 +365,7 @@ func (a *App) exportDialog() {
 							icon := ui.Box().Style(exportFormatIconStyle)
 							icon.Style(s.TextColor(exportFormatColor(name)))
 							icon.Children(func() { ui.Text(exportFormatIcons[name]) })
-							ui.Text(name).Style(s.FontSize(12))
+							ui.Text(name).Style(fontSize(12))
 						})
 					}
 				})

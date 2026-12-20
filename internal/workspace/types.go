@@ -62,10 +62,25 @@ type Node struct {
 	Children []Node   `json:"children,omitempty"`
 }
 
+// PanelWidths stores the sizes of the user-resizable workspace splits.
+type PanelWidths struct {
+	Sidebar       float32 `json:"sidebar,omitempty"`
+	RequestHeight float32 `json:"requestHeight,omitempty"`
+}
+
 // Preferences are application-wide UI settings persisted with the workspace.
 type Preferences struct {
-	Language string `json:"language,omitempty"`
-	Theme    string `json:"theme,omitempty"`
+	Language         string      `json:"language,omitempty"`
+	Theme            string      `json:"theme,omitempty"`
+	Accent           string      `json:"accent,omitempty"`
+	Background       string      `json:"background,omitempty"`
+	FontScale        float64     `json:"fontScale,omitempty"`
+	RequestTimeoutMs *int64      `json:"requestTimeoutMs,omitempty"`
+	FollowRedirects  *bool       `json:"followRedirects,omitempty"`
+	NoCacheHeaders   bool        `json:"noCacheHeaders,omitempty"`
+	OnWindowClose    string      `json:"onWindowClose,omitempty"`
+	Density          string      `json:"density,omitempty"`
+	PanelWidths      PanelWidths `json:"panelWidths,omitempty"`
 }
 
 // Workspace is the whole user workspace.

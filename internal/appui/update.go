@@ -120,10 +120,10 @@ func notifyUpdate(version string) {
 
 var (
 	aboutDialogStyle = s.Of(s.Width(440), s.Gap(10))
-	aboutBrandStyle  = s.Of(s.FontSize(20), s.FontWeight(s.Bold), s.TextColor(accentStrong))
+	aboutBrandStyle  = s.Of(fontSize(20), s.FontWeight(s.Bold), s.TextColor(accentStrong))
 	aboutStatusStyle = s.Of(
 		s.Width(210), s.SingleLine(true), s.NoShrink(true),
-		s.FontSize(12), s.TextColor(s.Palette.TextMuted),
+		fontSize(12), s.TextColor(s.Palette.TextMuted),
 	)
 )
 
@@ -162,7 +162,7 @@ var (
 	updateNotesStyle  = s.Of(
 		s.Width(s.Fill), s.Padding(8, 10), s.Radius(6),
 		s.Background(s.Palette.Surface), s.TextColor(s.Palette.Text),
-		s.FontSize(12),
+		fontSize(12),
 	)
 )
 

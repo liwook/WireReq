@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
+	"strconv"
 
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
@@ -35,6 +36,8 @@ type Options struct {
 	DataDir string
 	// Logger receives warning and error records. Nil uses a discard logger.
 	Logger *slog.Logger
+	// AppIcon is the PNG shown in the custom title bar. Nil uses a text mark.
+	AppIcon []byte
 	// Secrets is the credential store. Nil uses the operating system's
 	// credential store through MyGo. Tests pass a memory store.
 	Secrets secrets.Store
@@ -78,6 +81,7 @@ type App struct {
 	downloadCancel        context.CancelFunc
 	downloadToken         uint64
 	logger                *slog.Logger
+	titleIcon             *ui.Bitmap
 
 	mode          *ui.Signal[int]
 	notice        *ui.Signal[string]
@@ -139,9 +143,21 @@ type App struct {
 	language        *ui.Signal[i18n.Language]
 	theme           *ui.Signal[string]
 	preferencesOpen *ui.Signal[bool]
-	saveState       *ui.Signal[string]
+	settingsOpen    *ui.Signal[bool]
+	settingsPage    *ui.Signal[string]
 	appliedLanguage i18n.Language
 	appliedTheme    string
+
+	accent            *ui.Signal[string]
+	background        *ui.Signal[string]
+	fontScale         *ui.Signal[float64]
+	requestTimeoutMs  *ui.Signal[int64]
+	timeoutDraft      *ui.Signal[string]
+	followRedirects   *ui.Signal[bool]
+	noCacheHeaders    *ui.Signal[bool]
+	onWindowClose     *ui.Signal[string]
+	density           *ui.Signal[string]
+	appliedAppearance string
 
 	httpTabs     *ui.Signal[[]*request]
 	httpSelected *ui.Signal[int]
@@ -205,11 +221,14 @@ func New(opts Options) (*App, error) {
 	}
 	preferredLanguage := i18n.ParseLanguage(ws.Preferences.Language)
 	preferredTheme := normalizeTheme(ws.Preferences.Theme)
-	if string(preferredLanguage) != ws.Preferences.Language || preferredTheme != ws.Preferences.Theme {
-		ws.Preferences = workspace.Preferences{Language: string(preferredLanguage), Theme: preferredTheme}
+	normalizedPrefs := normalizePreferences(ws.Preferences, preferredLanguage, preferredTheme)
+	if normalizedPrefs != ws.Preferences {
+		ws.Preferences = normalizedPrefs
 		needsSave = true
 	}
 	i18n.SetLanguage(preferredLanguage)
+	setFontScale(ws.Preferences.FontScale)
+	setDensity(ws.Preferences.Density)
 	if needsSave {
 		if err := st.Save(ws); err != nil {
 			return nil, err
@@ -254,7 +273,7 @@ func New(opts Options) (*App, error) {
 
 	a := &App{
 		store:                 st,
-		httpClient:            httpengine.New(httpengine.Options{UserAgent: "WireReq"}),
+		httpClient:            httpengine.New(httpOptionsFromPreferences(ws.Preferences)),
 		wsClient:              wsengine.New(wsengine.Options{}),
 		secretStore:           secretStore,
 		saveFile:              opts.SaveFile,
@@ -270,8 +289,8 @@ func New(opts Options) (*App, error) {
 		sidebarTab:            ui.NewSignal(sidebarCollections),
 		query:                 ui.NewSignal(""),
 		env:                   ui.NewSignal(activeEnv),
-		sidebarWidth:          ui.NewSignal[float32](sidebarWidthDefault),
-		requestHeight:         ui.NewSignal[float32](requestHeightDefault),
+		sidebarWidth:          ui.NewSignal[float32](ws.Preferences.PanelWidths.Sidebar),
+		requestHeight:         ui.NewSignal[float32](ws.Preferences.PanelWidths.RequestHeight),
 		collections:           collections,
 		nodes:                 map[string]*treeNode{},
 		requests:              requests,
@@ -318,9 +337,24 @@ func New(opts Options) (*App, error) {
 		language:              ui.NewSignal(preferredLanguage),
 		theme:                 ui.NewSignal(preferredTheme),
 		preferencesOpen:       ui.NewSignal(false),
-		saveState:             ui.NewSignal(""),
+		settingsOpen:          ui.NewSignal(false),
+		settingsPage:          ui.NewSignal(settingsPageAppearance),
 		appliedLanguage:       preferredLanguage,
 		appliedTheme:          preferredTheme,
+		accent:                ui.NewSignal(normalizeAccent(ws.Preferences.Accent)),
+		background:            ui.NewSignal(normalizeBackground(ws.Preferences.Background)),
+		fontScale:             ui.NewSignal(clampFontScale(ws.Preferences.FontScale)),
+		requestTimeoutMs:      ui.NewSignal(*ws.Preferences.RequestTimeoutMs),
+		timeoutDraft:          ui.NewSignal(strconv.FormatInt(*ws.Preferences.RequestTimeoutMs, 10)),
+		followRedirects:       ui.NewSignal(*ws.Preferences.FollowRedirects),
+		noCacheHeaders:        ui.NewSignal(ws.Preferences.NoCacheHeaders),
+		onWindowClose:         ui.NewSignal(normalizeOnWindowClose(ws.Preferences.OnWindowClose)),
+		density:               ui.NewSignal(normalizeDensity(ws.Preferences.Density)),
+	}
+	if len(opts.AppIcon) > 0 {
+		if icon, err := ui.DecodeBitmapScaled(opts.AppIcon, 64); err == nil {
+			a.titleIcon = icon
+		}
 	}
 	a.indexTree()
 
@@ -560,6 +594,7 @@ func (a *App) View() {
 
 	ui.Column().Style(rootStyle).Children(func() {
 		a.installShortcuts()
+		a.titleBar()
 		ui.Split(a.sidebarWidth, a.sidebar, a.workbench).
 			Limits(ui.SplitLimits{FirstMin: 220, FirstMax: 380}).
 			Reset(sidebarWidthDefault).
@@ -573,6 +608,7 @@ func (a *App) View() {
 	a.exportDialog()
 	a.exportPickerDialog()
 	a.preferencesDialog()
+	a.settingsDialog()
 	a.shortcutsDialog()
 	a.aboutDialog()
 	a.updateDialog()

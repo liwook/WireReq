@@ -266,6 +266,7 @@ func newResponseVariant(v workspace.ResponseVariant) *responseVariant {
 		}
 		ed = &editor.State{
 			Buffer:       buf,
+			Font:         editor.Font{Size: editorFontSize()},
 			ReadOnly:     true,
 			SoftWrap:     true,
 			Label:        i18n.S("响应正文"),
@@ -350,6 +351,7 @@ func newStreamResponseVariant(id string, status int, contentType, finalURL strin
 		showHex:       ui.NewSignal(false),
 		ed: &editor.State{
 			Buffer:       buf,
+			Font:         editor.Font{Size: editorFontSize()},
 			ReadOnly:     true,
 			SoftWrap:     true,
 			Label:        i18n.S("响应正文"),
@@ -439,7 +441,7 @@ func newFormattedEditor(body, kind string) *editor.State {
 	} else if kind == "html" {
 		buf.SetLanguage(editor.LanguageNamed("HTML"))
 	}
-	return &editor.State{Buffer: buf, ReadOnly: true, SoftWrap: true, Label: i18n.S("响应正文"), NoActiveLine: true}
+	return &editor.State{Buffer: buf, Font: editor.Font{Size: editorFontSize()}, ReadOnly: true, SoftWrap: true, Label: i18n.S("响应正文"), NoActiveLine: true}
 }
 
 func languageForContentType(contentType string) *editor.Language {
@@ -550,7 +552,7 @@ func requestFromModel(m workspace.Request) *request {
 		paramsTab:       ui.NewSignal(0),
 		pathParams:      newKVList(m.ID+"-path", m.PathParams),
 		bodyMode:        ui.NewSignal(bodyMode),
-		body:            &editor.State{Buffer: bodyBuf, SoftWrap: true, Label: i18n.S("请求正文")},
+		body:            &editor.State{Buffer: bodyBuf, Font: editor.Font{Size: editorFontSize()}, SoftWrap: true, Label: i18n.S("请求正文")},
 		form:            newKVList(m.ID+"-form", m.Body.Form),
 		multipart:       newMultipartList(m.ID+"-multipart", m.Body.Multipart),
 		binaryPath:      ui.NewSignal(m.Body.FilePath),

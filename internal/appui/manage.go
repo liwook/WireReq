@@ -114,7 +114,7 @@ func (a *App) commitRename() {
 func (a *App) renameDialog() {
 	ui.DialogFor(a.renameTarget, func(_ *treeNode, _ ui.Element) {
 		ui.Column().Style(s.Width(320), s.Gap(10)).Children(func() {
-			ui.Text(i18n.L("重命名")).Style(s.FontSize(15), s.FontWeight(s.Bold))
+			ui.Text(i18n.L("重命名")).Style(fontSize(15), s.FontWeight(s.Bold))
 			ui.TextInput(a.renameDraft).OnSubmit(func() { a.commitRename() }).
 				Label(i18n.S("名称")).Style(s.Width(s.Fill))
 			ui.Row().Style(s.Gap(8), s.Justify(s.End)).Children(func() {

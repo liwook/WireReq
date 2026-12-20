@@ -128,8 +128,8 @@ func wsMessageView(msg *wsMessage) {
 				label = i18n.S("发送")
 				color = s.Palette.Accent
 			}
-			ui.Text(arrow).Style(s.FontSize(15), s.FontWeight(s.Bold), s.TextColor(color))
-			ui.Text(label).Style(s.FontSize(12), s.TextColor(color))
+			ui.Text(arrow).Style(fontSize(15), s.FontWeight(s.Bold), s.TextColor(color))
+			ui.Text(label).Style(fontSize(12), s.TextColor(color))
 			tag(msg.kind, wsTypeColor(msg.kind))
 			if msg.size > 0 {
 				ui.Text(formatBytes(msg.size)).Style(sectionMetaStyle)

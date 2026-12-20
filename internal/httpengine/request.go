@@ -21,7 +21,7 @@ import (
 
 var pathParamPattern = regexp.MustCompile(`\{([^{}]+)\}`)
 
-func buildRequest(ctx context.Context, spec workspace.Request, userAgent string) (*http.Request, error) {
+func buildRequest(ctx context.Context, spec workspace.Request, userAgent string, noCache bool) (*http.Request, error) {
 	method := strings.ToUpper(strings.TrimSpace(spec.Method))
 	if method == "" {
 		method = http.MethodGet
@@ -67,6 +67,14 @@ func buildRequest(ctx context.Context, spec workspace.Request, userAgent string)
 	if contentType != "" {
 		if spec.Body.Mode == workspace.BodyMultipart || req.Header.Get("Content-Type") == "" {
 			req.Header.Set("Content-Type", contentType)
+		}
+	}
+	if noCache {
+		if req.Header.Get("Cache-Control") == "" {
+			req.Header.Set("Cache-Control", "no-cache")
+		}
+		if req.Header.Get("Pragma") == "" {
+			req.Header.Set("Pragma", "no-cache")
 		}
 	}
 	if userAgent != "" && req.Header.Get("User-Agent") == "" {

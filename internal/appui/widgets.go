@@ -14,17 +14,17 @@ var (
 		s.Width(54), s.Height(20), s.Radius(4), s.Align(s.Center), s.Justify(s.Center),
 		s.NoShrink(true),
 	)
-	methodBadgeText = s.Of(s.FontSize(10.5), s.FontWeight(s.Semibold), s.SingleLine(true))
+	methodBadgeText = s.Of(fontSize(10.5), s.FontWeight(s.Semibold), s.SingleLine(true))
 	statusBadgeBase = s.Of(
 		s.Height(20), s.Padding(0, 6), s.Radius(4), s.Align(s.Center), s.Justify(s.Center),
 		s.NoShrink(true),
 	)
-	statusBadgeText = s.Of(s.FontSize(11), s.FontWeight(s.Semibold), s.SingleLine(true))
+	statusBadgeText = s.Of(fontSize(11), s.FontWeight(s.Semibold), s.SingleLine(true))
 	tagBase         = s.Of(
 		s.Height(20), s.Padding(0, 7), s.Radius(4), s.Align(s.Center), s.Justify(s.Center),
 		s.NoShrink(true),
 	)
-	tagText = s.Of(s.FontSize(11), s.FontWeight(s.Semibold), s.SingleLine(true))
+	tagText = s.Of(fontSize(11), s.FontWeight(s.Semibold), s.SingleLine(true))
 )
 
 func methodColor(method string) s.Color {

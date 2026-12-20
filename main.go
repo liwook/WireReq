@@ -1,6 +1,7 @@
 package main
 
 import (
+	_ "embed"
 	"io"
 	"log"
 	"log/slog"
@@ -12,6 +13,28 @@ import (
 	"github.com/liwook/WireReq/internal/i18n"
 	"github.com/liwook/WireReq/internal/logging"
 )
+
+//go:embed resources/icon.png
+var appIconPNG []byte
+
+func configureWindowClose(window *mygo.Window, mode string) {
+	if mode != "ask" && mode != "tray" {
+		return
+	}
+	window.OnClose(func(e *mygo.CloseEvent) {
+		result, err := mygo.Dialog.Message(mygo.MessageOptions{
+			Parent:        window,
+			Title:         i18n.S("退出 WireReq？"),
+			Message:       i18n.S("确定要退出 WireReq 吗？"),
+			Buttons:       []string{i18n.S("取消"), i18n.S("退出")},
+			DefaultButton: 1,
+			CancelButton:  0,
+		})
+		if err != nil || result.Button != 1 {
+			e.PreventDefault()
+		}
+	})
+}
 
 func main() {
 	var (
@@ -27,6 +50,7 @@ func main() {
 
 		appui.EnableThemeApply()
 		mygo.Theme.SetSource(appui.InitialThemeSource(dir))
+		i18n.SetLanguage(i18n.ParseLanguage(string(appui.InitialLanguage(dir))))
 
 		logger, closer, err = logging.New(dir)
 		if err != nil {
@@ -35,9 +59,11 @@ func main() {
 		}
 
 		var window *mygo.Window
+		closeMode := appui.InitialOnWindowClose(dir)
 		app, err := appui.New(appui.Options{
 			DataDir: dir,
 			Logger:  logger,
+			AppIcon: appIconPNG,
 			SaveFile: func(suggestedName string, data []byte) (string, error) {
 				path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
 					Parent:      window,
@@ -61,14 +87,17 @@ func main() {
 			log.Fatal(err)
 		}
 		window = mygo.NewWindow(mygo.WindowOptions{
-			Title:     "WireReq",
-			Width:     1280,
-			Height:    800,
-			MinWidth:  1024,
-			MinHeight: 680,
-			StateKey:  "main-v2",
-			Content:   ui.View(app.View),
+			Title:          "WireReq",
+			Width:          1280,
+			Height:         800,
+			MinWidth:       1024,
+			MinHeight:      680,
+			StateKey:       "main-v2",
+			TitleBarStyle:  mygo.TitleBarHidden,
+			TitleBarHeight: 32,
+			Content:        ui.View(app.View),
 		})
+		configureWindowClose(window, closeMode)
 	})
 
 	if err := mygo.App.Run(); err != nil {

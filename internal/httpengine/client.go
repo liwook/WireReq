@@ -59,6 +59,11 @@ type Options struct {
 	// MaxResponseBytes limits how much of a response body is read. Zero uses
 	// DefaultMaxResponseBytes; a negative value reads the whole body.
 	MaxResponseBytes int64
+	// FollowRedirects allows the client to follow redirects. Nil keeps the
+	// current behavior, which follows redirects.
+	FollowRedirects *bool
+	// NoCacheHeaders adds Cache-Control and Pragma no-cache headers.
+	NoCacheHeaders bool
 }
 
 // Client sends HTTP requests. It keeps cookies between requests.
@@ -68,6 +73,8 @@ type Client struct {
 	timeout          time.Duration
 	userAgent        string
 	maxResponseBytes int64
+	followRedirects  bool
+	noCacheHeaders   bool
 }
 
 // New creates a client.
@@ -92,12 +99,18 @@ func New(opts Options) *Client {
 	if maxResponseBytes == 0 {
 		maxResponseBytes = DefaultMaxResponseBytes
 	}
+	followRedirects := true
+	if opts.FollowRedirects != nil {
+		followRedirects = *opts.FollowRedirects
+	}
 	return &Client{
 		transport:        transport,
 		jar:              jar,
 		timeout:          timeout,
 		userAgent:        opts.UserAgent,
 		maxResponseBytes: maxResponseBytes,
+		followRedirects:  followRedirects,
+		noCacheHeaders:   opts.NoCacheHeaders,
 	}
 }
 
@@ -172,7 +185,7 @@ func (c *Client) do(
 		defer cancel()
 	}
 
-	req, err := buildRequest(ctx, spec, c.userAgent)
+	req, err := buildRequest(ctx, spec, c.userAgent, c.noCacheHeaders)
 	if err != nil {
 		return nil, err
 	}
@@ -183,6 +196,9 @@ func (c *Client) do(
 	}
 	var redirects []string
 	httpClient.CheckRedirect = func(next *http.Request, via []*http.Request) error {
+		if !c.followRedirects {
+			return http.ErrUseLastResponse
+		}
 		if len(via) >= maxRedirects {
 			return fmt.Errorf("httpengine: stopped after %d redirects", maxRedirects)
 		}

@@ -13,39 +13,45 @@ func (a *App) topBar() {
 				a.tabStrip()
 			})
 		})
-		ui.DynamicOn(a.saveState.Get, func(state string) {
-			if state != "" {
-				ui.Text(state).Style(saveStatusStyle)
-			}
-		})
-		a.settingsButton()
 	})
 }
 
-func (a *App) settingsButton() {
-	button := ui.Button("").Label(a.trs("设置")).Tooltip(a.trs("设置")).Style(settingsButtonStyle)
-	button.Children(func() {
-		ui.Text("⚙").Style(settingsGlyphStyle)
+func (a *App) titleBar() {
+	bar := ui.Current().TitleBar()
+	ui.Row().DragWindow().Style(s.Dynamic(func() s.Attr {
+		b := bar.Get()
+		return s.Of(
+			s.Width(s.Fill), s.Height(max(b.Height, 32)),
+			s.Padding(0, b.Right, 0, b.Left),
+			s.Align(s.Center), s.Gap(10), s.Background(s.Palette.Background),
+		)
+	})).Children(func() {
+		ui.Row().Style(titleBarBrandRowStyle).Children(func() {
+			if a.titleIcon != nil {
+				ui.Image(a.titleIcon).Style(s.Width(18), s.Height(18), s.Radius(4))
+			} else {
+				ui.Box().Style(titleBarBrandMarkStyle).Children(func() {
+					ui.Text("W").Style(s.FontSize(11), s.FontWeight(s.Bold), s.TextColor(s.Palette.AccentText))
+				})
+			}
+			ui.Text("WireReq").Style(titleBarBrandNameStyle)
+		})
+		ui.Spacer()
+		a.settingsButton()
+		ui.Box().Style(s.Width(1), s.Height(18), s.Background(s.Palette.Border))
 	})
-	button.PopoverMenuButton(func(menu *ui.Menu) {
-		menu.MaxWidth(280)
-		menu.Item(a.trs("外观")).Icon(appearanceMenuIcon).
-			OnClick(func() { a.preferencesOpen.Set(true) })
-		menu.Separator()
-		menu.Item(a.trs("快捷键说明")).Icon(keyboardMenuIcon).
-			OnClick(func() { a.shortcutsOpen.Set(true) })
-		menu.Item(a.trs("关于 WireReq")).Icon(infoMenuIcon).
-			OnClick(func() {
-				a.clearUpdateStatus()
-				a.aboutOpen.Set(true)
-			})
-		menu.Separator()
-		menu.Item(a.trs("导入集合")).Icon(importMenuIcon).Shortcut(ui.Cmd, ui.KeyI).
-			OnClick(func() { a.openImportDialog() })
-	}, ui.PopoverMenuButtonOptions{
-		Placement: ui.Placement{Align: s.End},
-		Panel:     s.Of(s.Width(260), s.Radius(10), s.Padding(4)),
-		Item:      s.Of(s.Height(34), s.Padding(0, 10)),
+	ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(s.Palette.Border))
+}
+
+func (a *App) settingsButton() {
+	button := ui.Button("").Label(a.trs("设置")).Tooltip(a.trs("设置")).
+		OnClick(func() {
+			a.settingsPage.Set(settingsPageAppearance)
+			a.settingsOpen.Set(true)
+		}).
+		Style(settingsButtonStyle)
+	button.Children(func() {
+		ui.Icon(gearIcon).Label(a.trs("设置")).Style(settingsGlyphStyle)
 	})
 }
 

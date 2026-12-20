@@ -41,7 +41,7 @@ var (
 		s.Width(s.Fill), s.Padding(4, 8), s.Align(s.Center), s.Gap(12),
 		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border),
 	)
-	shortcutKeyStyle = s.Of(s.Width(150), s.FontSize(12), s.Font("monospace"), s.NoShrink(true))
+	shortcutKeyStyle = s.Of(s.Width(150), fontSize(12), s.Font("monospace"), s.NoShrink(true))
 )
 
 func (a *App) shortcutsDialog() {
@@ -56,7 +56,7 @@ func (a *App) shortcutsDialog() {
 						r := row
 						ui.Row().Style(shortcutRowStyle).Children(func() {
 							ui.Text(r.keys).Style(shortcutKeyStyle)
-							ui.Text(r.action).Style(s.Grow(1), s.MinWidth(0), s.FontSize(12))
+							ui.Text(r.action).Style(s.Grow(1), s.MinWidth(0), fontSize(12))
 						})
 					}
 				})

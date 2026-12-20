@@ -11,7 +11,6 @@ import (
 
 func (a *App) sidebar() {
 	ui.Column().Style(sidebarStyle).Children(func() {
-		a.sidebarBrand()
 		ui.Row().Style(searchRowStyle).Children(func() {
 			ui.SearchField(a.query).
 				Placeholder(func() string {
@@ -53,16 +52,6 @@ func (a *App) sidebar() {
 	})
 }
 
-func (a *App) sidebarBrand() {
-	ui.Row().Style(brandRowStyle).Children(func() {
-		ui.Box().Style(brandMarkStyle).Children(func() {
-			ui.Text("W").Style(s.FontSize(13), s.FontWeight(s.Bold), s.TextColor(s.Palette.AccentText))
-		})
-		ui.Text("WireReq").Style(brandNameStyle)
-		ui.Spacer()
-	})
-}
-
 func (a *App) collectionPanel() {
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0)).
 		Hidden(func() bool { return a.sidebarTab.Get() != sidebarCollections }).
@@ -93,10 +82,10 @@ func (a *App) collectionTree() {
 			row := ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(7)).Children(func() {
 				if n.request != nil {
 					methodBadge(func() string { return n.request.method.Get() })
-					ui.Text(n.name).Style(treeRowNameStyle, s.SingleLine(true), s.MinWidth(0))
+					ui.Text(n.name).Style(treeRowNameStyle, s.SingleLine(true), s.MinWidth(0)).Tooltip(n.name)
 					return
 				}
-				ui.Text(n.name).Style(treeRowNameStyle, s.FontWeight(s.Semibold), s.SingleLine(true))
+				ui.Text(n.name).Style(treeRowNameStyle, s.FontWeight(s.Semibold), s.SingleLine(true)).Tooltip(n.name)
 				ui.Spacer()
 				ui.Show(func() bool {
 					_ = a.treeRev.Get()
@@ -105,7 +94,7 @@ func (a *App) collectionTree() {
 					ui.Text(func() string {
 						_ = a.treeRev.Get()
 						return fmt.Sprintf("%d", countRequests(n))
-					}).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+					}).Style(fontSize(11), s.TextColor(s.Palette.TextMuted))
 				})
 			})
 			row.ContextMenu(func(m *ui.Menu) { a.treeContextMenu(n, m) })
@@ -156,7 +145,7 @@ func (a *App) historyList() {
 					ui.Text(entry.Name).Style(historyNameStyle, s.Grow(1), s.MinWidth(0))
 					statusBadge(entry.Status)
 				})
-				ui.Text(entry.URL).Style(historyURLStyle)
+				ui.Text(entry.URL).Style(historyURLStyle).Tooltip(entry.URL)
 				ui.Row().Style(historyTopStyle).Children(func() {
 					ui.Text(formatHistoryTime(entry.At)).Style(historyMetaStyle)
 					ui.Spacer()

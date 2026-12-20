@@ -687,13 +687,13 @@ func (a *App) responseHeadersPanel(v *responseVariant) ui.Element {
 	panel := ui.Box().Style(responseHeadersStyle)
 	panel.Children(func() {
 		for _, line := range redirectInfoLines(v) {
-			ui.Text(line).Style(responseMetaStyle).Style(s.Width(s.Fill))
+			ui.Text(line).Style(responseMetaStyle).Style(s.Width(s.Fill)).Tooltip(line)
 		}
 		ui.ScrollView().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0)).Children(func() {
 			for _, header := range v.headers {
 				ui.Row().Style(headerRowStyle).Children(func() {
-					ui.Text(header.Key).Style(headerKeyStyle)
-					ui.Text(header.Value).Style(headerValueStyle)
+					ui.Text(header.Key).Style(headerKeyStyle).Tooltip(header.Key)
+					ui.Text(header.Value).Style(headerValueStyle).Tooltip(header.Value)
 				})
 			}
 		})
