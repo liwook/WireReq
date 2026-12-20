@@ -1,6 +1,6 @@
 {
   "name": "WireReq",
   "identifier": "io.github.liwook.wirereq",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "out": "build"
 }
