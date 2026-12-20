@@ -138,7 +138,7 @@ var (
 	settingsGlyphStyle       = s.Of(fontSize(16), s.LineHeight(1), s.TextColor(settingsIconColor))
 	windowControlButtonStyle = s.Of(
 		s.Width(40), s.Height(32), s.Padding(0), s.NoShrink(true), s.Radius(0),
-		s.Background(s.Transparent), s.TextColor(s.Palette.TextMuted),
+		s.Background(s.Transparent), s.BorderWidth(0), s.TextColor(s.Palette.TextMuted),
 		s.Hover(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)),
 		s.Focused(s.Background(s.Palette.SurfaceHover)),
 	)
