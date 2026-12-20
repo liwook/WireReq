@@ -3,38 +3,27 @@ package appui
 import (
 	"context"
 	"errors"
-	"path/filepath"
-	"runtime"
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
-	"github.com/liwook/WireReq/internal/updatecheck"
 )
 
-func newTestAppWithFetch(t *testing.T, fetch func(context.Context) (*updatecheck.Release, error)) (*App, *ui.Tester) {
-	return newTestAppWithUpdateDeps(t, fetch, nil)
-}
-
-func newTestAppWithUpdateDeps(t *testing.T, fetch func(context.Context) (*updatecheck.Release, error), download func(context.Context, *updatecheck.Asset, string, func(int64, int64)) (string, error), install ...func(string, string) (InstallResult, error)) (*App, *ui.Tester) {
+func newTestAppWithUpdates(t *testing.T, check func(context.Context) (*mygo.Update, error), install func(context.Context, *mygo.Update, func(int64, int64)) error) (*App, *ui.Tester, chan []string) {
 	t.Helper()
 	relaunched := make(chan []string, 1)
-	installFn := func(string, string) (InstallResult, error) {
-		return InstallResult{Outcome: InstallManualInstallerOpened, DetailKey: "测试安装已启动"}, nil
-	}
-	if len(install) > 0 && install[0] != nil {
-		installFn = install[0]
+	if install == nil {
+		install = func(context.Context, *mygo.Update, func(int64, int64)) error { return nil }
 	}
 	app, err := New(Options{
-		DataDir:         writeTestWorkspace(t, testWorkspaceData()),
-		Secrets:         newMemorySecrets(),
-		FetchRelease:    fetch,
-		DownloadRelease: download,
-		InstallUpdate:   installFn,
+		DataDir:       writeTestWorkspace(t, testWorkspaceData()),
+		Secrets:       newMemorySecrets(),
+		CheckUpdate:   check,
+		InstallUpdate: install,
 		Relaunch: func(args ...string) {
 			relaunched <- args
 		},
-		Quit: func() {},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -42,7 +31,7 @@ func newTestAppWithUpdateDeps(t *testing.T, fetch func(context.Context) (*update
 	tt := ui.NewTester(app.View, 1440, 900)
 	t.Cleanup(tt.Close)
 	tt.Frame()
-	return app, tt
+	return app, tt, relaunched
 }
 
 func openAboutSettings(t *testing.T, tt *ui.Tester) {
@@ -83,11 +72,11 @@ func TestAboutSettingsShowsVersionAndCheckButton(t *testing.T) {
 
 func TestStaleManualCheckDoesNotOpenNotice(t *testing.T) {
 	called := make(chan struct{})
-	result := make(chan *updatecheck.Release)
-	app, tt := newTestAppWithFetch(t, func(context.Context) (*updatecheck.Release, error) {
+	result := make(chan *mygo.Update)
+	app, tt, _ := newTestAppWithUpdates(t, func(context.Context) (*mygo.Update, error) {
 		close(called)
 		return <-result, nil
-	})
+	}, nil)
 	openAboutSettings(t, tt)
 
 	if err := tt.Click("检查更新"); err != nil {
@@ -98,7 +87,7 @@ func TestStaleManualCheckDoesNotOpenNotice(t *testing.T) {
 	app.updateNoticeOpen.Set(false)
 	tt.Frame()
 
-	result <- &updatecheck.Release{Version: "0.0.0", URL: "https://example.com/release"}
+	result <- &mygo.Update{Version: "9.9.9"}
 	for i := 0; i < 20; i++ {
 		tt.Frame()
 	}
@@ -108,9 +97,9 @@ func TestStaleManualCheckDoesNotOpenNotice(t *testing.T) {
 }
 
 func TestManualCheckUpToDateShowsNotice(t *testing.T) {
-	app, tt := newTestAppWithFetch(t, func(context.Context) (*updatecheck.Release, error) {
-		return &updatecheck.Release{Version: "0.0.0", URL: "https://example.com/release"}, nil
-	})
+	app, tt, _ := newTestAppWithUpdates(t, func(context.Context) (*mygo.Update, error) {
+		return nil, nil
+	}, nil)
 	openAboutSettings(t, tt)
 
 	if err := tt.Click("检查更新"); err != nil {
@@ -136,9 +125,9 @@ func TestManualCheckUpToDateShowsNotice(t *testing.T) {
 }
 
 func TestManualCheckFailureShowsNotice(t *testing.T) {
-	app, tt := newTestAppWithFetch(t, func(context.Context) (*updatecheck.Release, error) {
+	app, tt, _ := newTestAppWithUpdates(t, func(context.Context) (*mygo.Update, error) {
 		return nil, errors.New("offline")
-	})
+	}, nil)
 	openAboutSettings(t, tt)
 
 	if err := tt.Click("检查更新"); err != nil {
@@ -150,12 +139,25 @@ func TestManualCheckFailureShowsNotice(t *testing.T) {
 	}
 }
 
+func TestManualCheckUpdatesDisabledShowsNotice(t *testing.T) {
+	app, tt, _ := newTestAppWithUpdates(t, func(context.Context) (*mygo.Update, error) {
+		return nil, mygo.ErrUpdatesDisabled
+	}, nil)
+	openAboutSettings(t, tt)
+
+	if err := tt.Click("检查更新"); err != nil {
+		t.Fatal(err)
+	}
+	waitForNotice(t, app, tt, "当前版本不支持自动更新")
+	if !app.settingsOpen.Peek() {
+		t.Fatal("settings dialog closed when updates are disabled")
+	}
+}
+
 func TestManualCheckNewVersionOpensUpdateDialog(t *testing.T) {
-	app, tt := newTestAppWithFetch(t, func(context.Context) (*updatecheck.Release, error) {
-		return &updatecheck.Release{
-			Version: "9.9.9", Notes: "新版说明", URL: "https://example.com/release",
-		}, nil
-	})
+	app, tt, _ := newTestAppWithUpdates(t, func(context.Context) (*mygo.Update, error) {
+		return &mygo.Update{Version: "9.9.9", Notes: "新版说明"}, nil
+	}, nil)
 	openAboutSettings(t, tt)
 
 	if err := tt.Click("检查更新"); err != nil {
@@ -191,21 +193,6 @@ func waitForDownloadState(t *testing.T, app *App, tt *ui.Tester, want string) {
 	t.Fatalf("download state = %q, want %q", app.downloadState.Peek(), want)
 }
 
-func currentPlatformRelease() *updatecheck.Release {
-	const version = "9.9.9"
-	name := "wirereq-" + version + ".dmg"
-	switch runtime.GOOS {
-	case "windows":
-		name = "wirereq-setup-" + version + "-amd64.exe"
-	case "linux":
-		name = "wirereq-" + version + "-linux-amd64.tar.gz"
-	}
-	return &updatecheck.Release{
-		Version: version,
-		Assets:  []updatecheck.Asset{{Name: name, URL: "https://example.com/installer"}},
-	}
-}
-
 func TestFormatDownloadProgress(t *testing.T) {
 	if got := formatBytes(1536); got != "1.5 KB" {
 		t.Errorf("formatBytes(1536) = %q", got)
@@ -218,17 +205,20 @@ func TestFormatDownloadProgress(t *testing.T) {
 	}
 }
 
-func TestUpdateDialogDownloadsMatchingAsset(t *testing.T) {
-	release := currentPlatformRelease()
-	app, tt := newTestAppWithUpdateDeps(t,
-		func(context.Context) (*updatecheck.Release, error) { return release, nil },
-		func(_ context.Context, asset *updatecheck.Asset, destDir string, progress func(int64, int64)) (string, error) {
+func TestUpdateDialogInstallsUpdateAndRelaunches(t *testing.T) {
+	update := &mygo.Update{Version: "9.9.9", Notes: "测试更新说明"}
+	app, tt, relaunched := newTestAppWithUpdates(t,
+		func(context.Context) (*mygo.Update, error) { return update, nil },
+		func(_ context.Context, up *mygo.Update, progress func(int64, int64)) error {
+			if up != update {
+				t.Errorf("installed update = %p, want %p", up, update)
+			}
 			progress(5, 10)
 			progress(10, 10)
-			return filepath.Join(destDir, asset.Name), nil
+			return nil
 		},
 	)
-	app.updateInfo.Set(release)
+	app.updateInfo.Set(update)
 	app.updateOpen.Set(true)
 	tt.Frame()
 
@@ -236,51 +226,28 @@ func TestUpdateDialogDownloadsMatchingAsset(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitForDownloadState(t, app, tt, downloadDone)
-	if app.downloadPath.Peek() == "" {
-		t.Error("download path is empty")
+	if got := app.downloadDetail.Peek(); got != "更新已安装，正在重启…" {
+		t.Errorf("update detail = %q", got)
 	}
-	if !tt.HasText("已下载到") || !tt.HasText("打开所在目录") {
-		t.Error("download result actions are missing")
-	}
-	if app.downloadDetail.Peek() != "测试安装已启动" {
-		t.Errorf("install detail = %q", app.downloadDetail.Peek())
-	}
-}
-
-func TestUpdateDialogDownloadAutoInstallsAndQuits(t *testing.T) {
-	release := currentPlatformRelease()
-	app, tt := newTestAppWithUpdateDeps(t,
-		func(context.Context) (*updatecheck.Release, error) { return release, nil },
-		func(_ context.Context, asset *updatecheck.Asset, destDir string, _ func(int64, int64)) (string, error) {
-			return filepath.Join(destDir, asset.Name), nil
-		},
-		func(string, string) (InstallResult, error) { return silentRestartResult(), nil },
-	)
-	quitCalled := false
-	app.quit = func() { quitCalled = true }
-	app.updateInfo.Set(release)
-	app.updateOpen.Set(true)
-	tt.Frame()
-
-	if err := tt.Click("更新"); err != nil {
-		t.Fatal(err)
-	}
-	waitForDownloadState(t, app, tt, downloadDone)
-	if !quitCalled {
-		t.Fatal("old process was not asked to quit after silent install was scheduled")
+	select {
+	case args := <-relaunched:
+		if len(args) != 1 || args[0] != "--updated" {
+			t.Errorf("relaunch args = %v, want [--updated]", args)
+		}
+	default:
+		t.Fatal("app was not relaunched after install")
 	}
 }
 
-func TestUpdateDialogInstallFailureKeepsManualActions(t *testing.T) {
-	release := currentPlatformRelease()
-	app, tt := newTestAppWithUpdateDeps(t,
-		func(context.Context) (*updatecheck.Release, error) { return release, nil },
-		func(_ context.Context, asset *updatecheck.Asset, destDir string, _ func(int64, int64)) (string, error) {
-			return filepath.Join(destDir, asset.Name), nil
+func TestUpdateDialogInstallFailureKeepsRetryAndReleaseLink(t *testing.T) {
+	update := &mygo.Update{Version: "9.9.9", Notes: "测试更新说明"}
+	app, tt, _ := newTestAppWithUpdates(t,
+		func(context.Context) (*mygo.Update, error) { return update, nil },
+		func(context.Context, *mygo.Update, func(int64, int64)) error {
+			return errors.New("network down")
 		},
-		func(string, string) (InstallResult, error) { return InstallResult{}, errors.New("installer blocked") },
 	)
-	app.updateInfo.Set(release)
+	app.updateInfo.Set(update)
 	app.updateOpen.Set(true)
 	tt.Frame()
 
@@ -288,38 +255,55 @@ func TestUpdateDialogInstallFailureKeepsManualActions(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitForDownloadState(t, app, tt, downloadErrorState)
-	if !tt.HasText("安装失败") || !tt.HasText("手动安装") || !tt.HasText("打开所在目录") {
-		t.Error("install failure actions are missing")
+	for _, want := range []string{"更新失败", "重试", "打开下载页面"} {
+		if !tt.HasText(want) {
+			t.Errorf("update failure actions missing %q", want)
+		}
+	}
+	if tt.HasText("打开所在目录") || tt.HasText("手动安装") {
+		t.Error("legacy installer actions should be removed")
 	}
 }
 
-func TestUpdateDialogDownloadFailureKeepsReleaseLink(t *testing.T) {
-	release := currentPlatformRelease()
-	app, tt := newTestAppWithUpdateDeps(t,
-		func(context.Context) (*updatecheck.Release, error) { return release, nil },
-		func(context.Context, *updatecheck.Asset, string, func(int64, int64)) (string, error) {
-			return "", errors.New("network down")
+func TestUpdateDialogCanCancelDownload(t *testing.T) {
+	update := &mygo.Update{Version: "9.9.9", Notes: "测试更新说明"}
+	started := make(chan struct{})
+	app, tt, relaunched := newTestAppWithUpdates(t,
+		func(context.Context) (*mygo.Update, error) { return update, nil },
+		func(ctx context.Context, _ *mygo.Update, _ func(int64, int64)) error {
+			close(started)
+			<-ctx.Done()
+			return ctx.Err()
 		},
 	)
-	app.updateInfo.Set(release)
+	app.updateInfo.Set(update)
 	app.updateOpen.Set(true)
 	tt.Frame()
 
 	if err := tt.Click("更新"); err != nil {
 		t.Fatal(err)
 	}
-	waitForDownloadState(t, app, tt, downloadErrorState)
-	if !tt.HasText("打开下载页面") {
-		t.Error("release page fallback is missing")
+	<-started
+	tt.Frame()
+	if err := tt.Click("取消下载"); err != nil {
+		t.Fatal(err)
+	}
+	waitForDownloadState(t, app, tt, downloadCancelled)
+	if !tt.HasText("已取消下载") {
+		t.Error("cancel message is missing")
+	}
+	select {
+	case args := <-relaunched:
+		t.Fatalf("cancelled update relaunched the app: %v", args)
+	default:
 	}
 }
 
 func TestUpdateDialogShowsRelease(t *testing.T) {
-	app, tt := newTestApp(t)
-	app.updateInfo.Set(&updatecheck.Release{
+	app, tt, _ := newTestAppWithUpdates(t, nil, nil)
+	app.updateInfo.Set(&mygo.Update{
 		Version: "9.9.9",
 		Notes:   "测试更新说明",
-		URL:     "https://example.com/release",
 	})
 	app.updateOpen.Set(true)
 	tt.Frame()

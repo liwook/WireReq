@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"net/http"
 	"slices"
 	"strconv"
 
@@ -17,7 +16,6 @@ import (
 	"github.com/liwook/WireReq/internal/logging"
 	"github.com/liwook/WireReq/internal/secrets"
 	"github.com/liwook/WireReq/internal/store"
-	"github.com/liwook/WireReq/internal/updatecheck"
 	"github.com/liwook/WireReq/internal/workspace"
 	"github.com/liwook/WireReq/internal/wsengine"
 )
@@ -46,19 +44,13 @@ type Options struct {
 	// Nil disables saving responses to files. It may block and is called off
 	// the UI thread.
 	SaveFile func(suggestedName string, data []byte) (string, error)
-	// FetchRelease fetches the latest GitHub release. Nil uses updatecheck.Fetch.
+	// CheckUpdate checks for a newer version. Nil uses mygo.Updater.Check.
 	// Tests inject a fake to avoid network access.
-	FetchRelease func(context.Context) (*updatecheck.Release, error)
-	// DownloadRelease downloads a release asset to destDir and returns the
-	// saved path. Nil uses updatecheck.Download with a dedicated HTTP client.
-	DownloadRelease func(context.Context, *updatecheck.Asset, string, func(done, total int64)) (string, error)
-	// InstallUpdate handles the downloaded installer for the current platform.
-	// Nil uses the platform-specific default behavior.
-	InstallUpdate func(path, assetName string) (InstallResult, error)
-	// Relaunch restarts the app after a silent install. Nil uses MyGo's Relaunch.
+	CheckUpdate func(context.Context) (*mygo.Update, error)
+	// InstallUpdate downloads and installs an update. Nil uses MyGo's Update.Install.
+	InstallUpdate func(context.Context, *mygo.Update, func(downloaded, total int64)) error
+	// Relaunch restarts the app after an update is installed. Nil uses MyGo's Relaunch.
 	Relaunch func(args ...string)
-	// Quit closes the app after a silent installer is scheduled. Nil uses mygo.App.Quit.
-	Quit func()
 	// WriteClipboard copies text for cURL exports. Nil uses MyGo's clipboard.
 	WriteClipboard func(text string) error
 }
@@ -71,11 +63,9 @@ type App struct {
 	wsClient              *wsengine.Client
 	secretStore           secrets.Store
 	saveFile              func(suggestedName string, data []byte) (string, error)
-	fetchRelease          func(context.Context) (*updatecheck.Release, error)
-	downloadRelease       func(context.Context, *updatecheck.Asset, string, func(done, total int64)) (string, error)
-	installUpdate         func(path, assetName string) (InstallResult, error)
+	checkUpdate           func(context.Context) (*mygo.Update, error)
+	installUpdate         func(context.Context, *mygo.Update, func(downloaded, total int64)) error
 	relaunch              func(args ...string)
-	quit                  func()
 	windowControls        WindowControls
 	windowMaximized       *ui.Signal[bool]
 	lastRelaunchArgs      []string
@@ -137,10 +127,9 @@ type App struct {
 	updateNoticeOpen     *ui.Signal[bool]
 	updateNoticeKey      *ui.Signal[string]
 	updateStatusToken    uint64
-	updateInfo           *ui.Signal[*updatecheck.Release]
+	updateInfo           *ui.Signal[*mygo.Update]
 	updateOpen           *ui.Signal[bool]
 	downloadState        *ui.Signal[string]
-	downloadPath         *ui.Signal[string]
 	downloadProgress     *ui.Signal[float32]
 	downloadDetail       *ui.Signal[string]
 	downloadError        *ui.Signal[string]
@@ -248,21 +237,15 @@ func New(opts Options) (*App, error) {
 	if logger == nil {
 		logger = logging.Discard()
 	}
-	fetchRelease := opts.FetchRelease
-	if fetchRelease == nil {
-		fetchRelease = func(ctx context.Context) (*updatecheck.Release, error) {
-			return updatecheck.Fetch(ctx, nil)
-		}
-	}
-	downloadRelease := opts.DownloadRelease
-	if downloadRelease == nil {
-		downloadRelease = func(ctx context.Context, asset *updatecheck.Asset, destDir string, onProgress func(done, total int64)) (string, error) {
-			return updatecheck.Download(ctx, &http.Client{}, asset, destDir, onProgress)
-		}
+	checkUpdate := opts.CheckUpdate
+	if checkUpdate == nil {
+		checkUpdate = mygo.Updater.Check
 	}
 	installUpdate := opts.InstallUpdate
 	if installUpdate == nil {
-		installUpdate = installDownloadedUpdate
+		installUpdate = func(ctx context.Context, update *mygo.Update, onProgress func(downloaded, total int64)) error {
+			return update.Install(ctx, onProgress)
+		}
 	}
 	writeClipboard := opts.WriteClipboard
 	if writeClipboard == nil {
@@ -282,11 +265,9 @@ func New(opts Options) (*App, error) {
 		wsClient:              wsengine.New(wsengine.Options{}),
 		secretStore:           secretStore,
 		saveFile:              opts.SaveFile,
-		fetchRelease:          fetchRelease,
-		downloadRelease:       downloadRelease,
+		checkUpdate:           checkUpdate,
 		installUpdate:         installUpdate,
 		relaunch:              opts.Relaunch,
-		quit:                  opts.Quit,
 		writeClipboard:        writeClipboard,
 		exportCollectionNames: make(map[string]string),
 		logger:                logger,
@@ -334,10 +315,9 @@ func New(opts Options) (*App, error) {
 		updateChecking:        ui.NewSignal(false),
 		updateNoticeOpen:      ui.NewSignal(false),
 		updateNoticeKey:       ui.NewSignal(""),
-		updateInfo:            ui.NewSignal[*updatecheck.Release](nil),
+		updateInfo:            ui.NewSignal[*mygo.Update](nil),
 		updateOpen:            ui.NewSignal(false),
 		downloadState:         ui.NewSignal("idle"),
-		downloadPath:          ui.NewSignal(""),
 		downloadProgress:      ui.NewSignal[float32](0),
 		downloadDetail:        ui.NewSignal(""),
 		downloadError:         ui.NewSignal(""),

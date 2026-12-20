@@ -4,23 +4,22 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/liwook/WireReq/internal/i18n"
-	"os"
-	"path/filepath"
-	"runtime"
 	"strings"
 	"time"
 
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/liwook/WireReq/internal/updatecheck"
+	"github.com/liwook/WireReq/internal/i18n"
 )
 
-const updateCheckDelay = 3 * time.Second
+const (
+	updateCheckDelay     = 3 * time.Second
+	updateReleaseBaseURL = "https://github.com/liwook/WireReq/releases/tag/v"
+)
 
-// installUpdateCheck checks GitHub once shortly after the window opens. The
-// network call runs off the UI thread; a failure is silent.
+// installUpdateCheck checks for updates once shortly after the window opens.
+// The network call runs off the UI thread; a failure is silent.
 func (a *App) installUpdateCheck() {
 	if strings.TrimSpace(mygo.App.Version()) == "" {
 		return
@@ -29,9 +28,10 @@ func (a *App) installUpdateCheck() {
 	ctx.After(updateCheckDelay, func() { a.checkForUpdate(ctx, false, true) })
 }
 
-// checkForUpdate fetches the latest release. A background check stays silent
-// unless a newer version exists. A manual check reports its result in a small
-// modal: up to date, failure, or the update dialog when a new version exists.
+// checkForUpdate asks MyGo's updater for a newer release. A background check
+// stays silent unless a newer version exists. A manual check reports its result
+// in a small modal: up to date, failure, or the update dialog when a new version
+// exists.
 func (a *App) checkForUpdate(ctx *ui.Context, manual, notify bool) {
 	var token uint64
 	if manual {
@@ -43,7 +43,7 @@ func (a *App) checkForUpdate(ctx *ui.Context, manual, notify bool) {
 		token = a.updateStatusToken
 	}
 	go func() {
-		release, err := a.fetchRelease(context.Background())
+		update, err := a.checkUpdate(context.Background())
 		ctx.Post(func() {
 			if manual && a.updateStatusToken != token {
 				return
@@ -54,18 +54,24 @@ func (a *App) checkForUpdate(ctx *ui.Context, manual, notify bool) {
 			if manual {
 				a.updateChecking.Set(false)
 			}
-			if err != nil || release == nil {
-				if manual {
-					a.updateNoticeKey.Set("检查更新失败，请稍后重试")
-					a.updateNoticeOpen.Set(true)
+			if err != nil {
+				if !manual {
+					return
 				}
+				if errors.Is(err, mygo.ErrUpdatesDisabled) {
+					a.updateNoticeKey.Set("当前版本不支持自动更新")
+				} else {
+					a.updateNoticeKey.Set("检查更新失败，请稍后重试")
+				}
+				a.updateNoticeOpen.Set(true)
 				return
 			}
-			if !updatecheck.Newer(mygo.App.Version(), release.Version) {
-				if manual {
-					a.updateNoticeKey.Set("WireReq 已是最新版本")
-					a.updateNoticeOpen.Set(true)
+			if update == nil {
+				if !manual {
+					return
 				}
+				a.updateNoticeKey.Set("WireReq 已是最新版本")
+				a.updateNoticeOpen.Set(true)
 				return
 			}
 			if manual {
@@ -73,14 +79,13 @@ func (a *App) checkForUpdate(ctx *ui.Context, manual, notify bool) {
 				a.updateNoticeOpen.Set(false)
 			}
 			a.downloadState.Set(downloadIdle)
-			a.downloadPath.Set("")
 			a.downloadError.Set("")
 			a.downloadProgress.Set(0)
 			a.downloadDetail.Set("")
-			a.updateInfo.Set(release)
+			a.updateInfo.Set(update)
 			a.updateOpen.Set(true)
 			if notify {
-				notifyUpdate(release.Version)
+				notifyUpdate(update.Version)
 			}
 		})
 	}()
@@ -96,6 +101,14 @@ func notifyUpdate(version string) {
 		Body:     i18n.S("点击查看更新说明并下载。"),
 	})
 	_ = n.Show()
+}
+
+func updateReleaseURL(version string) string {
+	version = strings.TrimPrefix(strings.TrimSpace(version), "v")
+	if version == "" {
+		return "https://github.com/liwook/WireReq/releases"
+	}
+	return updateReleaseBaseURL + version
 }
 
 var updateNoticeStyle = s.Of(s.Width(280), s.Align(s.Center), s.Gap(10))
@@ -171,51 +184,37 @@ func formatDownloadProgress(done, total int64) string {
 	return fmt.Sprintf("%s / %s（%.0f%%）", formatBytes(int(done)), formatBytes(int(total)), percent)
 }
 
-func downloadDestination(dataDir string) string {
-	home, err := os.UserHomeDir()
-	if err == nil {
-		dir := filepath.Join(home, "Downloads")
-		if info, statErr := os.Stat(dir); statErr == nil && info.IsDir() {
-			return dir
-		}
-	}
-	return dataDir
-}
-
-func (a *App) startDownload(ctx *ui.Context, release *updatecheck.Release) {
-	asset, err := updatecheck.PickAsset(release, runtime.GOOS, runtime.GOARCH)
-	if err != nil {
-		a.downloadError.Set(err.Error())
-		a.downloadState.Set(downloadErrorState)
+func (a *App) startDownload(ctx *ui.Context, update *mygo.Update) {
+	if update == nil {
 		return
 	}
-	a.downloadPath.Set("")
 	a.downloadError.Set("")
 	a.downloadProgress.Set(0)
-	a.downloadDetail.Set(formatDownloadProgress(0, asset.Size))
+	a.downloadDetail.Set(i18n.S("正在下载更新…"))
 	a.downloadState.Set(downloadDownloading)
-	assetSize := asset.Size
 
 	a.downloadToken++
 	token := a.downloadToken
-	downloadCtx, cancel := context.WithCancel(context.Background())
+	installCtx, cancel := context.WithCancel(context.Background())
 	a.downloadCancel = cancel
 	go func() {
-		path, err := a.downloadRelease(downloadCtx, asset, downloadDestination(a.store.Dir()), func(done, total int64) {
-			size := total
-			if size <= 0 {
-				size = assetSize
-			}
+		err := a.installUpdate(installCtx, update, func(done, total int64) {
 			progress := float32(0)
-			if size > 0 && done > 0 {
-				progress = float32(done) / float32(size)
-			}
-			detail := formatDownloadProgress(done, size)
-			ctx.Post(func() {
-				if a.downloadToken == token {
-					a.downloadProgress.Set(progress)
-					a.downloadDetail.Set(detail)
+			if total > 0 && done > 0 {
+				progress = float32(done) / float32(total)
+				if progress > 1 {
+					progress = 1
 				}
+			}
+			detail := formatDownloadProgress(done, total)
+			ctx.Post(func() {
+				if a.downloadToken != token {
+					return
+				}
+				if total > 0 {
+					a.downloadProgress.Set(progress)
+				}
+				a.downloadDetail.Set(detail)
 			})
 		})
 		ctx.Post(func() {
@@ -225,28 +224,16 @@ func (a *App) startDownload(ctx *ui.Context, release *updatecheck.Release) {
 			a.downloadCancel = nil
 			switch {
 			case err == nil:
-				a.downloadPath.Set(path)
 				a.downloadProgress.Set(1)
-				size := assetSize
-				if size <= 0 {
-					if info, statErr := os.Stat(path); statErr == nil {
-						size = info.Size()
-					}
-				}
-				a.downloadDetail.Set(i18n.S("已完成 ") + formatBytes(int(size)))
+				a.downloadDetail.Set(i18n.S("更新已安装，正在重启…"))
 				a.downloadState.Set(downloadDone)
-				result, installErr := a.installUpdate(path, filepath.Base(path))
-				if installErr != nil {
-					a.downloadError.Set(a.trs("安装失败：") + installErr.Error())
-					a.downloadState.Set(downloadErrorState)
-					return
-				}
-				a.applyInstallResult(result)
+				a.savePreferencesNow()
+				a.restartAfterUpdate()
 			case errors.Is(err, context.Canceled):
 				a.downloadError.Set(i18n.S("已取消下载"))
 				a.downloadState.Set(downloadCancelled)
 			default:
-				a.downloadError.Set(err.Error())
+				a.downloadError.Set(a.trs("更新失败：") + err.Error())
 				a.downloadState.Set(downloadErrorState)
 			}
 		})
@@ -259,19 +246,13 @@ func (a *App) cancelDownload() {
 	}
 }
 
-func (a *App) retryInstall() {
-	path := a.downloadPath.Peek()
-	if path == "" {
+func (a *App) restartAfterUpdate() {
+	a.lastRelaunchArgs = []string{"--updated"}
+	if a.relaunch != nil {
+		a.relaunch(a.lastRelaunchArgs...)
 		return
 	}
-	result, err := a.installUpdate(path, filepath.Base(path))
-	if err != nil {
-		a.downloadError.Set(a.trs("安装失败：") + err.Error())
-		return
-	}
-	a.downloadError.Set("")
-	a.applyInstallResult(result)
-	a.downloadState.Set(downloadDone)
+	mygo.App.Relaunch(a.lastRelaunchArgs...)
 }
 
 func (a *App) updateDialog() {
@@ -295,13 +276,12 @@ func (a *App) updateDialog() {
 				switch state {
 				case downloadDownloading:
 					ui.DynamicOn(a.downloadDetail.Get, func(detail string) {
-						ui.Text(i18n.S("正在下载… ") + detail).Style(paramsHintStyle)
+						ui.Text(detail).Style(paramsHintStyle)
 					})
 					ui.DynamicOn(a.downloadProgress.Get, func(progress float32) {
 						ui.ProgressBar(progress).Style(s.Width(s.Fill))
 					})
 				case downloadDone:
-					ui.Text(i18n.S("已下载到 ") + a.downloadPath.Peek()).Style(paramsHintStyle)
 					ui.DynamicOn(a.downloadDetail.Get, func(detail string) {
 						if strings.TrimSpace(detail) != "" {
 							ui.Text(detail).Style(paramsHintStyle)
@@ -320,9 +300,6 @@ func (a *App) updateDialog() {
 							OnClick(a.cancelDownload).
 							Style(responseLiveButtonStyle)
 					case downloadDone:
-						ui.Button(i18n.L("打开所在目录")).Label(i18n.S("打开下载目录")).
-							OnClick(func() { mygo.Shell.ShowItemInFolder(a.downloadPath.Get()) }).
-							Style(responseLiveButtonStyle)
 						ui.Button(i18n.L("关闭")).Label(i18n.S("关闭更新")).
 							OnClick(func() { a.updateOpen.Set(false) }).
 							Style(responseLiveButtonStyle)
@@ -331,16 +308,11 @@ func (a *App) updateDialog() {
 							OnClick(func() { a.updateOpen.Set(false) }).
 							Style(responseLiveButtonStyle)
 						if state == downloadErrorState {
-							if a.downloadPath.Peek() != "" {
-								ui.Button(i18n.L("打开所在目录")).Label(i18n.S("打开下载目录")).
-									OnClick(func() { mygo.Shell.ShowItemInFolder(a.downloadPath.Get()) }).
-									Style(responseLiveButtonStyle)
-								ui.Button(i18n.L("手动安装")).Label(i18n.S("手动安装")).
-									OnClick(a.retryInstall).
-									Style(responseLiveButtonStyle)
-							}
+							ui.Button(i18n.L("重试")).Label(i18n.S("重试")).
+								OnClick(func() { a.startDownload(ui.Current(), info) }).
+								Style(responseLiveButtonStyle)
 							ui.Button(i18n.L("打开下载页面")).Label(i18n.S("打开下载页面")).
-								OnClick(func() { ui.Current().OpenURL(info.URL) }).
+								OnClick(func() { ui.Current().OpenURL(updateReleaseURL(info.Version)) }).
 								Style(responseLiveButtonStyle)
 						}
 						ui.Button(i18n.L("更新")).Label(i18n.S("下载并安装更新")).
