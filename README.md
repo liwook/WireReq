@@ -36,7 +36,8 @@ The OpenAPI import dialog:
 - **OpenAPI import:** OpenAPI 3.0 and 3.1 JSON or YAML from a local file or HTTP(S) URL; each operation becomes an HTTP request with server-prefixed URLs, path/query/header parameters, and JSON request-body examples.
 - **Postman import:** Postman Collection v2.1 JSON from a local file or HTTP(S) URL, with automatic format detection and drag-and-drop. Folders, requests, query parameters, headers, body modes, auth inheritance, response examples, and collection variables are imported; variables create an environment, while scripts and unsupported fields are skipped with warnings.
 - **Workspace:** collections, request tabs, local autosave, and request history that keeps the newest 100 records with URLs reduced to scheme/host/path and without headers, bodies, authentication material, or resolved secret values.
-- **Appearance:** Simplified Chinese / English UI language and light / dark / follow-system theme, available from **Settings → Appearance** and applied immediately across restarts.
+- **Appearance:** Simplified Chinese / English UI language, light / dark / follow-system theme, background presets, accent colors, a 60%–140% font-size slider, compact/standard density, and remembered panel sizes in the settings center.
+- **General:** configurable request timeout, automatic redirects, no-cache headers, and close-window confirmation. Defaults preserve the current request behavior.
 - **Updates:** Windows silent installs restart the app automatically after the installer and the old process exit; manual installs on macOS, Linux, and non-`.exe` packages show a clear manual-start hint.
 - **Native UI** on Windows, macOS, and Linux.
 
