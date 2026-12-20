@@ -127,8 +127,19 @@ var (
 		s.Pressed(s.Background(s.Palette.SurfacePressed)),
 		s.Focused(s.Background(s.Palette.SurfaceHover)),
 	)
-	settingsGlyphStyle = s.Of(fontSize(16), s.LineHeight(1), s.TextColor(settingsIconColor))
-	newTabButtonStyle  = s.Of(
+	settingsGlyphStyle       = s.Of(fontSize(16), s.LineHeight(1), s.TextColor(settingsIconColor))
+	windowControlButtonStyle = s.Of(
+		s.Width(40), s.Height(32), s.Padding(0), s.NoShrink(true), s.Radius(0),
+		s.Background(s.Transparent), s.TextColor(s.Palette.TextMuted),
+		s.Hover(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)),
+		s.Focused(s.Background(s.Palette.SurfaceHover)),
+	)
+	windowCloseButtonStyle = s.Of(
+		windowControlButtonStyle,
+		s.Hover(s.Background(s.Palette.Danger), s.TextColor(s.Hex("#ffffff"))),
+		s.Focused(s.Background(s.Palette.Danger), s.TextColor(s.Hex("#ffffff"))),
+	)
+	newTabButtonStyle = s.Of(
 		s.Width(32), s.Height(32), s.Padding(0), s.NoShrink(true),
 		s.Background(s.Palette.Background),
 		s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(radiusSm),

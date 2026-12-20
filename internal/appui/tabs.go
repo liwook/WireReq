@@ -17,30 +17,64 @@ func (a *App) topBar() {
 }
 
 func (a *App) titleBar() {
-	bar := ui.Current().TitleBar()
-	ui.Row().DragWindow().Style(s.Dynamic(func() s.Attr {
-		b := bar.Get()
-		return s.Of(
-			s.Width(s.Fill), s.Height(max(b.Height, 32)),
-			s.Padding(0, b.Right, 0, b.Left),
-			s.Align(s.Center), s.Gap(10), s.Background(s.Palette.Background),
-		)
-	})).Children(func() {
-		ui.Row().Style(titleBarBrandRowStyle).Children(func() {
-			if a.titleIcon != nil {
-				ui.Image(a.titleIcon).Style(s.Width(18), s.Height(18), s.Radius(4))
-			} else {
-				ui.Box().Style(titleBarBrandMarkStyle).Children(func() {
-					ui.Text("W").Style(s.FontSize(11), s.FontWeight(s.Bold), s.TextColor(s.Palette.AccentText))
-				})
-			}
-			ui.Text("WireReq").Style(titleBarBrandNameStyle)
+	ui.Row().DragWindow().Style(
+		s.Width(s.Fill), s.Height(32), s.NoShrink(true), s.Align(s.Center),
+	).Children(func() {
+		ui.Row().Style(s.Dynamic(func() s.Attr {
+			return s.Of(
+				s.Width(a.sidebarWidth.Get()), s.Height(32), s.NoShrink(true), s.Align(s.Center),
+				s.Background(s.Palette.Surface),
+				s.BorderWidth(0, 1, 0, 0), s.BorderColor(s.Palette.Border),
+			)
+		})).Children(func() {
+			ui.Row().Style(titleBarBrandRowStyle).Children(func() {
+				if a.titleIcon != nil {
+					ui.Image(a.titleIcon).Style(s.Width(18), s.Height(18), s.Radius(4))
+				} else {
+					ui.Box().Style(titleBarBrandMarkStyle).Children(func() {
+						ui.Text("W").Style(s.FontSize(11), s.FontWeight(s.Bold), s.TextColor(s.Palette.AccentText))
+					})
+				}
+				ui.Text("WireReq").Style(titleBarBrandNameStyle)
+			})
 		})
-		ui.Spacer()
-		a.settingsButton()
-		ui.Box().Style(s.Width(1), s.Height(18), s.Background(s.Palette.Border))
+
+		ui.Row().Style(
+			s.Grow(1), s.MinWidth(0), s.Height(32), s.Align(s.Center), s.Background(s.Palette.Background),
+		).Children(func() {
+			ui.Spacer()
+			a.settingsButton()
+			ui.Box().Style(s.Width(1), s.Height(18), s.Background(s.Palette.Border))
+			a.windowButtons()
+		})
 	})
-	ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(s.Palette.Border))
+}
+
+func (a *App) windowButtons() {
+	ui.Row().Style(s.Height(32), s.Align(s.Center)).Children(func() {
+		a.windowButton(a.trs("最小化"), minimizeIcon, a.minimizeWindow, false)
+		ui.DynamicOn(a.windowMaximizedSignal().Get, func(maximized bool) {
+			icon := maximizeIcon
+			label := a.trs("最大化")
+			if maximized {
+				icon = restoreIcon
+				label = a.trs("还原")
+			}
+			a.windowButton(label, icon, a.toggleMaximizeWindow, false)
+		})
+		a.windowButton(a.trs("关闭窗口"), closeIcon, a.closeWindow, true)
+	})
+}
+
+func (a *App) windowButton(label string, icon *ui.SVG, action func(), danger bool) {
+	style := windowControlButtonStyle
+	if danger {
+		style = windowCloseButtonStyle
+	}
+	button := ui.Button("").Label(label).Tooltip(label).OnClick(action).Style(style)
+	button.Children(func() {
+		ui.Icon(icon).Style(s.Width(12), s.Height(12))
+	})
 }
 
 func (a *App) settingsButton() {

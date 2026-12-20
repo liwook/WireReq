@@ -87,15 +87,27 @@ func main() {
 			log.Fatal(err)
 		}
 		window = mygo.NewWindow(mygo.WindowOptions{
-			Title:          "WireReq",
-			Width:          1280,
-			Height:         800,
-			MinWidth:       1024,
-			MinHeight:      680,
-			StateKey:       "main-v2",
-			TitleBarStyle:  mygo.TitleBarHidden,
-			TitleBarHeight: 32,
-			Content:        ui.View(app.View),
+			Title:        "WireReq",
+			Width:        1280,
+			Height:       800,
+			MinWidth:     1024,
+			MinHeight:    680,
+			StateKey:     "main-v2",
+			Frameless:    true,
+			CornerRadius: 10,
+			Content:      ui.View(app.View),
+		})
+		app.SetWindowControls(appui.WindowControls{
+			Minimize:       window.Minimize,
+			ToggleMaximize: window.ToggleMaximize,
+			Close:          window.Close,
+			IsMaximized:    window.IsMaximized,
+			OnMaximize: func(fn func()) {
+				window.OnMaximize(fn)
+			},
+			OnUnmaximize: func(fn func()) {
+				window.OnUnmaximize(fn)
+			},
 		})
 		configureWindowClose(window, closeMode)
 	})

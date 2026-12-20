@@ -76,6 +76,8 @@ type App struct {
 	installUpdate         func(path, assetName string) (InstallResult, error)
 	relaunch              func(args ...string)
 	quit                  func()
+	windowControls        WindowControls
+	windowMaximized       *ui.Signal[bool]
 	lastRelaunchArgs      []string
 	writeClipboard        func(text string) error
 	exportResult          *export.Result
@@ -289,6 +291,7 @@ func New(opts Options) (*App, error) {
 		exportCollectionNames: make(map[string]string),
 		logger:                logger,
 		mode:                  ui.NewSignal(modeHTTP),
+		windowMaximized:       ui.NewSignal(false),
 		notice:                ui.NewSignal(""),
 		sidebarTab:            ui.NewSignal(sidebarCollections),
 		query:                 ui.NewSignal(""),
