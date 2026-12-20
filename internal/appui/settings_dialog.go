@@ -111,6 +111,19 @@ func (a *App) settingsRow(title, description string, control func()) {
 	settingsDivider()
 }
 
+func (a *App) settingsRowText(title, description string, control func()) {
+	ui.Row().Style(settingsRowStyle).Children(func() {
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(3)).Children(func() {
+			ui.Text(title).Style(settingsRowTitleStyle)
+			ui.Text(description).Style(settingsHintStyle)
+		})
+		if control != nil {
+			ui.Box().Style(settingsControlStyle).Children(control)
+		}
+	})
+	settingsDivider()
+}
+
 func (a *App) settingsSectionLabel(label string) {
 	ui.Text(a.tr(label)).Style(settingsSectionLabelStyle)
 }
@@ -206,11 +219,16 @@ func (a *App) settingsImportPage() {
 
 func (a *App) settingsAboutPage() {
 	ui.Column().Style(s.Width(s.Fill), s.MinWidth(0)).Children(func() {
-		a.settingsRow("关于 WireReq", "查看版本信息和检查更新。", func() {
-			ui.Button(a.tr("查看")).OnClick(func() {
-				a.clearUpdateStatus()
-				a.aboutOpen.Set(true)
-			}).Style(settingsCompactButtonStyle)
+		a.settingsRowText(a.trs("关于 WireReq"), a.versionLine(), func() {
+			ui.Button(func() string {
+				if a.updateChecking.Get() {
+					return a.trs("正在检查更新…")
+				}
+				return a.trs("检查更新")
+			}).Label(a.tr("检查更新")).
+				Disabled(func() bool { return a.updateChecking.Get() }).
+				OnClick(func() { a.checkForUpdate(ui.Current(), true, false) }).
+				Style(settingsCompactButtonStyle)
 		})
 	})
 }

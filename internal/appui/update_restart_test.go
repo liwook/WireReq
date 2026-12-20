@@ -14,20 +14,26 @@ func TestApplyInstallResultRelaunchesOnlyWhenRequired(t *testing.T) {
 	)
 
 	tests := []struct {
-		name    string
-		result  InstallResult
-		wantArg []string
+		name     string
+		result   InstallResult
+		wantArg  []string
+		wantQuit bool
 	}{
-		{"relaunch required", InstallResult{Outcome: InstallRelaunchRequired, DetailKey: "正在静默安装并自动重启…"}, []string{"--updated"}},
-		{"silent helper scheduled", silentRestartResult(), nil},
-		{"manual installer", manualInstallerResult(), nil},
-		{"manual folder", manualFolderResult(), nil},
+		{"relaunch required", InstallResult{Outcome: InstallRelaunchRequired, DetailKey: "正在静默安装并自动重启…"}, []string{"--updated"}, false},
+		{"silent helper scheduled", silentRestartResult(), nil, true},
+		{"manual installer", manualInstallerResult(), nil, false},
+		{"manual folder", manualFolderResult(), nil, false},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			app.lastRelaunchArgs = nil
+			quitCalled := false
+			app.quit = func() { quitCalled = true }
 			app.applyInstallResult(tt.result)
+			if quitCalled != tt.wantQuit {
+				t.Fatalf("quit called = %v, want %v", quitCalled, tt.wantQuit)
+			}
 			if tt.wantArg == nil {
 				if app.lastRelaunchArgs != nil {
 					t.Fatalf("unexpected relaunch: %v", app.lastRelaunchArgs)

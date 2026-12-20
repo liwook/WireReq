@@ -5,7 +5,6 @@ import (
 	"errors"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"testing"
 	"time"
 
@@ -35,6 +34,7 @@ func newTestAppWithUpdateDeps(t *testing.T, fetch func(context.Context) (*update
 		Relaunch: func(args ...string) {
 			relaunched <- args
 		},
+		Quit: func() {},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -45,153 +45,108 @@ func newTestAppWithUpdateDeps(t *testing.T, fetch func(context.Context) (*update
 	return app, tt
 }
 
-func waitForCheckStatus(t *testing.T, app *App, tt *ui.Tester, want string) {
+func openAboutSettings(t *testing.T, tt *ui.Tester) {
+	t.Helper()
+	if err := tt.Click("设置"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click("关于 WireReq"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+}
+
+func waitForNotice(t *testing.T, app *App, tt *ui.Tester, wantKey string) {
 	t.Helper()
 	for i := 0; i < 200; i++ {
 		tt.Frame()
-		if strings.Contains(app.updateCheckStatus.Peek(), want) {
+		if app.updateNoticeOpen.Peek() && app.updateNoticeKey.Peek() == wantKey {
 			return
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	t.Fatalf("check status = %q, want to contain %q", app.updateCheckStatus.Peek(), want)
+	t.Fatalf("notice open=%v key=%q, want %q", app.updateNoticeOpen.Peek(), app.updateNoticeKey.Peek(), wantKey)
 }
 
-func TestAboutDialogShowsVersionAndUpdateCheck(t *testing.T) {
+func TestAboutSettingsShowsVersionAndCheckButton(t *testing.T) {
 	app, tt := newTestApp(t)
-	if err := tt.Click("设置"); err != nil {
-		t.Fatal(err)
-	}
-	if err := tt.Click("关于 WireReq"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if err := tt.Click("查看"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if !app.aboutOpen.Peek() {
-		t.Fatal("about dialog did not open")
-	}
+	openAboutSettings(t, tt)
 	if !app.settingsOpen.Peek() {
-		t.Fatal("settings dialog closed when opening about")
+		t.Fatal("settings dialog closed")
 	}
-	for _, want := range []string{"WireReq", "版本", "检查更新"} {
+	for _, want := range []string{"关于 WireReq", app.versionLine(), "检查更新"} {
 		if !tt.HasText(want) {
-			t.Errorf("about dialog missing %q", want)
+			t.Errorf("about settings missing %q", want)
 		}
 	}
-	if err := tt.Click("关闭"); err != nil {
-		t.Fatal(err)
-	}
-	if app.aboutOpen.Peek() {
-		t.Fatal("about dialog did not close")
-	}
 }
 
-func TestAboutDialogClearsStatusOnOpen(t *testing.T) {
-	app, tt := newTestApp(t)
-	app.updateCheckStatus.Set("当前已是最新版本 v0.0.0")
-	if err := tt.Click("设置"); err != nil {
-		t.Fatal(err)
-	}
-	if err := tt.Click("关于 WireReq"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if err := tt.Click("查看"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if app.updateCheckStatus.Peek() != "" {
-		t.Fatalf("stale status = %q", app.updateCheckStatus.Peek())
-	}
-	if tt.HasText("当前已是最新版本") {
-		t.Error("stale status text is still rendered")
-	}
-}
-
-func TestUpdateStatusClearsAfterDelay(t *testing.T) {
-	app, tt := newTestAppWithFetch(t, func(context.Context) (*updatecheck.Release, error) {
-		return &updatecheck.Release{Version: "0.0.0", URL: "https://example.com/release"}, nil
-	})
-	app.aboutOpen.Set(true)
-	tt.Frame()
-
-	if err := tt.Click("检查更新"); err != nil {
-		t.Fatal(err)
-	}
-	waitForCheckStatus(t, app, tt, "当前已是最新版本")
-	for i := 0; i < 300; i++ {
-		tt.Frame()
-		if app.updateCheckStatus.Peek() == "" {
-			return
-		}
-	}
-	t.Fatalf("status did not clear: %q", app.updateCheckStatus.Peek())
-}
-
-func TestStaleManualCheckDoesNotRestoreStatus(t *testing.T) {
+func TestStaleManualCheckDoesNotOpenNotice(t *testing.T) {
 	called := make(chan struct{})
 	result := make(chan *updatecheck.Release)
 	app, tt := newTestAppWithFetch(t, func(context.Context) (*updatecheck.Release, error) {
 		close(called)
 		return <-result, nil
 	})
-	app.aboutOpen.Set(true)
-	tt.Frame()
+	openAboutSettings(t, tt)
 
 	if err := tt.Click("检查更新"); err != nil {
 		t.Fatal(err)
 	}
 	<-called
-	app.clearUpdateStatus()
-	app.aboutOpen.Set(false)
-	tt.Frame()
-	app.aboutOpen.Set(true)
+	app.updateStatusToken++
+	app.updateNoticeOpen.Set(false)
 	tt.Frame()
 
 	result <- &updatecheck.Release{Version: "0.0.0", URL: "https://example.com/release"}
 	for i := 0; i < 20; i++ {
 		tt.Frame()
 	}
-	if app.updateCheckStatus.Peek() != "" {
-		t.Fatalf("stale check restored status: %q", app.updateCheckStatus.Peek())
+	if app.updateNoticeOpen.Peek() {
+		t.Fatal("stale check opened the update notice")
 	}
 }
 
-func TestManualCheckUpToDateKeepsAboutDialogOpen(t *testing.T) {
+func TestManualCheckUpToDateShowsNotice(t *testing.T) {
 	app, tt := newTestAppWithFetch(t, func(context.Context) (*updatecheck.Release, error) {
 		return &updatecheck.Release{Version: "0.0.0", URL: "https://example.com/release"}, nil
 	})
-	app.aboutOpen.Set(true)
-	tt.Frame()
+	openAboutSettings(t, tt)
 
 	if err := tt.Click("检查更新"); err != nil {
 		t.Fatal(err)
 	}
-	waitForCheckStatus(t, app, tt, "当前已是最新版本")
-	if !app.aboutOpen.Peek() {
-		t.Fatal("about dialog closed when already up to date")
+	waitForNotice(t, app, tt, "WireReq 已是最新版本")
+	if !app.settingsOpen.Peek() {
+		t.Fatal("settings dialog closed when already up to date")
 	}
-	if !tt.HasText("当前已是最新版本 v0.0.0") {
-		t.Errorf("status text not rendered: %q", app.updateCheckStatus.Peek())
+	if !tt.HasText("WireReq 已是最新版本") || !tt.HasText("好") {
+		t.Error("update notice content is missing")
+	}
+	if err := tt.Click("好"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if app.updateNoticeOpen.Peek() {
+		t.Fatal("update notice did not close")
+	}
+	if !app.settingsOpen.Peek() {
+		t.Fatal("settings dialog closed after closing the update notice")
 	}
 }
 
-func TestManualCheckFailureKeepsAboutDialogOpen(t *testing.T) {
+func TestManualCheckFailureShowsNotice(t *testing.T) {
 	app, tt := newTestAppWithFetch(t, func(context.Context) (*updatecheck.Release, error) {
 		return nil, errors.New("offline")
 	})
-	app.aboutOpen.Set(true)
-	tt.Frame()
+	openAboutSettings(t, tt)
 
 	if err := tt.Click("检查更新"); err != nil {
 		t.Fatal(err)
 	}
-	waitForCheckStatus(t, app, tt, "检查失败")
-	if !app.aboutOpen.Peek() {
-		t.Fatal("about dialog closed when the check failed")
+	waitForNotice(t, app, tt, "检查更新失败，请稍后重试")
+	if !app.settingsOpen.Peek() {
+		t.Fatal("settings dialog closed when the check failed")
 	}
 }
 
@@ -201,8 +156,7 @@ func TestManualCheckNewVersionOpensUpdateDialog(t *testing.T) {
 			Version: "9.9.9", Notes: "新版说明", URL: "https://example.com/release",
 		}, nil
 	})
-	app.aboutOpen.Set(true)
-	tt.Frame()
+	openAboutSettings(t, tt)
 
 	if err := tt.Click("检查更新"); err != nil {
 		t.Fatal(err)
@@ -217,8 +171,11 @@ func TestManualCheckNewVersionOpensUpdateDialog(t *testing.T) {
 	if !app.updateOpen.Peek() {
 		t.Fatal("update dialog did not open")
 	}
-	if app.aboutOpen.Peek() {
-		t.Error("about dialog stayed open when a new version was found")
+	if !app.settingsOpen.Peek() {
+		t.Error("settings dialog closed when a new version was found")
+	}
+	if tt.HasText("WireReq 已是最新版本") {
+		t.Error("up-to-date notice shown for a new version")
 	}
 }
 
@@ -275,7 +232,7 @@ func TestUpdateDialogDownloadsMatchingAsset(t *testing.T) {
 	app.updateOpen.Set(true)
 	tt.Frame()
 
-	if err := tt.Click("下载"); err != nil {
+	if err := tt.Click("更新"); err != nil {
 		t.Fatal(err)
 	}
 	waitForDownloadState(t, app, tt, downloadDone)
@@ -287,6 +244,30 @@ func TestUpdateDialogDownloadsMatchingAsset(t *testing.T) {
 	}
 	if app.downloadDetail.Peek() != "测试安装已启动" {
 		t.Errorf("install detail = %q", app.downloadDetail.Peek())
+	}
+}
+
+func TestUpdateDialogDownloadAutoInstallsAndQuits(t *testing.T) {
+	release := currentPlatformRelease()
+	app, tt := newTestAppWithUpdateDeps(t,
+		func(context.Context) (*updatecheck.Release, error) { return release, nil },
+		func(_ context.Context, asset *updatecheck.Asset, destDir string, _ func(int64, int64)) (string, error) {
+			return filepath.Join(destDir, asset.Name), nil
+		},
+		func(string, string) (InstallResult, error) { return silentRestartResult(), nil },
+	)
+	quitCalled := false
+	app.quit = func() { quitCalled = true }
+	app.updateInfo.Set(release)
+	app.updateOpen.Set(true)
+	tt.Frame()
+
+	if err := tt.Click("更新"); err != nil {
+		t.Fatal(err)
+	}
+	waitForDownloadState(t, app, tt, downloadDone)
+	if !quitCalled {
+		t.Fatal("old process was not asked to quit after silent install was scheduled")
 	}
 }
 
@@ -303,7 +284,7 @@ func TestUpdateDialogInstallFailureKeepsManualActions(t *testing.T) {
 	app.updateOpen.Set(true)
 	tt.Frame()
 
-	if err := tt.Click("下载"); err != nil {
+	if err := tt.Click("更新"); err != nil {
 		t.Fatal(err)
 	}
 	waitForDownloadState(t, app, tt, downloadErrorState)
@@ -324,7 +305,7 @@ func TestUpdateDialogDownloadFailureKeepsReleaseLink(t *testing.T) {
 	app.updateOpen.Set(true)
 	tt.Frame()
 
-	if err := tt.Click("下载"); err != nil {
+	if err := tt.Click("更新"); err != nil {
 		t.Fatal(err)
 	}
 	waitForDownloadState(t, app, tt, downloadErrorState)

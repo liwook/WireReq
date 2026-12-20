@@ -17,10 +17,7 @@ import (
 	"github.com/liwook/WireReq/internal/updatecheck"
 )
 
-const (
-	updateCheckDelay   = 3 * time.Second
-	updateStatusEffect = 3 * time.Second
-)
+const updateCheckDelay = 3 * time.Second
 
 // installUpdateCheck checks GitHub once shortly after the window opens. The
 // network call runs off the UI thread; a failure is silent.
@@ -33,15 +30,15 @@ func (a *App) installUpdateCheck() {
 }
 
 // checkForUpdate fetches the latest release. A background check stays silent
-// unless a newer version exists. A manual check keeps the about dialog open
-// and reports checking, up-to-date, and failure states in it.
+// unless a newer version exists. A manual check reports its result in a small
+// modal: up to date, failure, or the update dialog when a new version exists.
 func (a *App) checkForUpdate(ctx *ui.Context, manual, notify bool) {
 	var token uint64
 	if manual {
 		a.updateStatusToken++
 		token = a.updateStatusToken
 		a.updateChecking.Set(true)
-		a.updateCheckStatus.Set(i18n.S("正在检查更新…"))
+		a.updateNoticeOpen.Set(false)
 	} else {
 		token = a.updateStatusToken
 	}
@@ -59,24 +56,21 @@ func (a *App) checkForUpdate(ctx *ui.Context, manual, notify bool) {
 			}
 			if err != nil || release == nil {
 				if manual {
-					a.updateCheckStatus.Set(i18n.S("检查失败，请稍后重试"))
-					a.clearUpdateStatusLater(ctx, token)
+					a.updateNoticeKey.Set("检查更新失败，请稍后重试")
+					a.updateNoticeOpen.Set(true)
 				}
 				return
 			}
 			if !updatecheck.Newer(mygo.App.Version(), release.Version) {
 				if manual {
-					a.updateCheckStatus.Set(i18n.S("当前已是最新版本 v") + strings.TrimPrefix(release.Version, "v"))
-					a.clearUpdateStatusLater(ctx, token)
+					a.updateNoticeKey.Set("WireReq 已是最新版本")
+					a.updateNoticeOpen.Set(true)
 				}
 				return
 			}
 			if manual {
 				a.updateStatusToken++
-				a.updateCheckStatus.Set("")
-			}
-			if a.aboutOpen.Peek() {
-				a.aboutOpen.Set(false)
+				a.updateNoticeOpen.Set(false)
 			}
 			a.downloadState.Set(downloadIdle)
 			a.downloadPath.Set("")
@@ -92,20 +86,6 @@ func (a *App) checkForUpdate(ctx *ui.Context, manual, notify bool) {
 	}()
 }
 
-func (a *App) clearUpdateStatusLater(ctx *ui.Context, token uint64) {
-	ctx.After(updateStatusEffect, func() {
-		if a.updateStatusToken == token {
-			a.updateCheckStatus.Set("")
-		}
-	})
-}
-
-func (a *App) clearUpdateStatus() {
-	a.updateStatusToken++
-	a.updateCheckStatus.Set("")
-	a.updateChecking.Set(false)
-}
-
 const updateNotificationID = "wirereq-update"
 
 func notifyUpdate(version string) {
@@ -118,41 +98,37 @@ func notifyUpdate(version string) {
 	_ = n.Show()
 }
 
-var (
-	aboutDialogStyle = s.Of(s.Width(440), s.Gap(10))
-	aboutBrandStyle  = s.Of(fontSize(20), s.FontWeight(s.Bold), s.TextColor(accentStrong))
-	aboutStatusStyle = s.Of(
-		s.Width(210), s.SingleLine(true), s.NoShrink(true),
-		fontSize(12), s.TextColor(s.Palette.TextMuted),
-	)
-)
+var updateNoticeStyle = s.Of(s.Width(280), s.Align(s.Center), s.Gap(8))
 
-// aboutDialog shows the app version and a manual update check. The startup
-// check is silent; a manual check reports its result here and leaves closing
-// the dialog to the user.
-func (a *App) aboutDialog() {
-	ui.Dialog(a.aboutOpen, func(_ ui.Element) {
-		ui.Column().Style(aboutDialogStyle).Children(func() {
-			ui.Text("WireReq").Style(aboutBrandStyle)
-			version := strings.TrimSpace(mygo.App.Version())
-			if version == "" {
-				version = i18n.S("开发版本")
-			}
-			ui.Text(i18n.S("版本 v") + version).Style(paramsHintStyle)
-			ui.Text(i18n.L("本地优先的 HTTP / WebSocket 桌面客户端。")).Style(paramsHintStyle)
-			ui.Row().Style(bodyToolbarStyle).Children(func() {
-				ui.DynamicOn(a.updateCheckStatus.Get, func(status string) {
-					ui.Text(status).Style(aboutStatusStyle)
+func (a *App) versionLine() string {
+	version := strings.TrimSpace(mygo.App.Version())
+	if version == "" {
+		return a.trs("开发版本")
+	}
+	return a.trs("版本 v") + version
+}
+
+func (a *App) updateNoticeDialog() {
+	ui.Dialog(a.updateNoticeOpen, func(_ ui.Element) {
+		ui.Column().Style(updateNoticeStyle).Children(func() {
+			if a.titleIcon != nil {
+				ui.Image(a.titleIcon).Style(s.Width(44), s.Height(44), s.Radius(10))
+			} else {
+				ui.Box().Style(
+					s.Width(44), s.Height(44), s.Radius(22),
+					s.Background(accentTint), s.Align(s.Center), s.Justify(s.Center),
+				).Children(func() {
+					ui.Text("W").Style(s.FontSize(18), s.FontWeight(s.Bold), s.TextColor(accentStrong))
 				})
-				ui.Spacer()
-				ui.Button(i18n.L("检查更新")).Label(i18n.S("检查更新")).
-					Disabled(func() bool { return a.updateChecking.Get() }).
-					OnClick(func() { a.checkForUpdate(ui.Current(), true, false) }).
-					Style(s.Height(28), s.Padding(4, 12), s.NoShrink(true))
-				ui.Button(i18n.L("关闭")).Label(i18n.S("关闭关于")).
-					OnClick(func() { a.aboutOpen.Set(false) }).
-					Style(responseLiveButtonStyle)
+			}
+			ui.Text("WireReq").Style(s.FontSize(18), s.FontWeight(s.Bold))
+			ui.Text(func() string { return a.versionLine() }).Style(paramsHintStyle)
+			ui.DynamicOn(a.updateNoticeKey.Get, func(key string) {
+				ui.Text(a.tr(key)).Style(paramsHintStyle)
 			})
+			ui.Button(a.tr("好")).Label(a.tr("好")).
+				OnClick(func() { a.updateNoticeOpen.Set(false) }).
+				Style(s.Width(150), s.Height(32))
 		})
 	})
 }
@@ -363,7 +339,7 @@ func (a *App) updateDialog() {
 								OnClick(func() { ui.Current().OpenURL(info.URL) }).
 								Style(responseLiveButtonStyle)
 						}
-						ui.Button(i18n.L("下载")).Label(i18n.S("下载安装包")).
+						ui.Button(i18n.L("更新")).Label(i18n.S("下载并安装更新")).
 							OnClick(func() { a.startDownload(ui.Current(), info) }).
 							Style(s.Height(28), s.Padding(4, 12), s.NoShrink(true))
 					}

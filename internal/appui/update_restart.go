@@ -40,8 +40,12 @@ func silentManualStartResult() InstallResult {
 
 func (a *App) applyInstallResult(result InstallResult) {
 	a.downloadDetail.Set(a.trs(result.DetailKey, result.DetailArgs...))
-	if result.Outcome == InstallRelaunchRequired {
+	switch result.Outcome {
+	case InstallRelaunchRequired:
 		a.restartAfterUpdate()
+	case InstallSilentRestartScheduled:
+		a.savePreferencesNow()
+		a.quitAfterUpdate()
 	}
 }
 
@@ -52,4 +56,12 @@ func (a *App) restartAfterUpdate() {
 		return
 	}
 	mygo.App.Relaunch(a.lastRelaunchArgs...)
+}
+
+func (a *App) quitAfterUpdate() {
+	if a.quit != nil {
+		a.quit()
+		return
+	}
+	mygo.App.Quit()
 }

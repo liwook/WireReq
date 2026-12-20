@@ -57,6 +57,8 @@ type Options struct {
 	InstallUpdate func(path, assetName string) (InstallResult, error)
 	// Relaunch restarts the app after a silent install. Nil uses MyGo's Relaunch.
 	Relaunch func(args ...string)
+	// Quit closes the app after a silent installer is scheduled. Nil uses mygo.App.Quit.
+	Quit func()
 	// WriteClipboard copies text for cURL exports. Nil uses MyGo's clipboard.
 	WriteClipboard func(text string) error
 }
@@ -73,6 +75,7 @@ type App struct {
 	downloadRelease       func(context.Context, *updatecheck.Asset, string, func(done, total int64)) (string, error)
 	installUpdate         func(path, assetName string) (InstallResult, error)
 	relaunch              func(args ...string)
+	quit                  func()
 	lastRelaunchArgs      []string
 	writeClipboard        func(text string) error
 	exportResult          *export.Result
@@ -128,9 +131,9 @@ type App struct {
 	exportError          *ui.Signal[string]
 	exportSummary        *ui.Signal[string]
 	shortcutsOpen        *ui.Signal[bool]
-	aboutOpen            *ui.Signal[bool]
 	updateChecking       *ui.Signal[bool]
-	updateCheckStatus    *ui.Signal[string]
+	updateNoticeOpen     *ui.Signal[bool]
+	updateNoticeKey      *ui.Signal[string]
 	updateStatusToken    uint64
 	updateInfo           *ui.Signal[*updatecheck.Release]
 	updateOpen           *ui.Signal[bool]
@@ -281,6 +284,7 @@ func New(opts Options) (*App, error) {
 		downloadRelease:       downloadRelease,
 		installUpdate:         installUpdate,
 		relaunch:              opts.Relaunch,
+		quit:                  opts.Quit,
 		writeClipboard:        writeClipboard,
 		exportCollectionNames: make(map[string]string),
 		logger:                logger,
@@ -324,9 +328,9 @@ func New(opts Options) (*App, error) {
 		exportError:           ui.NewSignal(""),
 		exportSummary:         ui.NewSignal(""),
 		shortcutsOpen:         ui.NewSignal(false),
-		aboutOpen:             ui.NewSignal(false),
 		updateChecking:        ui.NewSignal(false),
-		updateCheckStatus:     ui.NewSignal(""),
+		updateNoticeOpen:      ui.NewSignal(false),
+		updateNoticeKey:       ui.NewSignal(""),
 		updateInfo:            ui.NewSignal[*updatecheck.Release](nil),
 		updateOpen:            ui.NewSignal(false),
 		downloadState:         ui.NewSignal("idle"),
@@ -610,7 +614,7 @@ func (a *App) View() {
 	a.preferencesDialog()
 	a.settingsDialog()
 	a.shortcutsDialog()
-	a.aboutDialog()
+	a.updateNoticeDialog()
 	a.updateDialog()
 }
 
