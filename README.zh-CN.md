@@ -4,7 +4,7 @@
 
 WireReq 是一个用 Go 编写、基于 [MyGo](https://github.com/egoist/mygo) 原生界面的桌面 API 客户端，面向 HTTP 和 WebSocket 调试。目标是启动快、界面直接，并让请求数据留在本机。
 
-> **当前状态：v0.5.0 已发布。** HTTP、WebSocket 和 OpenAPI / Postman 导入已经端到端可用，并支持环境变量、鉴权、保存的响应变体、历史记录、快捷键和界面无障碍标签。响应支持原始流式展示、按类型自动格式化与图片自动预览，并提供 Hex 回退。v0.5.0 新增简体中文 / English 界面语言、浅色 / 深色 / 跟随系统主题，以及 Windows 静默更新后自动重启。Windows、macOS 和 Linux 安装包通过 [GitHub Releases](https://github.com/liwook/WireReq/releases) 发布。
+> **当前状态：v0.5.1 已发布。** HTTP、WebSocket 和 OpenAPI / Postman 导入已经端到端可用，并支持环境变量、鉴权、保存的响应变体、历史记录、快捷键和界面无障碍标签。响应支持原始流式展示、按类型自动格式化与图片自动预览，并提供 Hex 回退。v0.5.1 升级为统一设置中心，支持外观预设、6 个常用主色、60%–140% 字体缩放、紧凑 / 标准密度、面板宽度记忆、请求超时与重定向配置、无缓存头、关闭窗口行为和内嵌快捷键说明。Windows、macOS 和 Linux 安装包通过 [GitHub Releases](https://github.com/liwook/WireReq/releases) 发布。
 
 ## 界面预览
 
