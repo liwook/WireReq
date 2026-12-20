@@ -270,6 +270,7 @@ var en = map[string]string{
 	"搜索历史":                                  "Search history",
 	"搜索集合和请求":                               "Search collections and requests",
 	"搜索":                                    "Search",
+	"清除搜索":                                  "Clear search",
 	"新建 HTTP 请求 / WS 连接 / 集合":               "New HTTP request / WS connection / collection",
 	"历史":        "History",
 	"侧栏视图":      "Sidebar view",

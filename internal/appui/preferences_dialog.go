@@ -12,7 +12,7 @@ var (
 	preferencesDialogStyle     = s.Of(s.Width(520), s.Gap(12), s.Padding(4))
 	preferencesGroupStyle      = s.Of(s.Width(s.Fill), s.MinWidth(0), s.Padding(10, 12), s.Radius(10), s.Gap(8), s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border), s.BorderWidth(1))
 	preferencesGroupTitleStyle = s.Of(fontSize(14), s.FontWeight(s.Semibold))
-	preferencesHintStyle       = s.Of(fontSize(12), s.TextColor(s.Palette.TextMuted))
+	preferencesHintStyle       = s.Of(fontSize(12), s.TextColor(secondaryTextColor))
 	preferencesRadioStyle      = s.Of(s.Height(30), s.Padding(0, 4))
 )
 

@@ -11,10 +11,10 @@ import (
 
 var (
 	methodBadgeBase = s.Of(
-		s.Width(54), s.Height(20), s.Radius(4), s.Align(s.Center), s.Justify(s.Center),
+		s.Width(56), s.Height(22), s.Radius(radiusSm), s.Align(s.Center), s.Justify(s.Center),
 		s.NoShrink(true),
 	)
-	methodBadgeText = s.Of(fontSize(10.5), s.FontWeight(s.Semibold), s.SingleLine(true))
+	methodBadgeText = s.Of(fontSize(11), s.FontWeight(s.Semibold), s.SingleLine(true))
 	statusBadgeBase = s.Of(
 		s.Height(20), s.Padding(0, 6), s.Radius(4), s.Align(s.Center), s.Justify(s.Center),
 		s.NoShrink(true),

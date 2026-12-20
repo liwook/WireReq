@@ -21,6 +21,11 @@ func (a *App) sidebar() {
 				}).
 				Label(i18n.S("搜索")).
 				Style(searchStyle, s.Grow(1), s.MinWidth(0))
+			ui.Show(func() bool { return strings.TrimSpace(a.query.Get()) != "" }, func() {
+				ui.Button("×").Label(i18n.S("清除搜索")).Tooltip(i18n.S("清除搜索")).
+					OnClick(func() { a.query.Set("") }).
+					Style(sidebarClearButtonStyle)
+			})
 			ui.Button("+").Label(i18n.S("新建")).
 				Tooltip(shortcutTooltip(i18n.S("新建 HTTP 请求 / WS 连接 / 集合"), ui.Cmd, ui.KeyN)).
 				Style(sidebarNewButtonStyle).
@@ -94,7 +99,7 @@ func (a *App) collectionTree() {
 					ui.Text(func() string {
 						_ = a.treeRev.Get()
 						return fmt.Sprintf("%d", countRequests(n))
-					}).Style(fontSize(11), s.TextColor(s.Palette.TextMuted))
+					}).Style(fontSize(11), s.FontWeight(s.Semibold), s.TextColor(secondaryTextColor))
 				})
 			})
 			row.ContextMenu(func(m *ui.Menu) { a.treeContextMenu(n, m) })
