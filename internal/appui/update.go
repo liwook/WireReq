@@ -98,7 +98,7 @@ func notifyUpdate(version string) {
 	_ = n.Show()
 }
 
-var updateNoticeStyle = s.Of(s.Width(280), s.Align(s.Center), s.Gap(8))
+var updateNoticeStyle = s.Of(s.Width(280), s.Align(s.Center), s.Gap(10))
 
 func (a *App) versionLine() string {
 	version := strings.TrimSpace(mygo.App.Version())
@@ -109,13 +109,17 @@ func (a *App) versionLine() string {
 }
 
 func (a *App) updateNoticeDialog() {
-	ui.Dialog(a.updateNoticeOpen, func(_ ui.Element) {
+	ui.Dialog(a.updateNoticeOpen, func(panel ui.Element) {
+		panel.Style(
+			s.Width(320), s.MaxWidth(320), s.MinHeight(280),
+			s.Padding(26, 22), s.Align(s.Center), s.Justify(s.Center), s.Gap(12),
+		)
 		ui.Column().Style(updateNoticeStyle).Children(func() {
 			if a.titleIcon != nil {
-				ui.Image(a.titleIcon).Style(s.Width(44), s.Height(44), s.Radius(10))
+				ui.Image(a.titleIcon).Style(s.Width(46), s.Height(46), s.Radius(10))
 			} else {
 				ui.Box().Style(
-					s.Width(44), s.Height(44), s.Radius(22),
+					s.Width(46), s.Height(46), s.Radius(23),
 					s.Background(accentTint), s.Align(s.Center), s.Justify(s.Center),
 				).Children(func() {
 					ui.Text("W").Style(s.FontSize(18), s.FontWeight(s.Bold), s.TextColor(accentStrong))
@@ -128,7 +132,7 @@ func (a *App) updateNoticeDialog() {
 			})
 			ui.Button(a.tr("好")).Label(a.tr("好")).
 				OnClick(func() { a.updateNoticeOpen.Set(false) }).
-				Style(s.Width(150), s.Height(32))
+				Style(s.Width(160), s.Height(34))
 		})
 	})
 }
