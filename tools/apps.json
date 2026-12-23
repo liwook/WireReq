@@ -1,19 +1,19 @@
 [
   {
     "name": "WireReq",
-    "exe": "D:\\WireReq\\WireReq.exe",
+    "exe": "C:\\Path\\To\\WireReq.exe",
     "kill": ["WireReq.exe"],
     "webview2": false
   },
   {
     "name": "Yaak",
-    "exe": "D:\\Yaak\\yaak-app-client.exe",
+    "exe": "C:\\Path\\To\\yaak-app-client.exe",
     "kill": ["yaak-app-client.exe"],
     "webview2": true
   },
   {
     "name": "ApiArk",
-    "exe": "D:\\ApiArk\\apiark.exe",
+    "exe": "C:\\Path\\To\\apiark.exe",
     "kill": ["apiark.exe"],
     "webview2": true
   }
