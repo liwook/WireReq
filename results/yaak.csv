@@ -1,0 +1,12 @@
+name,mode,run,warmup,t_window_ms,t_first_content_ms,t_full_ms,wait_ms,settle_ms,ref_diff,client_size,title
+Yaak,cold,1,True,4039.4,4406.2,4440.1,400.7,33.8,3.09,1389x479,个人项目 (Global Variables)
+Yaak,cold,2,False,3745.0,3745.0,4181.5,436.4,436.4,3.09,1389x479,个人项目 (Global Variables)
+Yaak,cold,3,False,3904.0,4291.0,4324.5,420.5,33.5,3.09,1389x479,个人项目 (Global Variables)
+Yaak,cold,4,False,3771.3,4146.7,4180.1,408.8,33.4,3.09,1389x479,个人项目 (Global Variables)
+Yaak,cold,5,False,4272.2,4675.9,4734.3,462.1,58.4,3.09,1389x479,个人项目 (Global Variables)
+Yaak,cold,6,False,3903.8,4301.1,4358.5,454.7,57.4,3.09,1389x479,个人项目 (Global Variables)
+Yaak,cold,7,False,3765.7,4151.8,4211.0,445.3,59.2,3.09,1389x479,个人项目 (Global Variables)
+Yaak,cold,8,False,4064.0,4064.0,4501.7,437.6,437.6,3.09,1389x479,个人项目 (Global Variables)
+Yaak,cold,9,False,3841.3,4258.4,4291.9,450.6,33.5,3.09,1389x479,个人项目 (Global Variables)
+Yaak,cold,10,False,3738.8,4139.5,4173.3,434.5,33.9,3.09,1389x479,个人项目 (Global Variables)
+Yaak,cold,11,False,3663.6,4052.6,4086.2,422.6,33.7,3.09,1389x479,个人项目 (Global Variables)
