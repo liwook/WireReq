@@ -8,19 +8,19 @@ WireReq is a native desktop API client for HTTP and WebSocket, written in Go and
 
 ## Startup speed at a glance
 
-Measured with the same collection imported into all three apps :
+Measured with the same collection imported into all three apps:
 
-| App | Stack | `T_window` P50 | `T_full` P50 / P95 | `wait` P50 |
-| --- | --- | --- | --- | --- |
-| **WireReq** | Go + MyGo (Native UI, no WebView2) | **145.6 ms** | ![403.4 / 442.1 ms](https://img.shields.io/badge/403.4%20%2F%20442.1%20ms-2da44e?style=flat-square) | **257.9 ms** |
-| Yaak | Tauri + Rust + React (WebView2) | 616.0 ms | ![884.8 / 896.3 ms](https://img.shields.io/badge/884.8%20%2F%20896.3%20ms-8c959f?style=flat-square) | 268.9 ms |
-| ApiArk | Tauri v2 (WebView2) | 44.2 ms | ![859.5 / 871.4 ms](https://img.shields.io/badge/859.5%20%2F%20871.4%20ms-8c959f?style=flat-square) | 815.5 ms |
+| App | Version | Stack | `T_window` P50 | `T_full` P50 / P95 | `wait` P50 |
+| --- | --- | --- | --- | --- | --- |
+| **WireReq** | 0.5.5 | Go + MyGo (Native UI, no WebView2) | **145.6 ms** | ![403.4 / 442.1 ms](https://img.shields.io/badge/403.4%20%2F%20442.1%20ms-2da44e?style=flat-square) | **257.9 ms** |
+| Yaak | 2026.9.1 | Tauri + Rust + React (WebView2) | 616.0 ms | ![884.8 / 896.3 ms](https://img.shields.io/badge/884.8%20%2F%20896.3%20ms-8c959f?style=flat-square) | 268.9 ms |
+| ApiArk | 0.4.6 | Tauri v2 (WebView2) | 44.2 ms | ![859.5 / 871.4 ms](https://img.shields.io/badge/859.5%20%2F%20871.4%20ms-8c959f?style=flat-square) | 815.5 ms |
 
 Metric meanings: `T_window` = launch to the first visible main window; `T_full` (primary) = launch to the fully displayed main UI (including any blank phase); `wait = T_full − T_window` = the wait after the window appears (blank phase plus detection lag). P50 / P95 are the median and 95th percentile over 10 runs (with 10 samples, P95 equals the maximum).
 
-Test environment: Windows 11 Pro 26H2 / AMD Ryzen 5 5600 / 16 GB RAM / AMD Radeon RX 6750 GRE 10GB / WebView2 151.0.4129.59, 2560×1440 (virtual display drivers present).
+Test environment: Windows 11 Pro 26H2 / AMD Ryzen 5 5600 / 16 GB RAM / WebView2 151.0.4129.59, 2560×1440 (virtual display drivers present).
 
-ApiArk shows the window fastest but stays blank for ~781 ms; on `T_full`, WireReq is ~2.1× faster, and its `wait` is almost entirely detection lag. The control group (WebView2 left warm) differs by <1%. See the [benchmark methodology (Chinese)](docs/benchmark.md) for metric definitions, judging rules, known limitations, and reproduction commands.
+ApiArk shows the window fastest but stays blank for ~781 ms; on `T_full`, WireReq is ~2.1× faster with no blank phase — its 257.9 ms `wait` is the time from the first visible frame until the UI is fully settled and matches the reference (including ≤33 ms frame quantization and resets from the 3-frame stability / foreground check). The control group (WebView2 left warm) differs by <1%. See the [benchmark methodology (Chinese)](docs/benchmark.md) for metric definitions, judging rules, known limitations, and reproduction commands.
 
 ## Preview
 

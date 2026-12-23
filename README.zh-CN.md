@@ -10,17 +10,17 @@ WireReq 是一个用 Go 编写、基于 [MyGo](https://github.com/egoist/mygo) �
 
 三款导入同一份集合后交错实测：
 
-| 应用 | 架构 | `T_window` P50 | `T_full` P50 / P95 | `wait` P50 |
-| --- | --- | --- | --- | --- |
-| **WireReq** | Go + MyGo（Native UI，无 WebView2） | **145.6 ms** | ![403.4 / 442.1 ms](https://img.shields.io/badge/403.4%20%2F%20442.1%20ms-2da44e?style=flat-square) | **257.9 ms** |
-| Yaak | Tauri + Rust + React（WebView2） | 616.0 ms | ![884.8 / 896.3 ms](https://img.shields.io/badge/884.8%20%2F%20896.3%20ms-8c959f?style=flat-square) | 268.9 ms |
-| ApiArk | Tauri v2（WebView2） | 44.2 ms | ![859.5 / 871.4 ms](https://img.shields.io/badge/859.5%20%2F%20871.4%20ms-8c959f?style=flat-square) | 815.5 ms |
+| 应用 | 版本 | 架构 | `T_window` P50 | `T_full` P50 / P95 | `wait` P50 |
+| --- | --- | --- | --- | --- | --- |
+| **WireReq** | 0.5.5 | Go + MyGo（Native UI，无 WebView2） | **145.6 ms** | ![403.4 / 442.1 ms](https://img.shields.io/badge/403.4%20%2F%20442.1%20ms-2da44e?style=flat-square) | **257.9 ms** |
+| Yaak | 2026.9.1 | Tauri + Rust + React（WebView2） | 616.0 ms | ![884.8 / 896.3 ms](https://img.shields.io/badge/884.8%20%2F%20896.3%20ms-8c959f?style=flat-square) | 268.9 ms |
+| ApiArk | 0.4.6 | Tauri v2（WebView2） | 44.2 ms | ![859.5 / 871.4 ms](https://img.shields.io/badge/859.5%20%2F%20871.4%20ms-8c959f?style=flat-square) | 815.5 ms |
 
 指标含义：`T_window` = 启动到出现可见主窗口；`T_full`（主指标）= 启动到主界面完整显示（含白屏）；`wait = T_full − T_window` = 窗口弹出后的等待（含白屏与判定滞后）。P50 / P95 为 10 次测量的中位数 / 第 95 百分位（10 次样本下 P95 即最大值）。
 
-测试环境：Windows 11 专业版 26H2 / AMD Ryzen 5 5600 / 16 GB RAM / AMD Radeon RX 6750 GRE 10GB / WebView2 151.0.4129.59，2560×1440（含虚拟显示驱动）。
+测试环境：Windows 11 专业版 26H2 / AMD Ryzen 5 5600 / 16 GB RAM / WebView2 151.0.4129.59，2560×1440（含虚拟显示驱动）。
 
-ApiArk 窗口弹出最快但白屏约 781 ms；`T_full` 口径下 WireReq 快约 2.1 倍，其 `wait` 几乎全是判定滞后而非白屏。对照组（WebView2 热运行时）差异 <1%。判定方法、已知限制与复现命令见 [启动速度测试详情](docs/benchmark.md)。
+ApiArk 窗口弹出最快但白屏约 781 ms；`T_full` 口径下 WireReq 快约 2.1 倍，且无白屏——其 `wait` 257.9 ms 是窗口出现后到界面完全稳定并通过参考比对的等待（含 30 fps 帧量化 ≤33 ms，以及 3 帧稳定/前台校验失败时的重置滞后）。对照组（WebView2 热运行时）差异 <1%。判定方法、已知限制与复现命令见 [启动速度测试详情](docs/benchmark.md)。
 
 ## 界面预览
 
