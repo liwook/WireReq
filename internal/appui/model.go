@@ -2,12 +2,13 @@ package appui
 
 import (
 	"context"
-	"github.com/liwook/WireReq/internal/i18n"
 	"net/http"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/liwook/WireReq/internal/i18n"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
@@ -436,9 +437,10 @@ func (v *responseVariant) setFormattedEditor(body, kind string, ok bool) {
 
 func newFormattedEditor(body, kind string) *editor.State {
 	buf := editor.NewBuffer(body)
-	if kind == "json" {
+	switch kind {
+	case "json":
 		buf.SetLanguage(editor.LanguageNamed("JSON"))
-	} else if kind == "html" {
+	case "html":
 		buf.SetLanguage(editor.LanguageNamed("HTML"))
 	}
 	return &editor.State{Buffer: buf, Font: editor.Font{Size: editorFontSize()}, ReadOnly: true, SoftWrap: true, Label: i18n.S("响应正文"), NoActiveLine: true}
