@@ -1,7 +1,7 @@
 {
   "name": "WireReq",
   "identifier": "io.github.liwook.wirereq",
-  "version": "0.5.4",
+  "version": "0.5.5",
   "out": "build",
   "updates": {
     "publicKey": "oIyld163jV/4oCA0EVRh9A/964nkxHIbxfPF1FialIA=",
