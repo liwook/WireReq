@@ -4,7 +4,7 @@
 
 WireReq is a native desktop API client for HTTP and WebSocket, written in Go and built with [MyGo](https://github.com/egoist/mygo). It is meant to start quickly, stay out of the way, and keep request data on the local machine.
 
-> **Status: v0.5.4 released.** HTTP, WebSocket, and OpenAPI / Postman import work end to end, with environments, authentication, saved response variants, history, keyboard shortcuts, and accessible control labels. Responses stream raw chunks, format on demand, and preview images with a Hex fallback. v0.5.4 switches self-updates to MyGo's official signed updater, which replaces app files in place and relaunches automatically, while keeping the existing Chinese update UI. Windows, macOS, and Linux packages are published through [GitHub Releases](https://github.com/liwook/WireReq/releases).
+> **Status: v0.5.5 released.** HTTP, WebSocket, and OpenAPI / Postman import work end to end, with environments, authentication, saved response variants, history, keyboard shortcuts, and accessible control labels. Responses stream raw chunks, format on demand, and preview images with a Hex fallback. Self-updates use MyGo's official signed updater, which replaces app files in place and relaunches automatically, while keeping the existing Chinese update UI. v0.5.5 fixes misordered placeholders in English Postman import warnings. Windows, macOS, and Linux packages are published through [GitHub Releases](https://github.com/liwook/WireReq/releases).
 
 ## Preview
 
