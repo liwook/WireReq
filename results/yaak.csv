@@ -1,12 +1,12 @@
 name,mode,run,warmup,t_window_ms,t_first_content_ms,t_full_ms,wait_ms,settle_ms,ref_diff,client_size,title
-Yaak,cold,1,True,4039.4,4406.2,4440.1,400.7,33.8,3.09,1389x479,个人项目 (Global Variables)
-Yaak,cold,2,False,3745.0,3745.0,4181.5,436.4,436.4,3.09,1389x479,个人项目 (Global Variables)
-Yaak,cold,3,False,3904.0,4291.0,4324.5,420.5,33.5,3.09,1389x479,个人项目 (Global Variables)
-Yaak,cold,4,False,3771.3,4146.7,4180.1,408.8,33.4,3.09,1389x479,个人项目 (Global Variables)
-Yaak,cold,5,False,4272.2,4675.9,4734.3,462.1,58.4,3.09,1389x479,个人项目 (Global Variables)
-Yaak,cold,6,False,3903.8,4301.1,4358.5,454.7,57.4,3.09,1389x479,个人项目 (Global Variables)
-Yaak,cold,7,False,3765.7,4151.8,4211.0,445.3,59.2,3.09,1389x479,个人项目 (Global Variables)
-Yaak,cold,8,False,4064.0,4064.0,4501.7,437.6,437.6,3.09,1389x479,个人项目 (Global Variables)
-Yaak,cold,9,False,3841.3,4258.4,4291.9,450.6,33.5,3.09,1389x479,个人项目 (Global Variables)
-Yaak,cold,10,False,3738.8,4139.5,4173.3,434.5,33.9,3.09,1389x479,个人项目 (Global Variables)
-Yaak,cold,11,False,3663.6,4052.6,4086.2,422.6,33.7,3.09,1389x479,个人项目 (Global Variables)
+Yaak,cold,1,True,650.4,650.4,918.9,268.5,268.5,0.17,1375x750,main (Global Variables) › 更新商家信息
+Yaak,cold,2,False,616.4,616.4,884.6,268.2,268.2,0.17,1375x750,main (Global Variables) › 更新商家信息
+Yaak,cold,3,False,617.2,617.2,886.8,269.6,269.6,0.17,1375x750,main (Global Variables) › 更新商家信息
+Yaak,cold,4,False,615.8,615.8,884.9,269.1,269.1,0.17,1375x750,main (Global Variables) › 更新商家信息
+Yaak,cold,5,False,615.9,615.9,884.5,268.6,268.6,0.17,1375x750,main (Global Variables) › 更新商家信息
+Yaak,cold,6,False,585.5,585.5,888.5,303.1,303.1,0.17,1375x750,main (Global Variables) › 更新商家信息
+Yaak,cold,7,False,617.0,617.0,870.7,253.7,253.7,0.17,1375x750,main (Global Variables) › 更新商家信息
+Yaak,cold,8,False,581.7,581.7,896.3,314.7,314.7,0.17,1375x750,main (Global Variables) › 更新商家信息
+Yaak,cold,9,False,616.0,616.0,868.5,252.4,252.4,0.17,1375x750,main (Global Variables) › 更新商家信息
+Yaak,cold,10,False,582.4,582.4,859.6,277.2,277.2,0.17,1375x750,main (Global Variables) › 更新商家信息
+Yaak,cold,11,False,616.6,616.6,885.0,268.4,268.4,0.17,1375x750,main (Global Variables) › 更新商家信息

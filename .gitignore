@@ -8,3 +8,4 @@
 mygo_windows_*.syso
 /coverage.out
 /docs/brand/out/
+/results/evidence/

@@ -6,6 +6,22 @@ WireReq is a native desktop API client for HTTP and WebSocket, written in Go and
 
 > **Status: v0.5.5 released.** HTTP, WebSocket, and OpenAPI / Postman import work end to end, with environments, authentication, saved response variants, history, keyboard shortcuts, and accessible control labels. Responses stream raw chunks, format on demand, and preview images with a Hex fallback. Self-updates use MyGo's official signed updater, which replaces app files in place and relaunches automatically, while keeping the existing Chinese update UI. v0.5.5 fixes misordered placeholders in English Postman import warnings. Windows, macOS, and Linux packages are published through [GitHub Releases](https://github.com/liwook/WireReq/releases).
 
+## Startup speed at a glance
+
+Measured with the same collection imported into all three apps :
+
+| App | Stack | `T_window` P50 | `T_full` P50 / P95 | `wait` P50 |
+| --- | --- | --- | --- | --- |
+| **WireReq** | Go + MyGo (Native UI, no WebView2) | **145.6 ms** | ![403.4 / 442.1 ms](https://img.shields.io/badge/403.4%20%2F%20442.1%20ms-2da44e?style=flat-square) | **257.9 ms** |
+| Yaak | Tauri + Rust + React (WebView2) | 616.0 ms | ![884.8 / 896.3 ms](https://img.shields.io/badge/884.8%20%2F%20896.3%20ms-8c959f?style=flat-square) | 268.9 ms |
+| ApiArk | Tauri v2 (WebView2) | 44.2 ms | ![859.5 / 871.4 ms](https://img.shields.io/badge/859.5%20%2F%20871.4%20ms-8c959f?style=flat-square) | 815.5 ms |
+
+Metric meanings: `T_window` = launch to the first visible main window; `T_full` (primary) = launch to the fully displayed main UI (including any blank phase); `wait = T_full − T_window` = the wait after the window appears (blank phase plus detection lag). P50 / P95 are the median and 95th percentile over 10 runs (with 10 samples, P95 equals the maximum).
+
+Test environment: Windows 11 Pro 26H2 / AMD Ryzen 5 5600 / 16 GB RAM / AMD Radeon RX 6750 GRE 10GB / WebView2 151.0.4129.59, 2560×1440 (virtual display drivers present).
+
+ApiArk shows the window fastest but stays blank for ~781 ms; on `T_full`, WireReq is ~2.1× faster, and its `wait` is almost entirely detection lag. The control group (WebView2 left warm) differs by <1%. See the [benchmark methodology (Chinese)](docs/benchmark.md) for metric definitions, judging rules, known limitations, and reproduction commands.
+
 ## Preview
 
 
@@ -25,81 +41,6 @@ The WebSocket workspace:
 The OpenAPI import dialog:
 
 ![WireReq OpenAPI import](docs/screenshots/m4-import.png)
-
-## Startup speed benchmark (vs Yaak / ApiArk)
-
-WireReq aims to be ready as soon as it opens. The primary metric is therefore **the fully displayed main UI**, not process creation or the first window frame. The start point is uniformly "process launch" (excluding OS double-click overhead), all three apps use the same judging logic, and each is compared against **its own** fully-loaded reference — so the method is framework-independent.
-
-| Metric | Definition |
-| --- | --- |
-| `T_window` | Launch to the first visible main window (reference only; may still be a white screen or blank content) |
-| `T_first_content` | First non-white, structured frame after the last blank frame (end of the white screen) |
-| `T_full` (primary) | Launch to the moment the main UI is **fully drawn, with no splash/blank/loading indicator, matching a calibrated "fully loaded" reference screenshot and visually stable** — the entire white-screen phase is included |
-| `wait` | `T_full - T_window`, wait after the window appears until the UI is complete (including blank / loading and detection lag) |
-| `settle` | `T_full - T_first_content`, margin from first content to full stability (including inherent detection lag) |
-
-> `T_interactive` (first responsive interaction) is not implemented yet; it is only a future extension.
-
-**How it is judged:**
-
-1. Calibrate: `bench_startup.py --calibrate` waits automatically until a **non-blank, stable UI** appears, then settles 2 more seconds before saving the 160×100 grayscale client area as `tools/references/<name>.png` and the client size as `<name>.size` (so long white screens never get calibrated against the blank frame).
-2. Measure: grab the client area at ~30 fps, downscale to 160×100 grayscale, and require **all** of the following on a qualifying frame:
-   - Not blank: grayscale stddev ≥ 3 (rejects solid white / solid color);
-   - Matches reference: full-image mean diff ≤ 18/255 and central 50% diff ≤ 12/255 (so a centered spinner is not diluted by the average);
-   - Structurally complete: edge density ≥ 60% of the reference's (rejects "white background + small logo" splash screens, whose variance and color diff can both be low);
-   - Stable: frame-to-frame diff < 1/255.
-   `T_full` requires **3 consecutive qualifying frames** and uses the actual timestamp of the first of those frames (not "frame count ÷ fps"). The script keeps the target window topmost, activates it, and checks that it is the foreground window; a failed foreground check resets the stability counter, making it conservative for apps with dialogs or focus contention. Pass `--evidence` to save the `T_full`-frame screenshot (off by default). Thresholds can be tuned with `--ref-tol`, `--center-tol`, and `--edge-ratio`.
-
-**Conditions and known limitations:**
-
-- Same machine, OS version, High-performance power plan, resolution, and DPI scaling; enable Focus Assist / Do Not Disturb; run on AC power. If an app shows its own centered dialog or startup notice, use `--evidence` for manual review.
-- **Data size is not equalized**: measurements use each app's own current workspace data (see "Data" below). This is the largest confounder — WireReq's startup loading (workspace read, credential-store access, signal construction) grows roughly linearly with collection size, so it is the most sensitive to this variable. For strict attribution, import the same collection into all three apps before measuring.
-- Window size follows each app's remembered size, not forced to a common value (see "Client" below); each app is calibrated and measured at the same size, references are normalized to 160×100, and the CSV records the actual size.
-- Go offline or block update domains to remove startup auto-update noise (WireReq's background update check does not block the UI).
-- **Cold start**: terminate all processes of the app under test (including tray helpers and child processes) and wait ≥5 s (`--cold-settle`, default 5). Yaak and ApiArk use Tauri with the system WebView2 on Windows; the primary run also terminates all `msedgewebview2.exe` (`--kill-webview2`, worst case; affects other WebView2 apps; use a dedicated test machine) to clear the shared runtime cache, with a control group without that flag. WireReq uses MyGo's Native UI (drawn in Go on the GPU, no WebView2), so this step does not apply to it.
-- **Warm start**: quit the app normally and relaunch immediately; `wait_for_exit` times out with an abort rather than letting a single-instance lock turn "waking an existing window" into a warm-start measurement.
-- Suite mode (`--suite`) rotates the order in the config each round to offset disk-cache effects, with 1 discarded warm-up plus 10 measured runs per app.
-- Report P50, P95, and min/max in milliseconds to one decimal, and keep the raw CSV. **With 10 samples P95 equals the maximum, so it is not a robust percentile**; raise `--rounds` to 31+ for a reliable P95. Medians are not additive, so `wait` P50 usually differs from `T_full` P50 minus `T_window` P50. WireReq's `wait` is mostly inherent detection lag (30 fps quantization + 3-frame stability + foreground check), not a white screen — see `T_first_content` and `settle`. Do not substitute vendor claims such as "< 2 s" for measurements.
-
-**Run (Windows, Python 3.9+, all through the single `tools/bench_startup.py`):**
-
-```sh
-python -m pip install mss pillow   # install into the same interpreter that runs the script
-
-# 1) Edit tools/apps.json with the exe / kill for each app on your machine (webview2 marks WebView2 apps)
-
-# 2) Calibrate once per app
-python tools/bench_startup.py --name WireReq --exe "C:\Path\To\WireReq.exe" --kill WireReq.exe --calibrate
-python tools/bench_startup.py --name Yaak    --exe "C:\Path\To\Yaak.exe"    --kill Yaak.exe    --calibrate
-python tools/bench_startup.py --name ApiArk  --exe "C:\Path\To\ApiArk.exe"  --kill ApiArk.exe  --calibrate
-
-# 3) Interleaved measurement (1 warm-up + 10 runs; suite clears WebView2 by default)
-python tools/bench_startup.py --suite tools/apps.json --rounds 10 --warmup 1 --out-dir results
-
-# 4) Control group: keep WebView2 warm (closer to a typical user machine)
-python tools/bench_startup.py --suite tools/apps.json --rounds 10 --warmup 1 --no-kill-webview2 --out-dir results/control
-
-# 5) Warm start / single app: --mode warm; add --evidence for manual screenshot review
-python tools/bench_startup.py --name WireReq --exe "C:\Path\To\WireReq.exe" --kill WireReq.exe --mode warm --runs 10
-```
-
-Results go to `results/<name>.csv` (and `results/control/`), with `T_window` / `T_first_content` / `T_full` / `wait` / `settle` / `ref_diff` / `client_size` columns; with `--evidence`, the `T_full`-frame screenshot is saved to `results/evidence/<name>/`.
-
-**Measured results (2026-12-23, interleaved 1 warm-up + 10 runs, each app with its own current workspace data):**
-
-Environment: Windows 11 Pro 22631 / Intel i3-10105 / 16 GB RAM / WebView2 159.0.4402.78 (used only by Yaak / ApiArk). Client sizes: WireReq 1287×792, Yaak 1389×479, ApiArk 1280×800. Data: WireReq `workspace.json` ~772 KB; Yaak `db.sqlite` ~725 KB (plus ~4 MB WAL); ApiArk no open collection.
-
-Primary (cold start; WebView2 runtime cleared each round for Yaak / ApiArk):
-
-| App | Version | Stack | `T_window` P50 | `T_first_content` P50 | `T_full` P50 / P95 | `wait` P50 | `settle` P50 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| WireReq | 0.5.5 | Go + MyGo (Native UI, no WebView2) | 1051 ms | 1051 ms | **1332 / 1488 ms** | 276 ms | 276 ms |
-| Yaak | 2026.9.1 | Tauri + Rust + React (WebView2) | 3806 ms | 4149 ms | **4251 / 4734 ms** | 437 ms | 46 ms |
-| ApiArk | 0.4.6 | Tauri v2 (WebView2) | 849 ms | 4161 ms | **4326 / 4694 ms** | 3486 ms | 174 ms |
-
-Control group (WebView2 left warm): WireReq `T_full` P50 = 1359 ms, Yaak = 4228 ms, ApiArk = 4321 ms (10 runs each, see `results/control/`), close to the primary run — WebView2 runtime cold vs. warm has little effect on this machine.
-
-Key takeaway: ApiArk shows the window fastest (849 ms) but stays blank for `T_first_content - T_window ≈ 3312 ms` before content appears, reaching full UI at ~4.33 s (the white screen shown above); Yaak is slow before its window even appears (~3.81 s); WireReq starts no WebView2, has `T_first_content = T_window` (no white screen), and its 276 ms `wait` is almost entirely detection lag. **Reporting only `T_window` would wrongly conclude ApiArk is fastest; `T_full` is what the user experiences.** Raw CSVs are in `results/*.csv`; results vary with hardware, data size, and system load — re-run the steps above to reproduce.
 
 ## What works
 

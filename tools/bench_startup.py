@@ -41,6 +41,7 @@ except Exception:
 user32 = ctypes.windll.user32
 WNDENUMPROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 user32.EnumWindows.argtypes = [WNDENUMPROC, wintypes.LPARAM]
+user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
 user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
 user32.IsWindowVisible.argtypes = [wintypes.HWND]
 user32.GetClientRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
@@ -69,6 +70,24 @@ def focus_window(hwnd):
     user32.SetWindowPos(hwnd, ctypes.c_void_p(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0040)
     user32.SwitchToThisWindow(hwnd, True)
     user32.SetForegroundWindow(hwnd)
+
+
+def ensure_on_screen(hwnd, monitor):
+    """Shift an off-screen window into the virtual desktop without resizing; return (dx, dy)."""
+    wrect = wintypes.RECT()
+    if not user32.GetWindowRect(hwnd, ctypes.byref(wrect)):
+        return 0, 0
+    left, top = monitor["left"], monitor["top"]
+    right, bottom = left + monitor["width"], top + monitor["height"]
+    dx = max(0, left - wrect.left) - max(0, wrect.right - right)
+    dy = max(0, top - wrect.top) - max(0, wrect.bottom - bottom)
+    if dx or dy:
+        # SWP_NOSIZE | SWP_NOZORDER | SWP_SHOWWINDOW
+        user32.SetWindowPos(
+            hwnd, ctypes.c_void_p(0), wrect.left + dx, wrect.top + dy, 0, 0,
+            0x0001 | 0x0004 | 0x0040,
+        )
+    return dx, dy
 
 
 def find_window(pid, title_hint):
@@ -186,10 +205,19 @@ def launch_and_measure(args, reference, ref_edge, cal_size):
                     prev, stable_times, stable_first_full = None, [], None
                     time.sleep(max(0.0, interval - (time.perf_counter() - frame_start)))
                     continue
+                if not client_size:
+                    dx, dy = ensure_on_screen(hwnd, monitor)
+                    rect = (rect[0] + dx, rect[1] + dy, rect[2] + dx, rect[3] + dy)
                 small, full = grab_client(sct, monitor, rect)
                 if small is not None:
                     if not client_size:
                         client_size = f"{full.width}x{full.height}"
+                        if cal_size and (full.width, full.height) != cal_size:
+                            sys.exit(
+                                f"[{args.name}] client {full.width}x{full.height} "
+                                f"!= calibrated {cal_size[0]}x{cal_size[1]}; "
+                                "aborting run. Recalibrate at this size."
+                            )
                     stddev = ImageStat.Stat(small).stddev[0]
                     blank_ok = stddev >= args.blank_stddev
                     density = edge_density(small)
@@ -256,6 +284,7 @@ def calibrate(args):
         prev = None
         stable = []
         ready = None
+        moved = False
         deadline = time.perf_counter() + args.timeout
         while time.perf_counter() < deadline:
             frame_start = time.perf_counter()
@@ -263,6 +292,10 @@ def calibrate(args):
             if info:
                 hwnd, title, rect = info
                 focus_window(hwnd)
+                if not moved:
+                    dx, dy = ensure_on_screen(hwnd, monitor)
+                    rect = (rect[0] + dx, rect[1] + dy, rect[2] + dx, rect[3] + dy)
+                    moved = True
                 small, full = grab_client(sct, monitor, rect)
                 if small is not None:
                     stddev = ImageStat.Stat(small).stddev[0]
@@ -286,7 +319,9 @@ def calibrate(args):
         info = find_window(proc.pid, args.title)
         if info is None:
             sys.exit("Calibration failed: main window disappeared after loading.")
-        _, title, rect = info
+        hwnd, title, rect = info
+        dx, dy = ensure_on_screen(hwnd, monitor)
+        rect = (rect[0] + dx, rect[1] + dy, rect[2] + dx, rect[3] + dy)
         small, full = grab_client(sct, monitor, rect)
         if full is None:
             sys.exit("Calibration failed: client area is not visible on screen.")
@@ -359,7 +394,7 @@ def app_args(args, app):
         blank_stddev=args.blank_stddev,
         timeout=args.timeout,
         evidence=args.evidence,
-        evidence_dir=args.out_dir / "evidence",
+        evidence_dir=args.out_dir / "evidence" / app["name"].lower(),
         mode=args.mode,
     )
     ns.kill_webview2 = args.kill_webview2 and app.get("webview2", False)
