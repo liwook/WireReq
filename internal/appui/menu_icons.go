@@ -15,6 +15,7 @@ const (
 	minimizeSVG   = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg>`
 	maximizeSVG   = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="1"/></svg>`
 	restoreSVG    = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="8" y="5" width="11" height="11" rx="1"/><path d="M5 8v10a1 1 0 0 0 1 1h10"/></svg>`
+	terminalSVG   = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m6 9 3 3-3 3M12 15h6"/></svg>`
 )
 
 var (
@@ -28,6 +29,11 @@ var (
 	minimizeIcon       = ui.MustParseSVG([]byte(minimizeSVG))
 	maximizeIcon       = ui.MustParseSVG([]byte(maximizeSVG))
 	restoreIcon        = ui.MustParseSVG([]byte(restoreSVG))
+	appearanceIcon     = ui.MustParseSVG([]byte(appearanceSVG))
+	keyboardIcon       = ui.MustParseSVG([]byte(keyboardSVG))
+	importIcon         = ui.MustParseSVG([]byte(importSVG))
+	infoIcon           = ui.MustParseSVG([]byte(infoSVG))
+	terminalIcon       = ui.MustParseSVG([]byte(terminalSVG))
 )
 
 func mustMenuIcon(doc string) *mygo.MenuIcon {

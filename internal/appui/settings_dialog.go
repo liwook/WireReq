@@ -17,7 +17,7 @@ const (
 type settingsNavItem struct {
 	key   string
 	label string
-	glyph string
+	icon  *ui.SVG
 }
 
 type settingsNavGroup struct {
@@ -27,15 +27,15 @@ type settingsNavGroup struct {
 
 var settingsNavGroups = []settingsNavGroup{
 	{"界面", []settingsNavItem{
-		{settingsPageAppearance, "外观", "◐"},
-		{settingsPageGeneral, "通用", "⚙"},
+		{settingsPageAppearance, "外观", appearanceIcon},
+		{settingsPageGeneral, "通用", gearIcon},
 	}},
 	{"工具", []settingsNavItem{
-		{settingsPageShortcuts, "快捷键说明", "⌨"},
-		{settingsPageImport, "导入集合", "↓"},
+		{settingsPageShortcuts, "快捷键说明", keyboardIcon},
+		{settingsPageImport, "导入集合", importIcon},
 	}},
 	{"应用", []settingsNavItem{
-		{settingsPageAbout, "关于 WireReq", "i"},
+		{settingsPageAbout, "关于 WireReq", infoIcon},
 	}},
 }
 
@@ -49,6 +49,7 @@ var (
 	settingsCardStyle          = s.Of(s.Width(s.Fill), s.MinWidth(0), s.Padding(12, 14), s.Radius(10), s.Gap(10), s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border), s.BorderWidth(1))
 	settingsGroupStyle         = s.Of(s.FontSize(11), s.FontWeight(s.Semibold), s.TextColor(secondaryTextColor), s.Padding(8, 4, 2, 4))
 	settingsNavButtonStyle     = s.Of(s.Width(s.Fill), s.MinWidth(0), s.Height(34), s.Radius(8), s.Padding(0, 10), s.Justify(s.Start))
+	settingsNavIconStyle       = s.Of(s.Width(16), s.Height(16), s.NoShrink(true))
 	settingsPageHeaderStyle    = s.Of(s.Width(s.Fill), s.Height(58), s.Align(s.Center), s.Gap(12))
 	settingsSectionLabelStyle  = s.Of(s.FontSize(13), s.FontWeight(s.Semibold), s.Padding(16, 0, 6, 0))
 	settingsRowStyle           = s.Of(s.Width(s.Fill), s.MinWidth(0), s.Align(s.Center), s.Gap(16), s.Padding(12, 0))
@@ -149,7 +150,7 @@ func (a *App) settingsDialog() {
 							})).
 							Children(func() {
 								ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
-									ui.Text(item.glyph).Style(s.Width(18), s.NoShrink(true))
+									ui.Icon(item.icon).Style(settingsNavIconStyle)
 									ui.Text(locales.BySource(item.label))
 								})
 							})
