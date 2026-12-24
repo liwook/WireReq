@@ -70,7 +70,9 @@ WireReq.exe schema <id>           # variables and credential names it needs
 WireReq.exe send <id> --env-var TOKEN=...   # send an HTTP request
 ```
 
-Common flags: `--data-dir <dir>`, `--env <name>`, `--env-var NAME=VALUE` (repeatable), `--timeout 10s`. The system credential store is never read; secrets come only from explicit `--env-var`. In PowerShell, redirect stdout (e.g. `.\WireReq.exe list | Out-String`); see [docs/agent-cli.md](docs/agent-cli.md) for details.
+Open **Settings → Tools → Agent integration** to see the exact executable path and copy or save a ready-to-paste agent rule snippet (the full guide is embedded in the executable, no separate docs file needed). `WireReq.exe help` returns the guide and usage details as single-line JSON.
+
+Common flags: `--data-dir <dir>`, `--env <name>`, `--env-var NAME=VALUE` (repeatable), `--timeout 10s`. The system credential store is never read; secrets come only from explicit `--env-var`. Output is single-line UTF-8 JSON; in Windows PowerShell 5.1 run `[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)` before redirecting stdout (e.g. `.\WireReq.exe list | Out-String`) to avoid mojibake. PowerShell 7, macOS and Linux need no setup. See [docs/agent-cli.md](docs/agent-cli.md) for details.
 
 ## Development
 
