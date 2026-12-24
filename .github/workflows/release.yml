@@ -12,8 +12,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  gate:
+    name: CI gate
+    uses: ./.github/workflows/ci.yml
+
   draft-release:
     name: Create Draft Release
+    needs: gate
     runs-on: ubuntu-latest
     env:
       GH_REPO: ${{ github.repository }}
@@ -45,7 +50,7 @@ jobs:
 
   build:
     name: Package (${{ matrix.platform }})
-    needs: draft-release
+    needs: [draft-release, gate]
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -93,7 +98,7 @@ jobs:
 
   release:
     name: Publish GitHub Release
-    needs: build
+    needs: [build, gate]
     runs-on: ubuntu-latest
     env:
       GH_REPO: ${{ github.repository }}
