@@ -4,7 +4,7 @@
 
 WireReq 是一个用 Go 编写、基于 [MyGo](https://github.com/egoist/mygo) 原生界面的桌面 API 客户端，面向 HTTP 和 WebSocket 调试。目标是启动快、界面直接，并让请求数据留在本机。
 
-> **当前状态：v0.6.1 已发布。** HTTP、WebSocket 和 OpenAPI / Postman 导入已经端到端可用，并支持环境变量、鉴权、保存的响应变体、历史记录、快捷键和界面无障碍标签。响应支持原始流式展示、按类型自动格式化与图片自动预览，并提供 Hex 回退。自动更新使用 MyGo 官方签名更新器，在应用目录内替换文件并自动重启，同时保留现有中文更新界面。v0.6.0 新增面向 AI agent 的 headless CLI，并将界面文案迁移到 MyGo catalog；v0.6.1 修复更新完成后未自动重启应用的问题。Windows、macOS 和 Linux 安装包通过 [GitHub Releases](https://github.com/liwook/WireReq/releases) 发布。
+> **当前状态：v0.6.2 已发布。** HTTP、WebSocket 和 OpenAPI / Postman 导入已经端到端可用，并支持环境变量、鉴权、保存的响应变体、历史记录、快捷键和界面无障碍标签。响应支持原始流式展示、按类型自动格式化与图片自动预览，并提供 Hex 回退。自动更新使用 MyGo 官方签名更新器，在应用目录内替换文件并自动重启，同时保留现有中文更新界面。v0.6.0 新增面向 AI agent 的 headless CLI，并将界面文案迁移到 MyGo catalog；v0.6.1 修复更新完成后未自动重启应用的问题；v0.6.2 内嵌 agent 说明并新增 `help` 子命令与「Agent 集成」设置页，统一设置导航图标。Windows、macOS 和 Linux 安装包通过 [GitHub Releases](https://github.com/liwook/WireReq/releases) 发布。
 
 ## 启动速度速览
 
