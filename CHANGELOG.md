@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.6.0
+
+### 新功能
+
+- 新增 headless CLI，供外部 AI agent 发现并调用桌面端已调通的请求：无参启动 GUI，带 `list`、`get`、`schema`、`send` 子命令时以单行 JSON 输出，不需要先启动 GUI 或保持窗口常驻。
+- `get` 对凭据字面量脱敏，仅保留 `{{变量}}` 模板与 `secretRef`；`schema` 列出所需变量与 `--env-var` 凭据名；`send` 复用环境变量插值与 `httpengine.DoStream`，不读取系统凭据库，密钥只通过显式 `--env-var` 注入。
+- 公共选项：`--data-dir <dir>`、`--env <name>`、`--env-var NAME=VALUE`（可重复）、`--timeout <duration>`。单个可执行文件同时承担 GUI 与 CLI。
+
+### 优化
+
+- 将 `{{变量}}` 插值下沉为无 MyGo 依赖的纯函数包 `internal/resolve`，界面层只保留变量收集与中文错误包装。
+- 用户可见文案迁移到 MyGo catalog（489 条中英文案），语言切换改由 MyGo 原生 locale 机制驱动，移除自研翻译词表。
+
+### 兼容性
+
+- 工作区文件格式与 GUI 行为不变，无需迁移；不启动 GUI 即可直接调用 CLI，读取同一份 `workspace.json`。
+- `send` 当前支持 HTTP 请求；WebSocket 请求会返回明确错误。
+- Windows 下 `WireReq.exe` 仍是 GUI 子系统程序：在 PowerShell 中手动调用时需重定向 stdout（例如 `.\WireReq.exe list | Out-String`）；Bash、Python `subprocess` 与 MCP stdio 等通过管道捕获 stdout 的调用方无需额外处理。
+
+### 文档
+
+- 新增 `docs/agent-cli.md`，说明 agent 如何定位执行文件、凭据注入约定与 PowerShell 用法；中英文 README 同步补充 headless CLI 章节。
+
 ## 0.5.5
 
 ### 修复
