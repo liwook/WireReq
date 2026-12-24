@@ -3,6 +3,9 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -10,34 +13,64 @@ import (
 	"github.com/liwook/WireReq/internal/workspace"
 )
 
-func newTestWorkspace(t *testing.T) string {
+const (
+	testTokenValue = "super-secret-env-value"
+	testBearer     = "bearer-secret-value"
+	testLiteral    = "literal-auth-secret"
+)
+
+func newTestWorkspace(t *testing.T, server *httptest.Server) string {
 	t.Helper()
 	dir := t.TempDir()
+	host := strings.TrimPrefix(server.URL, "http://")
 	ws := workspace.Workspace{
 		SchemaVersion: workspace.SchemaVersion,
 		Nodes: []workspace.Node{{
 			ID: "col-1", Kind: workspace.NodeCollection, Name: "默认集合",
 			Children: []workspace.Node{{
 				ID: "folder-1", Kind: workspace.NodeFolder, Name: "订单",
-				Children: []workspace.Node{{
-					ID: "req-1", Kind: workspace.NodeRequest,
-					Request: &workspace.Request{
-						ID: "req-1", Name: "创建订单", Kind: workspace.KindHTTP,
-						Method: "POST", URL: "http://{{host}}/items?q={{q}}",
-						Headers: []workspace.KV{{Enabled: true, Key: "X-Token", Value: "{{TOKEN}}"}},
-						Auth: workspace.Auth{
-							Type:  workspace.AuthBearer,
-							Token: workspace.SensitiveValue{SecretRef: "auth/req-1/token"},
+				Children: []workspace.Node{
+					{
+						ID: "req-1", Kind: workspace.NodeRequest,
+						Request: &workspace.Request{
+							ID: "req-1", Name: "创建订单", Kind: workspace.KindHTTP,
+							Method: "POST", URL: "http://{{host}}/items?q={{q}}",
+							QueryParams: []workspace.KV{
+								{Enabled: true, Key: "q", Value: "{{q}}"},
+								{Enabled: false, Key: "skip", Value: "{{notDefined}}"},
+							},
+							Headers: []workspace.KV{
+								{Enabled: true, Key: "X-Token", Value: "{{TOKEN}}"},
+								{Enabled: true, Key: "X-Trace", Value: "{{trace}}"},
+							},
+							Auth: workspace.Auth{
+								Type:  workspace.AuthBearer,
+								Token: workspace.SensitiveValue{SecretRef: "auth/req-1/token"},
+							},
+							Body: workspace.Body{Mode: workspace.BodyJSON, Text: `{"name":"{{name}}"}`},
 						},
 					},
-				}},
+					{
+						ID: "req-literal", Kind: workspace.NodeRequest,
+						Request: &workspace.Request{
+							ID: "req-literal", Name: "字面量凭据", Kind: workspace.KindHTTP,
+							Method: "GET", URL: "http://{{host}}/items",
+							Auth: workspace.Auth{
+								Type:  workspace.AuthBearer,
+								Token: workspace.SensitiveValue{Value: testLiteral},
+							},
+						},
+					},
+				},
 			}},
 		}},
 		Environments: []workspace.Environment{{
 			ID: "env-1", Name: "dev",
 			Variables: []workspace.Variable{
-				{ID: "v-host", Name: "host", Value: "example.com"},
+				{ID: "v-host", Name: "host", Value: host},
 				{ID: "v-q", Name: "q", Value: "web"},
+				{ID: "v-trace", Name: "trace", Value: "abc"},
+				{ID: "v-name", Name: "name", Value: "Ada"},
 				{ID: "v-token", Name: "TOKEN", Secret: true, SecretRef: "env/env-1/v-token"},
 			},
 		}},
@@ -64,36 +97,117 @@ func runCLI(args ...string) (int, map[string]any, string) {
 	return code, decoded, line
 }
 
-func TestCLIReadOnlyCommands(t *testing.T) {
-	dir := newTestWorkspace(t)
-	code, res, line := runCLI("list", "--data-dir", dir)
-	if code != 0 || res["ok"] != true || strings.Contains(strings.TrimSuffix(line, "\n"), "\n") {
-		t.Fatalf("list: code=%d res=%v line=%q", code, res, line)
-	}
-	items := res["data"].([]any)
-	if len(items) != 1 || items[0].(map[string]any)["id"] != "req-1" {
-		t.Fatalf("list data = %v", res["data"])
-	}
+func TestCLISingleLineJSONAndCommands(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		ok := r.URL.Query().Get("q") == "web" &&
+			r.Header.Get("X-Token") == testTokenValue &&
+			r.Header.Get("X-Trace") == "abc" &&
+			r.Header.Get("Authorization") == "Bearer "+testBearer &&
+			string(body) == `{"name":"Ada"}`
+		if !ok {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		_, _ = w.Write([]byte(`{"accepted":true}`))
+	}))
+	defer server.Close()
+	dir := newTestWorkspace(t, server)
 
-	code, res, line = runCLI("get", "req-1", "--data-dir", dir)
-	if code != 0 || res["ok"] != true || strings.Contains(line, "auth/req-1/token") == false {
-		t.Fatalf("get: code=%d res=%v", code, res)
-	}
-	data := res["data"].(map[string]any)
-	auth := data["auth"].(map[string]any)
-	token := auth["token"].(map[string]any)
-	if token["secretRef"] != "auth/req-1/token" || token["value"] != nil {
-		t.Errorf("token = %v", token)
-	}
+	t.Run("list", func(t *testing.T) {
+		code, res, line := runCLI("list", "--data-dir", dir)
+		if code != 0 || res["ok"] != true || strings.Contains(strings.TrimSuffix(line, "\n"), "\n") {
+			t.Fatalf("code=%d res=%v line=%q", code, res, line)
+		}
+		items, ok := res["data"].([]any)
+		if !ok || len(items) != 2 {
+			t.Fatalf("data = %v", res["data"])
+		}
+		first := items[0].(map[string]any)
+		if first["id"] != "req-1" || first["collection"] != "默认集合" || first["folder"] != "订单" {
+			t.Errorf("first = %v", first)
+		}
+	})
 
-	code, res, _ = runCLI("schema", "req-1", "--data-dir", dir)
-	if code != 0 || res["ok"] != true {
-		t.Fatalf("schema: code=%d res=%v", code, res)
-	}
-	secrets := res["data"].(map[string]any)["secretsNeeded"].([]any)
-	if len(secrets) != 2 || secrets[0] != "TOKEN" || secrets[1] != AuthTokenEnv {
-		t.Errorf("secretsNeeded = %v", secrets)
-	}
+	t.Run("get redacts literals", func(t *testing.T) {
+		code, res, line := runCLI("get", "req-literal", "--data-dir", dir)
+		if code != 0 || res["ok"] != true {
+			t.Fatalf("code=%d res=%v", code, res)
+		}
+		if strings.Contains(line, testLiteral) {
+			t.Errorf("get leaked literal secret: %q", line)
+		}
+		data := res["data"].(map[string]any)
+		auth := data["auth"].(map[string]any)
+		token := auth["token"].(map[string]any)
+		if token["redacted"] != true || token["value"] != nil {
+			t.Errorf("token = %v", token)
+		}
+	})
+
+	t.Run("schema", func(t *testing.T) {
+		code, res, _ := runCLI("schema", "req-1", "--data-dir", dir)
+		if code != 0 || res["ok"] != true {
+			t.Fatalf("code=%d res=%v", code, res)
+		}
+		data := res["data"].(map[string]any)
+		vars := data["variables"].([]any)
+		wantVars := map[string]bool{"host": true, "q": true, "TOKEN": true, "trace": true, "name": true}
+		if len(vars) != len(wantVars) {
+			t.Errorf("variables = %v", vars)
+		}
+		for _, v := range vars {
+			if !wantVars[v.(string)] {
+				t.Errorf("unexpected variable %v", v)
+			}
+		}
+		secrets := data["secretsNeeded"].([]any)
+		if len(secrets) != 2 || secrets[0] != "TOKEN" || secrets[1] != AuthTokenEnv {
+			t.Errorf("secretsNeeded = %v", secrets)
+		}
+	})
+
+	t.Run("send with explicit env vars", func(t *testing.T) {
+		code, res, line := runCLI("send", "req-1", "--data-dir", dir,
+			"--env-var", "TOKEN="+testTokenValue,
+			"--env-var="+AuthTokenEnv+"="+testBearer)
+		if code != 0 || res["ok"] != true {
+			t.Fatalf("code=%d res=%v line=%q", code, res, line)
+		}
+		data := res["data"].(map[string]any)
+		if data["status"] != float64(200) || data["body"] != `{"accepted":true}` {
+			t.Errorf("data = %v", data)
+		}
+		if strings.Contains(line, testTokenValue) || strings.Contains(line, testBearer) {
+			t.Errorf("send leaked secret: %q", line)
+		}
+		if strings.Contains(strings.TrimSuffix(line, "\n"), "\n") {
+			t.Errorf("output not single line: %q", line)
+		}
+	})
+
+	t.Run("missing secret variable", func(t *testing.T) {
+		code, res, line := runCLI("send", "req-1", "--data-dir", dir)
+		if code == 0 || res["ok"] != false {
+			t.Fatalf("code=%d res=%v", code, res)
+		}
+		if !strings.Contains(res["error"].(string), "TOKEN") {
+			t.Errorf("error = %v", res["error"])
+		}
+		if strings.Contains(line, testTokenValue) {
+			t.Errorf("error leaked secret: %q", line)
+		}
+	})
+
+	t.Run("missing auth secret env var", func(t *testing.T) {
+		code, res, _ := runCLI("send", "req-1", "--data-dir", dir, "--env-var", "TOKEN="+testTokenValue)
+		if code == 0 || res["ok"] != false {
+			t.Fatalf("code=%d res=%v", code, res)
+		}
+		if !strings.Contains(res["error"].(string), AuthTokenEnv) {
+			t.Errorf("error = %v", res["error"])
+		}
+	})
 }
 
 func TestCLIErrorsAreSingleLineJSON(t *testing.T) {
@@ -102,7 +216,7 @@ func TestCLIErrorsAreSingleLineJSON(t *testing.T) {
 		{"unknown"},
 		{"get"},
 		{"list", "extra"},
-		{"send", "req-1"},
+		{"send", "missing-id", "--data-dir", t.TempDir()},
 		{"list", "--env-var", "NOEQUALS"},
 	}
 	for _, args := range cases {

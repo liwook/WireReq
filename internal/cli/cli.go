@@ -51,10 +51,10 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 
-	if command != "list" && command != "get" && command != "schema" {
+	if command != "list" && command != "get" && command != "schema" && command != "send" {
 		return write(result{
 			Command: command,
-			Error:   "usage: wirereq <list|get|schema> [id] [--data-dir DIR] [--env NAME] [--env-var NAME=VALUE] [--timeout DURATION]",
+			Error:   "usage: wirereq <list|get|schema|send> [id] [--data-dir DIR] [--env NAME] [--env-var NAME=VALUE] [--timeout DURATION]",
 		})
 	}
 
@@ -77,6 +77,8 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		data, err = cmdGet(opts)
 	case "schema":
 		data, err = cmdSchema(opts)
+	case "send":
+		data, err = cmdSend(opts)
 	}
 	if err != nil {
 		return write(result{Command: command, Error: redact(err.Error(), opts.envVars)})
