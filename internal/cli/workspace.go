@@ -164,7 +164,7 @@ func prepareSpec(spec workspace.Request, opts options) (workspace.Request, error
 
 func variablesIn(spec workspace.Request) []string {
 	seen := map[string]bool{}
-	var out []string
+	out := []string{}
 	add := func(text string) {
 		for _, match := range templatePattern.FindAllStringSubmatch(text, -1) {
 			name := strings.TrimSpace(match[1])
@@ -229,7 +229,7 @@ func variablesIn(spec workspace.Request) []string {
 }
 
 func secretsNeeded(spec workspace.Request, env workspace.Environment, overrides map[string]string) []string {
-	var out []string
+	out := []string{}
 	seen := map[string]bool{}
 	add := func(name string) {
 		if !seen[name] {
