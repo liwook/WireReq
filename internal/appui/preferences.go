@@ -93,14 +93,6 @@ func InitialOnWindowClose(dataDir string) string {
 	return normalizeOnWindowClose(prefs.OnWindowClose)
 }
 
-func (a *App) tr(key string, args ...any) func() string {
-	return i18n.L(key, args...)
-}
-
-func (a *App) trs(key string, args ...any) string {
-	return i18n.S(key, args...)
-}
-
 func (a *App) preferencesSnapshot() workspace.Preferences {
 	return workspace.Preferences{
 		Language:         string(a.language.Peek()),

@@ -18,6 +18,7 @@ import (
 	"github.com/liwook/WireReq/internal/store"
 	"github.com/liwook/WireReq/internal/workspace"
 	"github.com/liwook/WireReq/internal/wsengine"
+	"github.com/liwook/WireReq/locales"
 )
 
 const (
@@ -751,14 +752,14 @@ func (a *App) workbench() {
 					if req := a.httpActive.Peek(); req != nil {
 						a.httpWorkspace(req)
 					} else {
-						emptyState("⇄", i18n.L("还没有打开的请求"), i18n.L("从左侧选择一个请求，或点击顶部的 + 新建请求。"))
+						emptyState("⇄", locales.Msg0003, locales.Msg0004)
 					}
 					return
 				}
 				if req := a.wsActive.Peek(); req != nil {
 					a.wsWorkspace(req)
 				} else {
-					emptyState("⇆", i18n.L("还没有打开的 WebSocket 连接"), i18n.L("从左侧选择 WebSocket 连接，或点击顶部的 + 新建连接。"))
+					emptyState("⇆", locales.Msg0005, locales.Msg0006)
 				}
 			})
 		})

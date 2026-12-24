@@ -6,6 +6,7 @@ import (
 	"github.com/liwook/WireReq/internal/i18n"
 	"github.com/liwook/WireReq/internal/store"
 	"github.com/liwook/WireReq/internal/workspace"
+	"github.com/liwook/WireReq/locales"
 )
 
 func TestPreferencesDefaultAndNormalize(t *testing.T) {
@@ -47,7 +48,7 @@ func TestPreferencesDefaultAndNormalize(t *testing.T) {
 }
 
 func TestPreferencesApplyAndPersist(t *testing.T) {
-	old := i18n.Current.Peek()
+	old := i18n.Current()
 	t.Cleanup(func() { i18n.SetLanguage(old) })
 
 	app, tt := newEmptyTestApp(t)
@@ -62,7 +63,7 @@ func TestPreferencesApplyAndPersist(t *testing.T) {
 	if app.theme.Peek() != themeDark {
 		t.Errorf("theme = %q", app.theme.Peek())
 	}
-	if got := i18n.S("保存文件"); got != "Save file" {
+	if got := locales.Msg0001(); got != "Save file" {
 		t.Errorf("translated title = %q", got)
 	}
 

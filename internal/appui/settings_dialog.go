@@ -3,6 +3,7 @@ package appui
 import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/liwook/WireReq/locales"
 )
 
 const (
@@ -90,7 +91,7 @@ func settingsDivider() {
 }
 
 func (a *App) settingsCloseButton() {
-	ui.Button("").Label(a.tr("关闭设置")).Tooltip(a.tr("关闭设置")).
+	ui.Button("").Label(locales.Msg0427).Tooltip(locales.Msg0427).
 		OnClick(func() { a.settingsOpen.Set(false) }).
 		Style(s.Width(28), s.Height(28), s.Padding(0), s.Radius(6), s.Background(s.Transparent), s.TextColor(s.Palette.TextMuted), s.Hover(s.Background(s.Palette.SurfaceHover))).
 		Children(func() {
@@ -101,8 +102,8 @@ func (a *App) settingsCloseButton() {
 func (a *App) settingsRow(title, description string, control func()) {
 	ui.Row().Style(settingsRowStyle).Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(3)).Children(func() {
-			ui.Text(a.tr(title)).Style(settingsRowTitleStyle)
-			ui.Text(a.tr(description)).Style(settingsHintStyle)
+			ui.Text(locales.BySource(title)).Style(settingsRowTitleStyle)
+			ui.Text(locales.BySource(description)).Style(settingsHintStyle)
 		})
 		if control != nil {
 			ui.Box().Style(settingsControlStyle).Children(control)
@@ -125,7 +126,7 @@ func (a *App) settingsRowText(title, description string, control func()) {
 }
 
 func (a *App) settingsSectionLabel(label string) {
-	ui.Text(a.tr(label)).Style(settingsSectionLabelStyle)
+	ui.Text(locales.BySource(label)).Style(settingsSectionLabelStyle)
 }
 
 func (a *App) settingsDialog() {
@@ -133,12 +134,12 @@ func (a *App) settingsDialog() {
 		panel.Style(s.Width(760), s.MaxWidth(760), s.MinWidth(0), s.Height(620), s.Padding(0), s.Gap(0))
 		ui.Row().Style(settingsDialogStyle).Children(func() {
 			ui.Column().Style(settingsNavStyle).Children(func() {
-				ui.Text(a.tr("设置")).Style(settingsTitleStyle)
+				ui.Text(locales.Msg0280).Style(settingsTitleStyle)
 				for _, group := range settingsNavGroups {
-					ui.Text(a.tr(group.label)).Style(settingsGroupStyle)
+					ui.Text(locales.BySource(group.label)).Style(settingsGroupStyle)
 					for _, item := range group.items {
 						item := item
-						ui.Button("").Label(a.tr(item.label)).
+						ui.Button("").Label(locales.BySource(item.label)).
 							OnClick(func() { a.settingsPage.Set(item.key) }).
 							Style(s.Dynamic(func() s.Attr {
 								if a.settingsPage.Get() == item.key {
@@ -149,7 +150,7 @@ func (a *App) settingsDialog() {
 							Children(func() {
 								ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
 									ui.Text(item.glyph).Style(s.Width(18), s.NoShrink(true))
-									ui.Text(a.tr(item.label))
+									ui.Text(locales.BySource(item.label))
 								})
 							})
 					}
@@ -159,7 +160,7 @@ func (a *App) settingsDialog() {
 			ui.Column().Style(settingsContentStyle).Children(func() {
 				ui.Row().Style(settingsPageHeaderStyle).Children(func() {
 					ui.DynamicOn(a.settingsPage.Get, func(page string) {
-						ui.Text(a.tr(settingsPageTitleKey(page))).Style(settingsTitleStyle)
+						ui.Text(locales.BySource(settingsPageTitleKey(page))).Style(settingsTitleStyle)
 					})
 					ui.Spacer()
 					a.settingsCloseButton()
@@ -189,7 +190,7 @@ func (a *App) settingsDialog() {
 
 func (a *App) settingsShortcutsPage() {
 	ui.Column().Style(s.Width(s.Fill), s.MinWidth(0), s.Gap(8)).Children(func() {
-		ui.Text(a.tr("Windows / Linux 使用 Ctrl，macOS 使用 Cmd。")).Style(settingsHintStyle)
+		ui.Text(locales.Msg0262).Style(settingsHintStyle)
 		for _, group := range shortcutGroups {
 			group := group
 			ui.Column().Style(shortcutGroupStyle).Children(func() {
@@ -209,7 +210,7 @@ func (a *App) settingsShortcutsPage() {
 func (a *App) settingsImportPage() {
 	ui.Column().Style(s.Width(s.Fill), s.MinWidth(0)).Children(func() {
 		a.settingsRow("导入集合", "从本地文件或 URL 导入 OpenAPI / Postman 集合。", func() {
-			ui.Button(a.tr("导入")).Label(a.tr("导入集合")).OnClick(func() {
+			ui.Button(locales.Msg0163).Label(locales.Msg0260).OnClick(func() {
 				a.settingsOpen.Set(false)
 				a.openImportDialog()
 			}).Style(settingsCompactButtonStyle)
@@ -219,13 +220,13 @@ func (a *App) settingsImportPage() {
 
 func (a *App) settingsAboutPage() {
 	ui.Column().Style(s.Width(s.Fill), s.MinWidth(0)).Children(func() {
-		a.settingsRowText(a.trs("关于 WireReq"), a.versionLine(), func() {
+		a.settingsRowText(locales.Msg0282(), a.versionLine(), func() {
 			ui.Button(func() string {
 				if a.updateChecking.Get() {
-					return a.trs("正在检查更新…")
+					return locales.Msg0286()
 				}
-				return a.trs("检查更新")
-			}).Label(a.tr("检查更新")).
+				return locales.Msg0295()
+			}).Label(locales.Msg0295).
 				Disabled(func() bool { return a.updateChecking.Get() }).
 				OnClick(func() { a.checkForUpdate(ui.Current(), true, false) }).
 				Style(settingsCompactButtonStyle)

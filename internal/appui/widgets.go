@@ -2,7 +2,7 @@ package appui
 
 import (
 	"fmt"
-	"github.com/liwook/WireReq/internal/i18n"
+	"github.com/liwook/WireReq/locales"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -177,7 +177,7 @@ func variantNameNote(v *responseVariant) string {
 }
 
 // responseMetaText joins response metadata rows, adding the content type only
-// when the response declares one. An absent type never surfaces as i18n.S("未知").
+// when the response declares one. An absent type never surfaces as locales.Msg0328().
 func responseMetaText(contentType string, parts ...string) string {
 	if strings.TrimSpace(contentType) != "" {
 		parts = append(parts, contentTypeLabel(contentType))
@@ -232,7 +232,7 @@ func contentTypeLabel(contentType string) string {
 	if contentType != "" {
 		return contentType
 	}
-	return i18n.S("未知")
+	return locales.Msg0328()
 }
 
 func emptyState[T ui.StringValue, U ui.StringValue](glyph string, title T, body U) {

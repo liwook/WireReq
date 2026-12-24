@@ -1,13 +1,14 @@
+// Package i18n is a thin adapter between WireReq's persisted language
+// preference and MyGo's catalog locale system.
 package i18n
 
 import (
-	"fmt"
 	"sync/atomic"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo"
 )
 
-// Language identifies a UI language.
+// Language identifies a UI language stored in workspace preferences.
 type Language string
 
 const (
@@ -15,21 +16,22 @@ const (
 	English Language = "en-US"
 )
 
-// Current is the process-wide UI language signal used by live text bindings.
-// App keeps it in sync with the persisted preference.
-var Current = ui.NewSignal(Language(Chinese))
-
 var current atomic.Value
 
-func init() {
-	current.Store(Language(Chinese))
+func init() { current.Store(Chinese) }
+
+// Current returns the language last applied by SetLanguage.
+func Current() Language {
+	lang, _ := current.Load().(Language)
+	return lang
 }
 
-// SetLanguage updates both the signal and the plain value used by APIs that
-// need a string immediately.
+// SetLanguage applies the persisted preference to MyGo's locale, which drives
+// the generated catalogs and native UI bindings.
 func SetLanguage(lang Language) {
-	Current.Set(lang)
 	current.Store(lang)
+	mygo.App.SetLanguages("zh-Hans", "en")
+	mygo.App.SetLocale(ToTag(lang))
 }
 
 // ParseLanguage normalizes a persisted value, falling back to Chinese.
@@ -44,29 +46,24 @@ func ParseLanguage(value string) Language {
 	}
 }
 
-// S translates text into the current language. It is for APIs that require a
-// plain string, such as accessibility labels and tooltips.
-func S(text string, args ...any) string {
-	lang, _ := current.Load().(Language)
-	return T(lang, text, args...)
-}
-
-// L returns a live binding for text, for MyGo APIs that accept func() string.
-func L(text string, args ...any) func() string {
-	return func() string { return T(Current.Get(), text, args...) }
-}
-
-// T translates text into lang. Unknown keys stay in their source form so a
-// missing catalog entry never hides information.
-func T(lang Language, text string, args ...any) string {
-	out := text
+// ToTag maps a persisted language to the BCP 47 tag of the MyGo catalogs.
+func ToTag(lang Language) string {
 	if lang == English {
-		if translated, ok := en[text]; ok {
-			out = translated
-		}
+		return "en"
 	}
-	if len(args) == 0 {
-		return out
-	}
-	return fmt.Sprintf(out, args...)
+	return "zh-Hans"
 }
+
+// Wrap returns an error with a localized message while keeping err in the
+// chain so errors.Is and errors.As still match.
+func Wrap(err error, message string) error {
+	return &wrappedError{msg: message, err: err}
+}
+
+type wrappedError struct {
+	msg string
+	err error
+}
+
+func (e *wrappedError) Error() string { return e.msg }
+func (e *wrappedError) Unwrap() error { return e.err }

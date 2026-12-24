@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/liwook/WireReq/internal/i18n"
+	"github.com/liwook/WireReq/locales"
 	"io/fs"
 	"strings"
 	"time"
@@ -19,7 +19,7 @@ import (
 // {{variable}} references resolved from the active environment.
 func (a *App) sendSpec(req *request) (workspace.Request, error) {
 	if strings.TrimSpace(req.url.Peek()) == "" {
-		return workspace.Request{}, errors.New(i18n.S("请输入请求 URL"))
+		return workspace.Request{}, errors.New(locales.Msg0235())
 	}
 	auth, err := req.resolvedAuth()
 	if err != nil {
@@ -41,7 +41,7 @@ func (r *request) resolvedAuth() (workspace.Auth, error) {
 	case authBearer:
 		token := r.authToken.Peek()
 		if strings.TrimSpace(token) == "" {
-			return workspace.Auth{}, errors.New(i18n.S("请输入 Bearer Token"))
+			return workspace.Auth{}, errors.New(locales.Msg0236())
 		}
 		return workspace.Auth{
 			Type:  workspace.AuthBearer,
@@ -50,7 +50,7 @@ func (r *request) resolvedAuth() (workspace.Auth, error) {
 	case authBasic:
 		username := r.authUsername.Peek()
 		if strings.TrimSpace(username) == "" {
-			return workspace.Auth{}, errors.New(i18n.S("请输入用户名"))
+			return workspace.Auth{}, errors.New(locales.Msg0237())
 		}
 		return workspace.Auth{
 			Type:     workspace.AuthBasic,
@@ -60,11 +60,11 @@ func (r *request) resolvedAuth() (workspace.Auth, error) {
 	case authAPIKey:
 		name := strings.TrimSpace(r.authAPIKeyName.Peek())
 		if name == "" {
-			return workspace.Auth{}, errors.New(i18n.S("请输入 API Key 名称"))
+			return workspace.Auth{}, errors.New(locales.Msg0238())
 		}
 		value := r.authAPIKeyValue.Peek()
 		if strings.TrimSpace(value) == "" {
-			return workspace.Auth{}, errors.New(i18n.S("请输入 API Key 值"))
+			return workspace.Auth{}, errors.New(locales.Msg0239())
 		}
 		return workspace.Auth{
 			Type:        workspace.AuthAPIKey,
@@ -73,7 +73,7 @@ func (r *request) resolvedAuth() (workspace.Auth, error) {
 			APIKeyIn:    apiKeyLocationToWorkspace(r.authAPIKeyIn.Peek()),
 		}, nil
 	default:
-		return workspace.Auth{}, fmt.Errorf(i18n.S("未知的鉴权类型：%s"), r.authType.Peek())
+		return workspace.Auth{}, fmt.Errorf("%s", locales.Msg0240(r.authType.Peek()))
 	}
 }
 
@@ -195,7 +195,7 @@ func (a *App) cancelRequest(req *request) {
 		req.cancel = nil
 	}
 	req.live.Set(nil)
-	req.sendErr.Set(i18n.S("请求已取消"))
+	req.sendErr.Set(locales.Msg0241())
 	req.showLive.Set(true)
 }
 
@@ -219,30 +219,30 @@ func newLiveResponse(resp *httpengine.Response, seq int) *responseVariant {
 func formatSendError(err error) string {
 	switch {
 	case errors.Is(err, context.Canceled):
-		return i18n.S("请求已取消")
+		return locales.Msg0241()
 	case errors.Is(err, context.DeadlineExceeded):
-		return i18n.S("请求超时")
+		return locales.Msg0242()
 	case errors.Is(err, httpengine.ErrMissingPathParam):
 		detail := strings.TrimPrefix(err.Error(), "httpengine: missing path parameter: ")
 		if detail != err.Error() {
-			return i18n.S("缺少路径参数：") + detail
+			return locales.Msg0243() + detail
 		}
-		return i18n.S("缺少路径参数")
+		return locales.Msg0244()
 	case errors.Is(err, httpengine.ErrIncompleteAuth):
-		return i18n.S("鉴权信息不完整")
+		return locales.Msg0245()
 	case errors.Is(err, httpengine.ErrUnresolvedSecret):
-		return i18n.S("请求包含未解析的凭据，请重新发送")
+		return locales.Msg0246()
 	case errors.Is(err, httpengine.ErrUnsupportedAuth):
-		return i18n.S("暂不支持该鉴权方式")
+		return locales.Msg0247()
 	case errors.Is(err, httpengine.ErrUnsupportedBody):
-		return i18n.S("暂不支持该请求体类型")
+		return locales.Msg0248()
 	case errors.Is(err, fs.ErrNotExist):
-		return i18n.S("请求体文件不存在")
+		return locales.Msg0249()
 	case strings.Contains(err.Error(), "has no file path"):
-		return i18n.S("请选择请求体文件")
+		return locales.Msg0250()
 	default:
 		detail := strings.TrimPrefix(err.Error(), "httpengine: ")
 		detail = strings.TrimPrefix(detail, "send request: ")
-		return i18n.S("请求失败：") + detail
+		return locales.Msg0251() + detail
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/liwook/WireReq/internal/i18n"
 	"github.com/liwook/WireReq/internal/secrets"
 	"github.com/liwook/WireReq/internal/store"
 	"github.com/liwook/WireReq/internal/workspace"
@@ -149,6 +150,9 @@ func newTestAppAtWithSecrets(t *testing.T, dir string, openTabs bool, store secr
 	}
 	tt := ui.NewTester(app.View, 1440, 900)
 	t.Cleanup(tt.Close)
+	ui.Watch(app.language.Get, func(value, _ i18n.Language) {
+		tt.SetLocale(i18n.ToTag(value))
+	})
 	tt.Frame()
 	return app, tt
 }

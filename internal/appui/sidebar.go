@@ -2,7 +2,7 @@ package appui
 
 import (
 	"fmt"
-	"github.com/liwook/WireReq/internal/i18n"
+	"github.com/liwook/WireReq/locales"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -15,29 +15,29 @@ func (a *App) sidebar() {
 			ui.SearchField(a.query).
 				Placeholder(func() string {
 					if a.sidebarTab.Get() == sidebarHistory {
-						return i18n.S("搜索历史")
+						return locales.Msg0264()
 					}
-					return i18n.S("搜索集合和请求")
+					return locales.Msg0265()
 				}).
-				Label(i18n.S("搜索")).
+				Label(locales.Msg0266()).
 				Style(searchStyle, s.Grow(1), s.MinWidth(0))
 			ui.Show(func() bool { return strings.TrimSpace(a.query.Get()) != "" }, func() {
-				ui.Button("×").Label(i18n.S("清除搜索")).Tooltip(i18n.S("清除搜索")).
+				ui.Button("×").Label(locales.Msg0267()).Tooltip(locales.Msg0267()).
 					OnClick(func() { a.query.Set("") }).
 					Style(sidebarClearButtonStyle)
 			})
-			ui.Button("+").Label(i18n.S("新建")).
-				Tooltip(shortcutTooltip(i18n.S("新建 HTTP 请求 / WS 连接 / 集合"), ui.Cmd, ui.KeyN)).
+			ui.Button("+").Label(locales.Msg0023()).
+				Tooltip(shortcutTooltip(locales.Msg0268(), ui.Cmd, ui.KeyN)).
 				Style(sidebarNewButtonStyle).
 				Menu(a.newItemMenu)
 		})
 
 		ui.Row().Style(sidebarTabsRowStyle).Children(func() {
-			sidebarTabs := ui.Tabs(a.sidebarTab, i18n.S("集合"), i18n.S("历史"))
-			sidebarTabs.Label(i18n.S("侧栏视图"))
+			sidebarTabs := ui.Tabs(a.sidebarTab, locales.Msg0052(), locales.Msg0269())
+			sidebarTabs.Label(locales.Msg0270())
 			sidebarTabs.Style(sidebarTabsStyle)
-			sidebarTabs.Choice(0).Tooltip(shortcutTooltip(i18n.S("集合"), ui.Cmd, ui.Key1))
-			sidebarTabs.Choice(1).Tooltip(shortcutTooltip(i18n.S("历史"), ui.Cmd, ui.Key2))
+			sidebarTabs.Choice(0).Tooltip(shortcutTooltip(locales.Msg0052(), ui.Cmd, ui.Key1))
+			sidebarTabs.Choice(1).Tooltip(shortcutTooltip(locales.Msg0269(), ui.Cmd, ui.Key2))
 		})
 
 		ui.Column().Style(sidebarPanelStyle).Children(func() {
@@ -46,11 +46,11 @@ func (a *App) sidebar() {
 		})
 
 		ui.Row().Style(envRowStyle).Children(func() {
-			ui.Text(i18n.L("环境")).Style(envLabelStyle)
+			ui.Text(locales.Msg0271).Style(envLabelStyle)
 			ui.SelectNamed(a.env, a.environmentIDs, a.environmentName).
-				Label(i18n.S("环境")).
+				Label(locales.Msg0271()).
 				Style(envSelectStyle)
-			ui.Button(i18n.L("管理")).Label(i18n.S("管理环境")).Tooltip(shortcutTooltip(i18n.S("管理环境"), ui.Cmd, ui.Key3)).
+			ui.Button(locales.Msg0272).Label(locales.Msg0273()).Tooltip(shortcutTooltip(locales.Msg0273(), ui.Cmd, ui.Key3)).
 				OnClick(func() { a.envManagerOpen.Set(true) }).
 				Style(importButtonStyle)
 		})
@@ -64,7 +64,7 @@ func (a *App) collectionPanel() {
 			ui.Show(func() bool { return len(a.filteredTree.Get()) > 0 },
 				func() { a.collectionTree() },
 				func() {
-					emptyState("⌕", i18n.L("没有匹配的请求"), i18n.L("换一个关键词试试。"))
+					emptyState("⌕", locales.Msg0274, locales.Msg0275)
 				})
 		})
 }
@@ -113,7 +113,7 @@ func (a *App) collectionTree() {
 				a.openRequest(n.request)
 			}
 		}).
-		Label(i18n.S("集合树")).
+		Label(locales.Msg0276()).
 		Style(treeStyle)
 	tree.SelectionColor(accentTint)
 	tree.SelectionTextColor(accentStrong)
@@ -128,10 +128,10 @@ func (a *App) historyPanel() {
 				func() {
 					ui.Show(func() bool { return strings.TrimSpace(a.query.Get()) == "" },
 						func() {
-							emptyState("↺", i18n.L("还没有历史记录"), i18n.L("发送请求后，这里会出现记录。"))
+							emptyState("↺", locales.Msg0277, locales.Msg0278)
 						},
 						func() {
-							emptyState("⌕", i18n.L("没有匹配的历史记录"), i18n.L("换一个关键词试试。"))
+							emptyState("⌕", locales.Msg0279, locales.Msg0275)
 						})
 				})
 		})

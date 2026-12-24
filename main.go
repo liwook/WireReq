@@ -13,6 +13,7 @@ import (
 	"github.com/liwook/WireReq/internal/cli"
 	"github.com/liwook/WireReq/internal/i18n"
 	"github.com/liwook/WireReq/internal/logging"
+	"github.com/liwook/WireReq/locales"
 )
 
 //go:embed resources/icon.png
@@ -25,9 +26,9 @@ func configureWindowClose(window *mygo.Window, mode string) {
 	window.OnClose(func(e *mygo.CloseEvent) {
 		result, err := mygo.Dialog.Message(mygo.MessageOptions{
 			Parent:        window,
-			Title:         i18n.S("退出 WireReq？"),
-			Message:       i18n.S("确定要退出 WireReq 吗？"),
-			Buttons:       []string{i18n.S("取消"), i18n.S("退出")},
+			Title:         locales.Msg0488(),
+			Message:       locales.Msg0489(),
+			Buttons:       []string{locales.Msg0018(), locales.Msg0464()},
 			DefaultButton: 1,
 			CancelButton:  0,
 		})
@@ -55,6 +56,7 @@ func main() {
 
 		appui.EnableThemeApply()
 		mygo.Theme.SetSource(appui.InitialThemeSource(dir))
+		mygo.App.SetLanguages("zh-Hans", "en")
 		i18n.SetLanguage(i18n.ParseLanguage(string(appui.InitialLanguage(dir))))
 
 		logger, closer, err = logging.New(dir)
@@ -72,7 +74,7 @@ func main() {
 			SaveFile: func(suggestedName string, data []byte) (string, error) {
 				path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
 					Parent:      window,
-					Title:       i18n.S("保存文件"),
+					Title:       locales.Msg0001(),
 					DefaultPath: suggestedName,
 				})
 				if err != nil || path == "" {

@@ -10,7 +10,7 @@ import (
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/liwook/WireReq/internal/i18n"
+	"github.com/liwook/WireReq/locales"
 )
 
 const (
@@ -96,9 +96,9 @@ const updateNotificationID = "wirereq-update"
 func notifyUpdate(version string) {
 	n := mygo.NewNotification(mygo.NotificationOptions{
 		ID:       updateNotificationID,
-		Title:    i18n.S("WireReq 有新版本"),
+		Title:    locales.Msg0291(),
 		Subtitle: "v" + strings.TrimPrefix(version, "v"),
-		Body:     i18n.S("点击查看更新说明并下载。"),
+		Body:     locales.Msg0292(),
 	})
 	_ = n.Show()
 }
@@ -116,9 +116,9 @@ var updateNoticeStyle = s.Of(s.Width(280), s.Align(s.Center), s.Gap(10))
 func (a *App) versionLine() string {
 	version := strings.TrimSpace(mygo.App.Version())
 	if version == "" {
-		return a.trs("开发版本")
+		return locales.Msg0293()
 	}
-	return a.trs("版本 v") + version
+	return locales.Msg0294() + version
 }
 
 func (a *App) updateNoticeDialog() {
@@ -141,9 +141,9 @@ func (a *App) updateNoticeDialog() {
 			ui.Text("WireReq").Style(s.FontSize(18), s.FontWeight(s.Bold))
 			ui.Text(func() string { return a.versionLine() }).Style(paramsHintStyle)
 			ui.DynamicOn(a.updateNoticeKey.Get, func(key string) {
-				ui.Text(a.tr(key)).Style(paramsHintStyle)
+				ui.Text(locales.BySource(key)).Style(paramsHintStyle)
 			})
-			ui.Button(a.tr("好")).Label(a.tr("好")).
+			ui.Button(locales.Msg0296).Label(locales.Msg0296).
 				OnClick(func() { a.updateNoticeOpen.Set(false) }).
 				Style(s.Width(160), s.Height(34))
 		})
@@ -170,7 +170,7 @@ const (
 func formatDownloadProgress(done, total int64) string {
 	if total <= 0 {
 		if done < 0 {
-			return i18n.S("未知大小")
+			return locales.Msg0299()
 		}
 		return formatBytes(int(done))
 	}
@@ -190,7 +190,7 @@ func (a *App) startDownload(ctx *ui.Context, update *mygo.Update) {
 	}
 	a.downloadError.Set("")
 	a.downloadProgress.Set(0)
-	a.downloadDetail.Set(i18n.S("正在下载更新…"))
+	a.downloadDetail.Set(locales.Msg0310())
 	a.downloadState.Set(downloadDownloading)
 
 	a.downloadToken++
@@ -225,15 +225,15 @@ func (a *App) startDownload(ctx *ui.Context, update *mygo.Update) {
 			switch {
 			case err == nil:
 				a.downloadProgress.Set(1)
-				a.downloadDetail.Set(i18n.S("更新已安装，正在重启…"))
+				a.downloadDetail.Set(locales.Msg0311())
 				a.downloadState.Set(downloadDone)
 				a.savePreferencesNow()
 				a.restartAfterUpdate()
 			case errors.Is(err, context.Canceled):
-				a.downloadError.Set(i18n.S("已取消下载"))
+				a.downloadError.Set(locales.Msg0304())
 				a.downloadState.Set(downloadCancelled)
 			default:
-				a.downloadError.Set(a.trs("更新失败：") + err.Error())
+				a.downloadError.Set(locales.Msg0302() + err.Error())
 				a.downloadState.Set(downloadErrorState)
 			}
 		})
@@ -258,16 +258,16 @@ func (a *App) restartAfterUpdate() {
 func (a *App) updateDialog() {
 	ui.Dialog(a.updateOpen, func(_ ui.Element) {
 		ui.Column().Style(updateDialogStyle).Children(func() {
-			ui.Text(i18n.L("发现新版本")).Style(envManagerTitleStyle)
+			ui.Text(locales.Msg0305).Style(envManagerTitleStyle)
 			info := a.updateInfo.Peek()
 			if info == nil {
 				return
 			}
-			ui.Text(i18n.S("当前 ") + mygo.App.Version() + i18n.S(" → 新版本 ") + info.Version).
+			ui.Text(locales.Msg0432() + mygo.App.Version() + locales.Msg0433() + info.Version).
 				Style(paramsHintStyle)
 			notes := strings.TrimSpace(info.Notes)
 			if notes == "" {
-				notes = i18n.S("（该版本未提供说明）")
+				notes = locales.Msg0308()
 			}
 			ui.ScrollView().Style(s.Width(s.Fill), s.Height(220), s.Overflow(s.Scroll)).Children(func() {
 				ui.Text(notes).Style(updateNotesStyle)
@@ -296,26 +296,26 @@ func (a *App) updateDialog() {
 				ui.DynamicOn(a.downloadState.Get, func(state string) {
 					switch state {
 					case downloadDownloading:
-						ui.Button(i18n.L("取消")).Label(i18n.S("取消下载")).
+						ui.Button(locales.Msg0018).Label(locales.Msg0313()).
 							OnClick(a.cancelDownload).
 							Style(responseLiveButtonStyle)
 					case downloadDone:
-						ui.Button(i18n.L("关闭")).Label(i18n.S("关闭更新")).
+						ui.Button(locales.Msg0021).Label(locales.Msg0316()).
 							OnClick(func() { a.updateOpen.Set(false) }).
 							Style(responseLiveButtonStyle)
 					default:
-						ui.Button(i18n.L("稍后")).Label(i18n.S("稍后再说")).
+						ui.Button(locales.Msg0317).Label(locales.Msg0318()).
 							OnClick(func() { a.updateOpen.Set(false) }).
 							Style(responseLiveButtonStyle)
 						if state == downloadErrorState {
-							ui.Button(i18n.L("重试")).Label(i18n.S("重试")).
+							ui.Button(locales.Msg0303).Label(locales.Msg0303()).
 								OnClick(func() { a.startDownload(ui.Current(), info) }).
 								Style(responseLiveButtonStyle)
-							ui.Button(i18n.L("打开下载页面")).Label(i18n.S("打开下载页面")).
+							ui.Button(locales.Msg0320).Label(locales.Msg0320()).
 								OnClick(func() { ui.Current().OpenURL(updateReleaseURL(info.Version)) }).
 								Style(responseLiveButtonStyle)
 						}
-						ui.Button(i18n.L("更新")).Label(i18n.S("下载并安装更新")).
+						ui.Button(locales.Msg0297).Label(locales.Msg0298()).
 							OnClick(func() { a.startDownload(ui.Current(), info) }).
 							Style(s.Height(28), s.Padding(4, 12), s.NoShrink(true))
 					}

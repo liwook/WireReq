@@ -2,6 +2,7 @@ package appui
 
 import (
 	"encoding/json"
+	"github.com/liwook/WireReq/locales"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/liwook/WireReq/internal/workspace"
@@ -124,7 +125,7 @@ func (a *App) reportSaveError(err error) {
 	}
 	a.lastSaveError = msg
 	a.logSaveError(err)
-	ui.Current().Toast(a.trs("保存失败：") + msg)
+	ui.Current().Toast(locales.Msg0046() + msg)
 }
 
 func (a *App) logSaveError(err error) {

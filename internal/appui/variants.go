@@ -2,7 +2,7 @@ package appui
 
 import (
 	"fmt"
-	"github.com/liwook/WireReq/internal/i18n"
+	"github.com/liwook/WireReq/locales"
 	"time"
 
 	"github.com/liwook/WireReq/internal/workspace"
@@ -21,18 +21,18 @@ func variantSaveHint(req *request) string {
 	switch state.view {
 	case responseLiveView:
 		if state.live != nil && state.live.binary {
-			return i18n.S("二进制响应暂不支持保存为变体")
+			return locales.Msg0323()
 		}
-		return i18n.S("将当前实时响应保存为变体")
+		return locales.Msg0324()
 	case responseLoadingView:
-		return i18n.S("请求完成后可保存响应")
+		return locales.Msg0325()
 	case responseSavedView:
 		if state.canShowLive {
-			return i18n.S("切换到实时响应后可保存")
+			return locales.Msg0326()
 		}
-		return i18n.S("发送请求后可保存响应")
+		return locales.Msg0327()
 	default:
-		return i18n.S("发送请求后可保存响应")
+		return locales.Msg0327()
 	}
 }
 

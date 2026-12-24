@@ -4,10 +4,11 @@ import (
 	"testing"
 
 	"github.com/liwook/WireReq/internal/i18n"
+	"github.com/liwook/WireReq/locales"
 )
 
 func TestEnglishUILabelsUpdateImmediately(t *testing.T) {
-	old := i18n.Current.Peek()
+	old := i18n.Current()
 	t.Cleanup(func() { i18n.SetLanguage(old) })
 
 	app, tt := newEmptyTestApp(t)
@@ -18,13 +19,13 @@ func TestEnglishUILabelsUpdateImmediately(t *testing.T) {
 	if !tt.HasText("No open requests") {
 		t.Error("English empty state is missing")
 	}
-	if app.trs("保存文件") != "Save file" {
-		t.Errorf("translated save title = %q", app.trs("保存文件"))
+	if locales.Msg0001() != "Save file" {
+		t.Errorf("translated save title = %q", locales.Msg0001())
 	}
 }
 
 func TestPreferencesDialogSwitchesLanguageAndTheme(t *testing.T) {
-	old := i18n.Current.Peek()
+	old := i18n.Current()
 	t.Cleanup(func() { i18n.SetLanguage(old) })
 
 	app, tt := newEmptyTestApp(t)
@@ -55,7 +56,7 @@ func TestPreferencesDialogSwitchesLanguageAndTheme(t *testing.T) {
 		t.Errorf("language = %q", app.language.Peek())
 	}
 
-	if err := tt.Click("深色"); err != nil {
+	if err := tt.Click("Dark"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()

@@ -3,7 +3,7 @@ package appui
 import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/liwook/WireReq/internal/i18n"
+	"github.com/liwook/WireReq/locales"
 )
 
 func (a *App) topBar() {
@@ -39,17 +39,17 @@ func (a *App) titleBar() {
 
 func (a *App) windowButtons() {
 	ui.Row().Style(s.Height(32), s.Align(s.Center)).Children(func() {
-		a.windowButton(a.trs("最小化"), minimizeIcon, a.minimizeWindow, false)
+		a.windowButton(locales.Msg0428(), minimizeIcon, a.minimizeWindow, false)
 		ui.DynamicOn(a.windowMaximizedSignal().Get, func(maximized bool) {
 			icon := maximizeIcon
-			label := a.trs("最大化")
+			label := locales.Msg0429()
 			if maximized {
 				icon = restoreIcon
-				label = a.trs("还原")
+				label = locales.Msg0430()
 			}
 			a.windowButton(label, icon, a.toggleMaximizeWindow, false)
 		})
-		a.windowButton(a.trs("关闭窗口"), closeIcon, a.closeWindow, true)
+		a.windowButton(locales.Msg0431(), closeIcon, a.closeWindow, true)
 	})
 }
 
@@ -65,14 +65,14 @@ func (a *App) windowButton(label string, icon *ui.SVG, action func(), danger boo
 }
 
 func (a *App) settingsButton() {
-	button := ui.Button("").Label(a.trs("设置")).Tooltip(a.trs("设置")).
+	button := ui.Button("").Label(locales.Msg0280()).Tooltip(locales.Msg0280()).
 		OnClick(func() {
 			a.settingsPage.Set(settingsPageAppearance)
 			a.settingsOpen.Set(true)
 		}).
 		Style(settingsButtonStyle)
 	button.Children(func() {
-		ui.Icon(gearIcon).Label(a.trs("设置")).Style(settingsGlyphStyle)
+		ui.Icon(gearIcon).Label(locales.Msg0280()).Style(settingsGlyphStyle)
 	})
 }
 
@@ -80,10 +80,10 @@ func (a *App) settingsButton() {
 // buttons. New request modes are listed first so a future protocol such as
 // gRPC can be added here without changing either button.
 func (a *App) newItemMenu(menu *ui.Menu) {
-	menu.Item(i18n.S("新建 HTTP 请求")).OnClick(func() { a.newRequest(modeHTTP) })
-	menu.Item(i18n.S("新建 WS 连接")).OnClick(func() { a.newRequest(modeWS) })
+	menu.Item(locales.Msg0283()).OnClick(func() { a.newRequest(modeHTTP) })
+	menu.Item(locales.Msg0284()).OnClick(func() { a.newRequest(modeWS) })
 	menu.Separator()
-	menu.Item(i18n.S("新建集合")).OnClick(func() { a.addCollection() })
+	menu.Item(locales.Msg0285()).OnClick(func() { a.addCollection() })
 }
 
 func (a *App) tabStrip() {
@@ -142,8 +142,8 @@ func (a *App) tabStrip() {
 		}
 		ui.Watch(func() int { return selected.Get() }, func(_, _ int) { revealActive() })
 		ui.Current().After(0, revealActive)
-		ui.Button("+").Label(i18n.S("新建")).
-			Tooltip(shortcutTooltip(i18n.S("新建 HTTP 请求 / WS 连接 / 集合"), ui.Cmd, ui.KeyN)).
+		ui.Button("+").Label(locales.Msg0023()).
+			Tooltip(shortcutTooltip(locales.Msg0268(), ui.Cmd, ui.KeyN)).
 			Style(newTabButtonStyle).
 			Menu(a.newItemMenu)
 		ui.Spacer()

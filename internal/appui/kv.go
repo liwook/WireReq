@@ -3,7 +3,7 @@ package appui
 import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/liwook/WireReq/internal/i18n"
+	"github.com/liwook/WireReq/locales"
 )
 
 func kvPanel(list *kvList) ui.Element {
@@ -20,7 +20,7 @@ func kvPanel(list *kvList) ui.Element {
 					ui.Text("Value").Style(kvHeaderTextStyle).Style(s.Width(s.Fill))
 				})
 				ui.Box().Style(kvActionCellStyle).Children(func() {
-					ui.Button(i18n.L("+ 添加")).Label(i18n.S("添加一行")).Tooltip(i18n.S("添加一行")).
+					ui.Button(locales.Msg0181).Label(locales.Msg0182()).Tooltip(locales.Msg0182()).
 						OnClick(list.add).Style(kvAddButtonStyle)
 				})
 			})
@@ -47,7 +47,7 @@ func kvRowView(list *kvList, row *kvRow) {
 				ui.Box().Style(kvActiveDotStyle)
 			})
 			ui.Box().Style(kvCheckCellStyle).Children(func() {
-				ui.Checkbox(row.enabled, "").Label(i18n.S("启用这一行")).Tooltip(i18n.S("启用或停用这一行")).
+				ui.Checkbox(row.enabled, "").Label(locales.Msg0183()).Tooltip(locales.Msg0184()).
 					Style(s.Gap(0), s.Width(18), s.Height(18), s.NoShrink(true))
 			})
 			ui.Box().Style(kvFieldCellStyle).Children(func() {
@@ -59,7 +59,7 @@ func kvRowView(list *kvList, row *kvRow) {
 					Style(kvInputStyle, s.Width(s.Fill))
 			})
 			ui.Box().Style(kvActionCellStyle).Children(func() {
-				ui.Button("−").Label(i18n.S("删除这一行")).Tooltip(i18n.S("删除这一行")).
+				ui.Button("−").Label(locales.Msg0185()).Tooltip(locales.Msg0185()).
 					OnClick(func() { list.remove(row.id) }).Style(kvDeleteButtonStyle)
 			})
 		})

@@ -2,7 +2,7 @@ package appui
 
 import (
 	"fmt"
-	"github.com/liwook/WireReq/internal/i18n"
+	"github.com/liwook/WireReq/locales"
 	"slices"
 	"strings"
 
@@ -106,7 +106,7 @@ func exportFormatColor(label string) s.Color {
 
 func (a *App) openExportDialog(_ string) {
 	collectionIDs := []string{""}
-	collectionNames := map[string]string{"": i18n.S("全部集合")}
+	collectionNames := map[string]string{"": locales.Msg0037()}
 	for _, root := range a.collections {
 		if root.kind != nodeCollection {
 			continue
@@ -269,19 +269,19 @@ func (a *App) generateExport(_ export.Scope, format export.Format) (export.Resul
 	case export.FormatCURL:
 		return export.CURL(selected, name)
 	}
-	return export.Result{}, fmt.Errorf(i18n.S("不支持的导出格式：%s"), format)
+	return export.Result{}, fmt.Errorf("%s", locales.Msg0038(string(format)))
 }
 
 func (a *App) exportSummaryText(result export.Result, destination string) string {
-	summary := fmt.Sprintf(i18n.S("已导出 %d 个请求"), result.Exported)
+	summary := locales.Msg0039(result.Exported)
 	if destination != "" {
 		summary += "：" + destination
 	}
 	if result.SkippedWS > 0 {
-		summary += fmt.Sprintf(i18n.S("，跳过 %d 个 WebSocket 请求"), result.SkippedWS)
+		summary += locales.Msg0040(result.SkippedWS)
 	}
 	if result.SkippedAuth > 0 {
-		summary += fmt.Sprintf(i18n.S("，跳过 %d 项鉴权配置"), result.SkippedAuth)
+		summary += locales.Msg0041(result.SkippedAuth)
 	}
 	if len(result.Notes) > 0 {
 		summary += "；" + strings.Join(result.Notes, "；")
@@ -301,7 +301,7 @@ func (a *App) performExport(ctx *ui.Context, clipboard bool) {
 	result, err := a.generateExport(export.Scope{}, format)
 	if err != nil {
 		a.exportBusy.Set(false)
-		a.exportError.Set(i18n.S("导出失败：") + err.Error())
+		a.exportError.Set(locales.Msg0042() + err.Error())
 		a.logger.Error("export failed", "err", err)
 		return
 	}
@@ -310,11 +310,11 @@ func (a *App) performExport(ctx *ui.Context, clipboard bool) {
 	if format == export.FormatCURL && clipboard {
 		if err := a.writeClipboard(string(result.Data)); err != nil {
 			a.exportBusy.Set(false)
-			a.exportError.Set(i18n.S("复制失败：") + err.Error())
+			a.exportError.Set(locales.Msg0043() + err.Error())
 			a.logger.Error("export clipboard failed", "err", err)
 			return
 		}
-		summary := a.exportSummaryText(result, i18n.S("剪贴板"))
+		summary := a.exportSummaryText(result, locales.Msg0044())
 		a.exportSummary.Set(summary)
 		a.notice.Set(summary)
 		a.exportBusy.Set(false)
@@ -323,7 +323,7 @@ func (a *App) performExport(ctx *ui.Context, clipboard bool) {
 
 	if a.saveFile == nil {
 		a.exportBusy.Set(false)
-		a.exportError.Set(i18n.S("当前环境不支持保存文件"))
+		a.exportError.Set(locales.Msg0045())
 		return
 	}
 	filename, data := result.Filename, result.Data
@@ -332,12 +332,12 @@ func (a *App) performExport(ctx *ui.Context, clipboard bool) {
 		ctx.Post(func() {
 			a.exportBusy.Set(false)
 			if err != nil {
-				a.exportError.Set(i18n.S("保存失败：") + err.Error())
+				a.exportError.Set(locales.Msg0046() + err.Error())
 				a.logger.Error("export save failed", "err", err)
 				return
 			}
 			if path == "" {
-				a.exportSummary.Set(i18n.S("已取消保存"))
+				a.exportSummary.Set(locales.Msg0047())
 				return
 			}
 			summary := a.exportSummaryText(result, path)
@@ -350,13 +350,13 @@ func (a *App) performExport(ctx *ui.Context, clipboard bool) {
 func (a *App) exportDialog() {
 	ui.Dialog(a.exportOpen, func(_ ui.Element) {
 		ui.Column().Style(exportDialogStyle).Children(func() {
-			ui.Text(i18n.L("导出数据")).Style(envManagerTitleStyle)
-			ui.Text(i18n.L("选择数据格式")).Style(exportSectionTitleStyle)
+			ui.Text(locales.Msg0048).Style(envManagerTitleStyle)
+			ui.Text(locales.Msg0049).Style(exportSectionTitleStyle)
 			ui.DynamicOn(a.exportFormat.Get, func(format string) {
 				ui.Row().Style(bodyToolbarStyle).Children(func() {
 					for _, item := range exportFormats {
 						name := item
-						card := ui.Button("").Label(i18n.S("选择格式：") + name).Style(exportFormatCardStyle)
+						card := ui.Button("").Label(locales.Msg0050() + name).Style(exportFormatCardStyle)
 						if name == format {
 							card.Style(exportFormatCardSelectedStyle)
 						}
@@ -370,16 +370,16 @@ func (a *App) exportDialog() {
 					}
 				})
 			})
-			ui.Text(i18n.L("导出范围")).Style(exportSectionTitleStyle)
+			ui.Text(locales.Msg0051).Style(exportSectionTitleStyle)
 			ui.Row().Style(bodyToolbarStyle).Children(func() {
-				ui.Text(i18n.L("集合")).Style(paramsHintStyle)
+				ui.Text(locales.Msg0052).Style(paramsHintStyle)
 				ui.SelectNamed(a.exportCollection, a.exportCollectionOpts, func(id string) string {
 					return a.exportCollectionNames[id]
 				}).Style(exportSelectTriggerStyle)
 			})
 			ui.RadioGroup(func() {
-				ui.Radio(a.exportScopeMode, "all", i18n.S("导出全部"))
-				ui.Radio(a.exportScopeMode, "partial", i18n.S("导出部分接口"))
+				ui.Radio(a.exportScopeMode, "all", locales.Msg0053())
+				ui.Radio(a.exportScopeMode, "partial", locales.Msg0054())
 			})
 			ui.DynamicOn(a.exportScopeMode.Get, func(mode string) {
 				if mode != "partial" {
@@ -387,10 +387,10 @@ func (a *App) exportDialog() {
 				}
 				ui.DynamicOn(func() string { return strings.Join(a.exportSelectedIDs.Get(), "\x00") }, func(string) {
 					count := len(a.exportScopeIDs())
-					button := ui.Button("").Label(i18n.S("选择接口范围")).Style(exportRangeButtonStyle)
+					button := ui.Button("").Label(locales.Msg0055()).Style(exportRangeButtonStyle)
 					button.OnClick(func() { a.exportPickerOpen.Set(true) })
 					button.Children(func() {
-						ui.Text(fmt.Sprintf(i18n.S("%d 条接口已选"), count)).Style(s.TextColor(accentStrong))
+						ui.Text(locales.Msg0056(count)).Style(s.TextColor(accentStrong))
 						ui.Spacer()
 						ui.Text("›").Style(s.TextColor(s.Palette.TextMuted))
 					})
@@ -408,22 +408,22 @@ func (a *App) exportDialog() {
 			})
 			ui.Row().Style(bodyToolbarStyle).Children(func() {
 				ui.Spacer()
-				ui.Button(i18n.L("取消")).Label(i18n.S("取消导出")).
+				ui.Button(locales.Msg0018).Label(locales.Msg0057()).
 					OnClick(func() { a.exportOpen.Set(false) }).
 					Style(exportCancelButtonStyle)
 				ui.DynamicOn(a.exportFormat.Get, func(format string) {
 					if format == "cURL" {
-						ui.Button(i18n.L("保存为 .txt")).Label(i18n.S("保存 cURL 文件")).
+						ui.Button(locales.Msg0058).Label(locales.Msg0059()).
 							Disabled(func() bool { return a.exportBusy.Get() }).
 							OnClick(func() { a.performExport(ui.Current(), false) }).
 							Style(exportSecondaryButtonStyle)
-						ui.PrimaryButton(i18n.L("复制 cURL")).Label(i18n.S("复制 cURL 命令")).
+						ui.PrimaryButton(locales.Msg0060).Label(locales.Msg0061()).
 							Disabled(func() bool { return a.exportBusy.Get() }).
 							OnClick(func() { a.performExport(ui.Current(), true) }).
 							Style(exportPrimaryButtonStyle).FocusRing(false)
 						return
 					}
-					ui.PrimaryButton(i18n.L("导出文件")).Label(i18n.S("导出文件")).
+					ui.PrimaryButton(locales.Msg0062).Label(locales.Msg0062()).
 						Disabled(func() bool { return a.exportBusy.Get() }).
 						OnClick(func() { a.performExport(ui.Current(), false) }).
 						Style(exportPrimaryButtonStyle).FocusRing(false)
@@ -437,13 +437,13 @@ func (a *App) exportPickerDialog() {
 	ui.Dialog(a.exportPickerOpen, func(panel ui.Element) {
 		panel.Style(exportPickerStyle)
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(10)).Children(func() {
-			ui.Text(i18n.L("接口范围")).Style(envManagerTitleStyle)
+			ui.Text(locales.Msg0063).Style(envManagerTitleStyle)
 			ui.ScrollView().Style(s.Width(s.Fill), s.Grow(1), s.Height(0), s.MinHeight(0), s.Background(s.Palette.Background), s.Radius(8)).Children(func() {
 				ui.DynamicOn(func() string { return strings.Join(a.exportSelectedIDs.Get(), "\x00") }, func(string) {
 					ids := a.exportSelectedIDs.Peek()
 					for _, option := range a.exportFilteredRequests() {
 						selected := slices.Contains(ids, option.ID)
-						row := ui.Button("").Label(i18n.S("切换接口选择：") + option.Label).Style(exportRequestRowStyle)
+						row := ui.Button("").Label(locales.Msg0064() + option.Label).Style(exportRequestRowStyle)
 						if selected {
 							row.Style(exportRequestRowSelectedStyle)
 						}
@@ -465,11 +465,11 @@ func (a *App) exportPickerDialog() {
 			})
 			ui.Row().Style(bodyToolbarStyle).Children(func() {
 				ui.Spacer()
-				ui.Button(i18n.L("取消")).Label(i18n.S("取消选择")).
+				ui.Button(locales.Msg0018).Label(locales.Msg0065()).
 					OnClick(func() { a.exportPickerOpen.Set(false) }).
 					Style(exportCancelButtonStyle)
 				count := len(a.exportScopeIDs())
-				ui.PrimaryButton(fmt.Sprintf(i18n.S("确定（%d）"), count)).Label(i18n.S("确定接口范围")).
+				ui.PrimaryButton(locales.Msg0066(count)).Label(locales.Msg0067()).
 					OnClick(func() { a.exportPickerOpen.Set(false) }).
 					Style(exportPrimaryButtonStyle).FocusRing(false)
 			})

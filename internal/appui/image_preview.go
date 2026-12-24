@@ -2,8 +2,8 @@ package appui
 
 import (
 	"errors"
-	"fmt"
 	"github.com/liwook/WireReq/internal/i18n"
+	"github.com/liwook/WireReq/locales"
 	"mime"
 	"strings"
 
@@ -24,7 +24,7 @@ func (v *responseVariant) imagePreview() (ui.ImageSource, error) {
 	}
 	v.imageTried = true
 	if strings.TrimSpace(v.body) == "" {
-		v.imageErr = errors.New(i18n.S("图片响应为空"))
+		v.imageErr = errors.New(locales.Msg0150())
 		return nil, v.imageErr
 	}
 
@@ -42,7 +42,7 @@ func (v *responseVariant) imagePreview() (ui.ImageSource, error) {
 		src, err = ui.DecodeBitmapScaled([]byte(v.body), imagePreviewMaxSide)
 	}
 	if err != nil {
-		v.imageErr = fmt.Errorf(i18n.S("图片解码失败：%w"), err)
+		v.imageErr = i18n.Wrap(err, locales.Msg0151(err.Error()))
 		return nil, v.imageErr
 	}
 	v.imageSource = src

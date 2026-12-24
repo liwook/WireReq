@@ -4,8 +4,7 @@ import (
 	"bytes"
 	"encoding/hex"
 	"encoding/json"
-	"fmt"
-	"github.com/liwook/WireReq/internal/i18n"
+	"github.com/liwook/WireReq/locales"
 	"mime"
 	"strings"
 )
@@ -80,7 +79,7 @@ func hexPreview(body string) string {
 
 func variantBodyPreview(v *responseVariant) string {
 	if v.binary {
-		return i18n.S("二进制响应")
+		return locales.Msg0145()
 	}
 	return bodyPreview(v.body)
 }
@@ -91,7 +90,7 @@ func redirectInfoLines(v *responseVariant) []string {
 	}
 	lines := make([]string, 0, len(v.redirects))
 	for i, target := range v.redirects {
-		lines = append(lines, fmt.Sprintf(i18n.S("重定向 %d: %s"), i+1, target))
+		lines = append(lines, locales.Msg0234(i+1, target))
 	}
 	return lines
 }

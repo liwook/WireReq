@@ -3,8 +3,7 @@ package appui
 import (
 	"context"
 	"errors"
-	"fmt"
-	"github.com/liwook/WireReq/internal/i18n"
+	"github.com/liwook/WireReq/locales"
 	"os"
 	"strings"
 	"time"
@@ -16,7 +15,7 @@ import (
 
 func (a *App) wsSpec(req *request) (workspace.Request, error) {
 	if strings.TrimSpace(req.url.Peek()) == "" {
-		return workspace.Request{}, errors.New(i18n.S("请输入 WebSocket 地址"))
+		return workspace.Request{}, errors.New(locales.Msg0351())
 	}
 	return a.resolveRequest(req.toWorkspace())
 }
@@ -31,7 +30,7 @@ func (a *App) connectWebSocket(req *request) {
 	spec, err := a.wsSpec(req)
 	if err != nil {
 		req.wsState.Set(wsDisconnected)
-		req.wsError.Set(i18n.S("连接失败：") + err.Error())
+		req.wsError.Set(locales.Msg0352() + err.Error())
 		return
 	}
 
@@ -60,7 +59,7 @@ func (a *App) connectWebSocket(req *request) {
 				req.wsCtx = nil
 				req.wsCancel = nil
 				req.wsState.Set(wsDisconnected)
-				req.wsError.Set(i18n.S("连接失败：") + formatWSError(err))
+				req.wsError.Set(locales.Msg0352() + formatWSError(err))
 			})
 			return
 		}
@@ -119,14 +118,14 @@ func (a *App) wsReadEnded(req *request, seq int, err error) {
 	switch {
 	case errors.Is(err, wsengine.ErrMessageTooBig):
 		req.wsCloseCode.Set(1009)
-		req.wsCloseReason.Set(i18n.S("消息超过上限"))
-		req.wsError.Set(fmt.Sprintf(i18n.S("消息超过 %s 上限，连接已关闭。"), formatBytes(int(wsengine.DefaultMaxMessageBytes))))
+		req.wsCloseReason.Set(locales.Msg0353())
+		req.wsError.Set(locales.Msg0354(formatBytes(int(wsengine.DefaultMaxMessageBytes))))
 	case errors.Is(err, context.Canceled):
 		req.wsError.Set("")
 	case hasClose:
 		req.wsError.Set("")
 	default:
-		req.wsError.Set(i18n.S("连接已断开：") + formatWSError(err))
+		req.wsError.Set(locales.Msg0355() + formatWSError(err))
 	}
 	req.wsState.Set(wsDisconnected)
 }
@@ -146,11 +145,11 @@ func (a *App) disconnectWebSocket(req *request) {
 	req.wsError.Set("")
 	if conn != nil {
 		req.wsCloseCode.Set(1000)
-		req.wsCloseReason.Set(i18n.S("客户端断开"))
+		req.wsCloseReason.Set(locales.Msg0356())
 	}
 	if conn != nil {
 		go func() {
-			_ = conn.Close(1000, i18n.S("客户端断开"))
+			_ = conn.Close(1000, locales.Msg0356())
 			if cancel != nil {
 				cancel()
 			}
@@ -192,7 +191,7 @@ func (a *App) sendWebSocket(req *request) {
 		input = req.wsBinaryPath.Peek()
 	}
 	if binary && strings.TrimSpace(input) == "" {
-		req.wsError.Set(i18n.S("请输入二进制文件路径"))
+		req.wsError.Set(locales.Msg0357())
 		return
 	}
 	seq := req.wsSeq
@@ -210,7 +209,7 @@ func (a *App) sendWebSocket(req *request) {
 						return
 					}
 					req.wsSending.Set(false)
-					req.wsError.Set(i18n.S("读取文件失败：") + err.Error())
+					req.wsError.Set(locales.Msg0358() + err.Error())
 				})
 				return
 			}
@@ -235,7 +234,7 @@ func (a *App) sendWebSocket(req *request) {
 					return
 				}
 				req.wsSending.Set(false)
-				req.wsError.Set(i18n.S("发送失败：") + formatWSError(err))
+				req.wsError.Set(locales.Msg0359() + formatWSError(err))
 			})
 			return
 		}
@@ -277,28 +276,28 @@ func newWSMessage(data []byte, binary bool, direction wsDirection, kind string) 
 func wsConnectLabel(req *request) string {
 	switch req.wsState.Get() {
 	case wsConnecting:
-		return i18n.S("取消")
+		return locales.Msg0018()
 	case wsConnected:
-		return i18n.S("断开")
+		return locales.Msg0360()
 	default:
-		return i18n.S("连接")
+		return locales.Msg0361()
 	}
 }
 
 func wsStatusLabel(req *request) string {
 	switch req.wsState.Get() {
 	case wsConnecting:
-		return i18n.S("连接中…")
+		return locales.Msg0362()
 	case wsConnected:
-		return i18n.S("已连接")
+		return locales.Msg0363()
 	}
 	if code := req.wsCloseCode.Get(); code != 0 {
 		if reason := req.wsCloseReason.Get(); reason != "" {
-			return fmt.Sprintf(i18n.S("已断开（%d %s）"), code, reason)
+			return locales.Msg0364(code, reason)
 		}
-		return fmt.Sprintf(i18n.S("已断开（%d）"), code)
+		return locales.Msg0365(code)
 	}
-	return i18n.S("未连接")
+	return locales.Msg0366()
 }
 
 func formatWSError(err error) string {
@@ -306,17 +305,17 @@ func formatWSError(err error) string {
 	case err == nil:
 		return ""
 	case errors.Is(err, wsengine.ErrNotWebSocket):
-		return i18n.S("当前请求不是 WebSocket 请求")
+		return locales.Msg0367()
 	case errors.Is(err, wsengine.ErrEmptyURL):
-		return i18n.S("请输入 WebSocket 地址")
+		return locales.Msg0351()
 	case errors.Is(err, wsengine.ErrInvalidURL):
-		return i18n.S("WebSocket 地址必须使用 ws:// 或 wss://，并包含主机名")
+		return locales.Msg0368()
 	case errors.Is(err, wsengine.ErrMessageTooBig):
-		return i18n.S("消息超过大小上限")
+		return locales.Msg0369()
 	case errors.Is(err, context.Canceled):
-		return i18n.S("连接已取消")
+		return locales.Msg0370()
 	case errors.Is(err, context.DeadlineExceeded):
-		return i18n.S("连接超时")
+		return locales.Msg0371()
 	default:
 		detail := strings.TrimPrefix(err.Error(), "wsengine: ")
 		detail = strings.TrimPrefix(detail, "dial: ")
