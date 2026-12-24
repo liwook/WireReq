@@ -70,7 +70,7 @@ WireReq.exe schema <id>           # 查看所需环境变量与凭据变量名
 WireReq.exe send <id> --env-var TOKEN=...   # 发送 HTTP 请求
 ```
 
-公共选项：`--data-dir <dir>`、`--env <name>`、`--env-var NAME=VALUE`（可重复）、`--timeout 10s`。不读取系统凭据库；secret 只认显式 `--env-var`。agent 如何在本机定位执行文件，见 [docs/agent-cli.md](docs/agent-cli.md)。
+公共选项：`--data-dir <dir>`、`--env <name>`、`--env-var NAME=VALUE`（可重复）、`--timeout 10s`。不读取系统凭据库；secret 只认显式 `--env-var`。在 PowerShell 中需重定向 stdout（如 `.\WireReq.exe list | Out-String`），详见 [docs/agent-cli.md](docs/agent-cli.md)。
 
 ## 开发
 

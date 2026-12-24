@@ -70,7 +70,7 @@ WireReq.exe schema <id>           # variables and credential names it needs
 WireReq.exe send <id> --env-var TOKEN=...   # send an HTTP request
 ```
 
-Common flags: `--data-dir <dir>`, `--env <name>`, `--env-var NAME=VALUE` (repeatable), `--timeout 10s`. The system credential store is never read; secrets come only from explicit `--env-var`. See [docs/agent-cli.md](docs/agent-cli.md) for how an agent locates the executable on your machine.
+Common flags: `--data-dir <dir>`, `--env <name>`, `--env-var NAME=VALUE` (repeatable), `--timeout 10s`. The system credential store is never read; secrets come only from explicit `--env-var`. In PowerShell, redirect stdout (e.g. `.\WireReq.exe list | Out-String`); see [docs/agent-cli.md](docs/agent-cli.md) for details.
 
 ## Development
 
