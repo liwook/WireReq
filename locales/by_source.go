@@ -436,4 +436,5 @@ var bySource = map[string]func() string{
 	"查看版本信息和检查更新。":                        Msg0487,
 	"退出 WireReq？":                         Msg0488,
 	"确定要退出 WireReq 吗？":                    Msg0489,
+	"Agent 集成":                            Msg0490,
 }

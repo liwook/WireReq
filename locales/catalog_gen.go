@@ -6163,3 +6163,255 @@ func Msg0489() string {
 func (msgs Messages) Msg0489() string {
 	return Catalog.Format(msgs.locale, "msg0489", nil)
 }
+
+// Msg0490 says "Agent 集成"
+// in the language the app shows.
+func Msg0490() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0490() })
+}
+
+// Msg0490 says "Agent 集成"
+// in the language of msgs.
+func (msgs Messages) Msg0490() string {
+	return Catalog.Format(msgs.locale, "msg0490", nil)
+}
+
+// Msg0491 says "让 Cursor、Claude Code 等 AI Agent 调用你在 WireReq 里调通的请求，无需 GUI 或模型 API 密钥。"
+// in the language the app shows.
+func Msg0491() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0491() })
+}
+
+// Msg0491 says "让 Cursor、Claude Code 等 AI Agent 调用你在 WireReq 里调通的请求，无需 GUI 或模型 API 密钥。"
+// in the language of msgs.
+func (msgs Messages) Msg0491() string {
+	return Catalog.Format(msgs.locale, "msg0491", nil)
+}
+
+// Msg0492 says "程序路径"
+// in the language the app shows.
+func Msg0492() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0492() })
+}
+
+// Msg0492 says "程序路径"
+// in the language of msgs.
+func (msgs Messages) Msg0492() string {
+	return Catalog.Format(msgs.locale, "msg0492", nil)
+}
+
+// Msg0493 says "复制路径"
+// in the language the app shows.
+func Msg0493() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0493() })
+}
+
+// Msg0493 says "复制路径"
+// in the language of msgs.
+func (msgs Messages) Msg0493() string {
+	return Catalog.Format(msgs.locale, "msg0493", nil)
+}
+
+// Msg0494 says "粘贴到 CLAUDE.md、.cursor/rules 或 .codebuddy 规则中"
+// in the language the app shows.
+func Msg0494() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0494() })
+}
+
+// Msg0494 says "粘贴到 CLAUDE.md、.cursor/rules 或 .codebuddy 规则中"
+// in the language of msgs.
+func (msgs Messages) Msg0494() string {
+	return Catalog.Format(msgs.locale, "msg0494", nil)
+}
+
+// Msg0495 says "复制规则"
+// in the language the app shows.
+func Msg0495() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0495() })
+}
+
+// Msg0495 says "复制规则"
+// in the language of msgs.
+func (msgs Messages) Msg0495() string {
+	return Catalog.Format(msgs.locale, "msg0495", nil)
+}
+
+// Msg0496 says "保存规则文件"
+// in the language the app shows.
+func Msg0496() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0496() })
+}
+
+// Msg0496 says "保存规则文件"
+// in the language of msgs.
+func (msgs Messages) Msg0496() string {
+	return Catalog.Format(msgs.locale, "msg0496", nil)
+}
+
+// Msg0497 says "保存完整说明"
+// in the language the app shows.
+func Msg0497() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0497() })
+}
+
+// Msg0497 says "保存完整说明"
+// in the language of msgs.
+func (msgs Messages) Msg0497() string {
+	return Catalog.Format(msgs.locale, "msg0497", nil)
+}
+
+// Msg0498 says "命令速查"
+// in the language the app shows.
+func Msg0498() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0498() })
+}
+
+// Msg0498 says "命令速查"
+// in the language of msgs.
+func (msgs Messages) Msg0498() string {
+	return Catalog.Format(msgs.locale, "msg0498", nil)
+}
+
+// Msg0499 says "PowerShell 5.1 需先执行 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false) 再重定向 stdout…"
+// in the language the app shows.
+func Msg0499() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0499() })
+}
+
+// Msg0499 says "PowerShell 5.1 需先执行 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false) 再重定向 stdout…"
+// in the language of msgs.
+func (msgs Messages) Msg0499() string {
+	return Catalog.Format(msgs.locale, "msg0499", nil)
+}
+
+// Msg0500 says "密钥只通过 --env-var 显式传入，不读取系统凭据库；运行 WireReq.exe help 可查看完整说明。"
+// in the language the app shows.
+func Msg0500() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0500() })
+}
+
+// Msg0500 says "密钥只通过 --env-var 显式传入，不读取系统凭据库；运行 WireReq.exe help 可查看完整说明。"
+// in the language of msgs.
+func (msgs Messages) Msg0500() string {
+	return Catalog.Format(msgs.locale, "msg0500", nil)
+}
+
+// Msg0501 says "已复制到剪贴板"
+// in the language the app shows.
+func Msg0501() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0501() })
+}
+
+// Msg0501 says "已复制到剪贴板"
+// in the language of msgs.
+func (msgs Messages) Msg0501() string {
+	return Catalog.Format(msgs.locale, "msg0501", nil)
+}
+
+// Msg0502 says "规则已保存到 "
+// in the language the app shows.
+func Msg0502() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0502() })
+}
+
+// Msg0502 says "规则已保存到 "
+// in the language of msgs.
+func (msgs Messages) Msg0502() string {
+	return Catalog.Format(msgs.locale, "msg0502", nil)
+}
+
+// Msg0503 says "说明已保存到 "
+// in the language the app shows.
+func Msg0503() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0503() })
+}
+
+// Msg0503 says "说明已保存到 "
+// in the language of msgs.
+func (msgs Messages) Msg0503() string {
+	return Catalog.Format(msgs.locale, "msg0503", nil)
+}
+
+// Msg0504 says "查看 AI Agent 命令行用法与规则"
+// in the language the app shows.
+func Msg0504() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0504() })
+}
+
+// Msg0504 says "查看 AI Agent 命令行用法与规则"
+// in the language of msgs.
+func (msgs Messages) Msg0504() string {
+	return Catalog.Format(msgs.locale, "msg0504", nil)
+}
+
+// Msg0505 says "Agent 规则"
+// in the language the app shows.
+func Msg0505() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0505() })
+}
+
+// Msg0505 says "Agent 规则"
+// in the language of msgs.
+func (msgs Messages) Msg0505() string {
+	return Catalog.Format(msgs.locale, "msg0505", nil)
+}
+
+// Msg0506 says "列出已保存请求"
+// in the language the app shows.
+func Msg0506() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0506() })
+}
+
+// Msg0506 says "列出已保存请求"
+// in the language of msgs.
+func (msgs Messages) Msg0506() string {
+	return Catalog.Format(msgs.locale, "msg0506", nil)
+}
+
+// Msg0507 says "查看请求定义（凭据已脱敏）"
+// in the language the app shows.
+func Msg0507() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0507() })
+}
+
+// Msg0507 says "查看请求定义（凭据已脱敏）"
+// in the language of msgs.
+func (msgs Messages) Msg0507() string {
+	return Catalog.Format(msgs.locale, "msg0507", nil)
+}
+
+// Msg0508 says "查看所需变量与凭据名"
+// in the language the app shows.
+func Msg0508() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0508() })
+}
+
+// Msg0508 says "查看所需变量与凭据名"
+// in the language of msgs.
+func (msgs Messages) Msg0508() string {
+	return Catalog.Format(msgs.locale, "msg0508", nil)
+}
+
+// Msg0509 says "发送 HTTP 请求"
+// in the language the app shows.
+func Msg0509() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0509() })
+}
+
+// Msg0509 says "发送 HTTP 请求"
+// in the language of msgs.
+func (msgs Messages) Msg0509() string {
+	return Catalog.Format(msgs.locale, "msg0509", nil)
+}
+
+// Msg0510 says "查看完整用法与规则"
+// in the language the app shows.
+func Msg0510() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0510() })
+}
+
+// Msg0510 says "查看完整用法与规则"
+// in the language of msgs.
+func (msgs Messages) Msg0510() string {
+	return Catalog.Format(msgs.locale, "msg0510", nil)
+}

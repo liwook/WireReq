@@ -12,6 +12,7 @@ const (
 	settingsPageShortcuts  = "shortcuts"
 	settingsPageAbout      = "about"
 	settingsPageImport     = "import"
+	settingsPageAgent      = "agent"
 )
 
 type settingsNavItem struct {
@@ -33,6 +34,7 @@ var settingsNavGroups = []settingsNavGroup{
 	{"工具", []settingsNavItem{
 		{settingsPageShortcuts, "快捷键说明", keyboardIcon},
 		{settingsPageImport, "导入集合", importIcon},
+		{settingsPageAgent, "Agent 集成", terminalIcon},
 	}},
 	{"应用", []settingsNavItem{
 		{settingsPageAbout, "关于 WireReq", infoIcon},
@@ -80,6 +82,8 @@ func settingsPageTitleKey(page string) string {
 		return "快捷键说明"
 	case settingsPageImport:
 		return "导入集合"
+	case settingsPageAgent:
+		return "Agent 集成"
 	case settingsPageAbout:
 		return "关于 WireReq"
 	default:
@@ -178,6 +182,8 @@ func (a *App) settingsDialog() {
 							a.settingsAboutPage()
 						case settingsPageImport:
 							a.settingsImportPage()
+						case settingsPageAgent:
+							a.settingsAgentPage()
 						default:
 
 							a.appearanceSettingsPage()

@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/liwook/WireReq/internal/cli"
 	"github.com/liwook/WireReq/internal/export"
 	"github.com/liwook/WireReq/internal/httpengine"
 	"github.com/liwook/WireReq/internal/i18n"
@@ -54,6 +55,8 @@ type Options struct {
 	Relaunch func(args ...string)
 	// WriteClipboard copies text for cURL exports. Nil uses MyGo's clipboard.
 	WriteClipboard func(text string) error
+	// Executable is the path shown in the AI Agent page. Nil uses os.Executable().
+	Executable string
 }
 
 // App holds the persisted workspace state and the UI-only state of the
@@ -71,6 +74,7 @@ type App struct {
 	windowMaximized       *ui.Signal[bool]
 	lastRelaunchArgs      []string
 	writeClipboard        func(text string) error
+	executable            string
 	exportResult          *export.Result
 	exportCollectionNames map[string]string
 	exportRequestOptions  []exportRequestOption
@@ -255,6 +259,10 @@ func New(opts Options) (*App, error) {
 			return nil
 		}
 	}
+	executable := opts.Executable
+	if executable == "" {
+		executable = cli.ExecutablePath()
+	}
 
 	collections, requests, _ := buildRuntimeWorkspace(ws.Nodes)
 	environments := buildRuntimeEnvironments(ws.Environments)
@@ -270,6 +278,7 @@ func New(opts Options) (*App, error) {
 		installUpdate:         installUpdate,
 		relaunch:              opts.Relaunch,
 		writeClipboard:        writeClipboard,
+		executable:            executable,
 		exportCollectionNames: make(map[string]string),
 		logger:                logger,
 		mode:                  ui.NewSignal(modeHTTP),

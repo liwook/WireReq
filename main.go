@@ -79,9 +79,10 @@ func main() {
 		var window *mygo.Window
 		closeMode := appui.InitialOnWindowClose(dir)
 		app, err := appui.New(appui.Options{
-			DataDir: dir,
-			Logger:  logger,
-			AppIcon: appIconPNG,
+			DataDir:    dir,
+			Logger:     logger,
+			AppIcon:    appIconPNG,
+			Executable: cli.ExecutablePath(),
 			SaveFile: func(suggestedName string, data []byte) (string, error) {
 				path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
 					Parent:      window,
