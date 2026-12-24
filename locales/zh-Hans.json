@@ -1,0 +1,1056 @@
+{
+  "@@locale": "zh-Hans",
+  "msg0001": "保存文件",
+  "msg0002": "默认集合",
+  "msg0003": "还没有打开的请求",
+  "msg0004": "从左侧选择一个请求，或点击顶部的 + 新建请求。",
+  "msg0005": "还没有打开的 WebSocket 连接",
+  "msg0006": "从左侧选择 WebSocket 连接，或点击顶部的 + 新建连接。",
+  "msg0007": "读取凭据失败：",
+  "msg0008": "{p0, number, ::group-off} 个已保存的凭据无法读取，请检查系统凭据存储。",
+  "@msg0008": {
+    "description": "%d 个已保存的凭据无法读取，请检查系统凭据存储。",
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "msg0009": "凭据保存失败：",
+  "msg0010": "凭据清理失败：",
+  "msg0011": "{p0, number, ::group-off} 个环境变量凭据无法读取，请检查系统凭据存储。",
+  "@msg0011": {
+    "description": "%d 个环境变量凭据无法读取，请检查系统凭据存储。",
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "msg0012": "环境凭据保存失败：",
+  "msg0013": "新环境",
+  "msg0014": "环境凭据清理失败：",
+  "msg0015": "删除环境“{p0}”？",
+  "@msg0015": {
+    "description": "删除环境“%s”？",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "msg0016": "其中的 {p0, number, ::group-off} 个变量也会被删除，环境密钥会从系统凭据存储中移除。",
+  "@msg0016": {
+    "description": "其中的 %d 个变量也会被删除，环境密钥会从系统凭据存储中移除。",
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "msg0017": "此操作无法撤销。",
+  "msg0018": "取消",
+  "msg0019": "删除",
+  "msg0020": "环境管理",
+  "msg0021": "关闭",
+  "msg0022": "当前环境",
+  "msg0023": "新建",
+  "msg0024": "新建环境",
+  "msg0025": "删除环境",
+  "msg0026": "环境名称",
+  "msg0027": "变量",
+  "msg0028": "+ 添加变量",
+  "msg0029": "添加变量",
+  "msg0030": "还没有环境变量",
+  "msg0031": "添加变量后，可在请求中用 '{{变量名}} 引用。'",
+  "msg0032": "变量名",
+  "msg0033": "密钥",
+  "msg0034": "将值保存到系统凭据存储，不写入工作区文件",
+  "msg0035": "删除变量",
+  "msg0036": "变量值",
+  "msg0037": "全部集合",
+  "msg0038": "不支持的导出格式：{p0}",
+  "@msg0038": {
+    "description": "不支持的导出格式：%s",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "msg0039": "已导出 {p0, number, ::group-off} 个请求",
+  "@msg0039": {
+    "description": "已导出 %d 个请求",
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "msg0040": "，跳过 {p0, number, ::group-off} 个 WebSocket 请求",
+  "@msg0040": {
+    "description": "，跳过 %d 个 WebSocket 请求",
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "msg0041": "，跳过 {p0, number, ::group-off} 项鉴权配置",
+  "@msg0041": {
+    "description": "，跳过 %d 项鉴权配置",
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "msg0042": "导出失败：",
+  "msg0043": "复制失败：",
+  "msg0044": "剪贴板",
+  "msg0045": "当前环境不支持保存文件",
+  "msg0046": "保存失败：",
+  "msg0047": "已取消保存",
+  "msg0048": "导出数据",
+  "msg0049": "选择数据格式",
+  "msg0050": "选择格式：",
+  "msg0051": "导出范围",
+  "msg0052": "集合",
+  "msg0053": "导出全部",
+  "msg0054": "导出部分接口",
+  "msg0055": "选择接口范围",
+  "msg0056": "{p0, number, ::group-off} 条接口已选",
+  "@msg0056": {
+    "description": "%d 条接口已选",
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "msg0057": "取消导出",
+  "msg0058": "保存为 .txt",
+  "msg0059": "保存 cURL 文件",
+  "msg0060": "复制 cURL",
+  "msg0061": "复制 cURL 命令",
+  "msg0062": "导出文件",
+  "msg0063": "接口范围",
+  "msg0064": "切换接口选择：",
+  "msg0065": "取消选择",
+  "msg0066": "确定（{p0, number, ::group-off}）",
+  "@msg0066": {
+    "description": "确定（%d）",
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "msg0067": "确定接口范围",
+  "msg0068": "这条历史记录对应的请求已不存在。",
+  "msg0069": "请求方法",
+  "msg0070": "输入请求 URL",
+  "msg0071": "请求 URL",
+  "msg0072": "发送",
+  "msg0073": "发送请求",
+  "msg0074": "取消本次请求",
+  "msg0075": " 或",
+  "msg0076": "请求配置",
+  "msg0077": "查询参数",
+  "msg0078": "路径参数",
+  "msg0079": "参数类型",
+  "msg0080": "URL 路径中使用 '{name} 占位'",
+  "msg0081": "Body 类型",
+  "msg0082": "没有请求体",
+  "msg0083": "Body 类型选择“无”时不会发送请求体。",
+  "msg0084": "+ 文本字段",
+  "msg0085": "添加文本字段",
+  "msg0086": "+ 文件",
+  "msg0087": "添加文件",
+  "msg0088": "还没有 Multipart 字段",
+  "msg0089": "添加文本字段或文件后即可发送。",
+  "msg0090": "启用此部分",
+  "msg0091": "字段名",
+  "msg0092": "部分类型",
+  "msg0093": "删除此部分",
+  "msg0094": "文件路径",
+  "msg0095": "字段值",
+  "msg0096": "内容类型",
+  "msg0097": "以原始字节发送文件内容",
+  "msg0098": "输入文件路径",
+  "msg0099": "鉴权类型",
+  "msg0100": "当前请求不使用鉴权。",
+  "msg0101": "输入 Token 或 '{{token}}'",
+  "msg0102": "用户名",
+  "msg0103": "输入用户名",
+  "msg0104": "密码",
+  "msg0105": "输入密码",
+  "msg0106": "API Key 名称",
+  "msg0107": "例如 X-API-Key",
+  "msg0108": "API Key 值",
+  "msg0109": "输入 API Key",
+  "msg0110": "发送位置",
+  "msg0111": "响应内容",
+  "msg0112": "保存当前响应",
+  "msg0113": "图片",
+  "msg0114": "切换图片预览",
+  "msg0115": "切换图片预览与十六进制视图",
+  "msg0116": "复制",
+  "msg0117": "复制响应正文",
+  "msg0118": "保存响应正文",
+  "msg0119": "格式化",
+  "msg0120": "原始",
+  "msg0121": "响应格式",
+  "msg0122": "选择响应正文的显示格式",
+  "msg0123": "自动（按 Content-Type）",
+  "msg0124": "纯文本",
+  "msg0125": "显示原文",
+  "msg0126": "显示格式化结果",
+  "msg0127": "已截断",
+  "msg0128": "实时",
+  "msg0129": "实时响应",
+  "msg0130": "查看实时响应",
+  "msg0131": "查看最新发送状态和响应",
+  "msg0132": "示例",
+  "msg0133": "正在发送请求",
+  "msg0134": "可在请求栏取消本次请求。",
+  "msg0135": "请求未完成",
+  "msg0136": "还没有响应",
+  "msg0137": "发送请求后可在此查看响应。",
+  "msg0138": "响应内容超过上限，已截断显示。",
+  "msg0139": "响应较大，正在后台格式化，当前显示原文。",
+  "msg0140": "图片预览不可用",
+  "msg0141": "，已回退到 Hex 预览。",
+  "msg0142": "十六进制预览",
+  "msg0143": "空响应",
+  "msg0144": "以下为前 {p0, number, ::group-off} 字节的十六进制预览。",
+  "@msg0144": {
+    "description": "以下为前 %d 字节的十六进制预览。",
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "msg0145": "二进制响应",
+  "msg0146": "状态变体",
+  "msg0147": "查看保存的响应变体",
+  "msg0148": "还没有保存的响应变体",
+  "msg0149": "空响应体",
+  "msg0150": "图片响应为空",
+  "msg0151": "图片解码失败：{p0}",
+  "@msg0151": {
+    "description": "图片解码失败：%w",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "msg0152": "一次只能拖入一个导入文件",
+  "msg0153": "拖入的文件路径为空",
+  "msg0154": "导入 API 文档",
+  "msg0155": "支持本地文件路径或 HTTP(S) URL，OpenAPI 3.0 / 3.1 与 Postman Collection v2.1。",
+  "msg0156": "OpenAPI 文档没有 servers 时，导入的请求 URL 只保留路径。",
+  "msg0157": "OpenAPI 或 Postman 文件或 URL",
+  "msg0158": "文件路径或 URL",
+  "msg0159": "也可以把 OpenAPI 或 Postman 文件拖到这里",
+  "msg0160": "正在导入…",
+  "msg0161": "导入提示：",
+  "msg0162": "导入中…",
+  "msg0163": "导入",
+  "msg0164": "请输入 API 文档文件路径或 URL",
+  "msg0165": "导入失败：",
+  "msg0166": "导入文件中没有可导入的请求",
+  "msg0167": "已导入“{p0}”，{p1, number, ::group-off} 个请求",
+  "@msg0167": {
+    "description": "已导入“%s”，%d 个请求",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "int"
+      }
+    }
+  },
+  "msg0168": "{p0}，{p1, number, ::group-off} 条提示",
+  "@msg0168": {
+    "description": "%s，%d 条提示",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "int"
+      }
+    }
+  },
+  "msg0169": "导入环境",
+  "msg0170": "下载文档失败：{p0}",
+  "@msg0170": {
+    "description": "下载文档失败：%w",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "msg0171": "下载文档失败：HTTP {p0}",
+  "@msg0171": {
+    "description": "下载文档失败：HTTP %s",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "msg0172": "读取下载内容失败：{p0}",
+  "@msg0172": {
+    "description": "读取下载内容失败：%w",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "msg0173": "下载内容超过 {p0} 上限",
+  "@msg0173": {
+    "description": "下载内容超过 %s 上限",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "msg0174": "读取文件失败：{p0}",
+  "@msg0174": {
+    "description": "读取文件失败：%w",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "msg0175": "读取文件失败：{p0} 是目录",
+  "@msg0175": {
+    "description": "读取文件失败：%s 是目录",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "msg0176": "文件超过 {p0} 上限",
+  "@msg0176": {
+    "description": "文件超过 %s 上限",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "msg0177": "已打开安装包",
+  "msg0178": "已打开下载目录",
+  "msg0179": "正在静默安装，请手动启动新版本",
+  "msg0180": "正在静默安装并自动重启…",
+  "msg0181": "+ 添加",
+  "msg0182": "添加一行",
+  "msg0183": "启用这一行",
+  "msg0184": "启用或停用这一行",
+  "msg0185": "删除这一行",
+  "msg0186": "新集合",
+  "msg0187": "新文件夹",
+  "msg0188": "重命名",
+  "msg0189": "名称",
+  "msg0190": "保存",
+  "msg0191": "删除集合“{p0}”？",
+  "@msg0191": {
+    "description": "删除集合“%s”？",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "msg0192": "删除文件夹“{p0}”？",
+  "@msg0192": {
+    "description": "删除文件夹“%s”？",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "msg0193": "删除请求“{p0}”？",
+  "@msg0193": {
+    "description": "删除请求“%s”？",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "msg0194": "删除？",
+  "msg0195": "其中的 {p0, number, ::group-off} 个请求也会被删除，此操作无法撤销。",
+  "@msg0195": {
+    "description": "其中的 %d 个请求也会被删除，此操作无法撤销。",
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "msg0196": "集合：",
+  "msg0197": "新建请求",
+  "msg0198": "新建文件夹",
+  "msg0199": "删除集合",
+  "msg0200": "导出…",
+  "msg0201": "新建子文件夹",
+  "msg0202": "删除文件夹",
+  "msg0203": "删除请求",
+  "msg0204": "移动到",
+  "msg0205": "文本",
+  "msg0206": "表单",
+  "msg0207": "二进制",
+  "msg0208": "无",
+  "msg0209": "无鉴权",
+  "msg0210": "文件",
+  "msg0211": "响应正文",
+  "msg0212": "未命名 WebSocket",
+  "msg0213": "未命名请求",
+  "msg0214": "请求正文",
+  "msg0215": "（历史）",
+  "msg0216": "请求头",
+  "msg0217": "WebSocket 子协议",
+  "msg0218": "{p0}中使用了未定义的环境变量 '{{'{p1}'}}'",
+  "@msg0218": {
+    "description": "%s中使用了未定义的环境变量 {{%s}}",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "msg0219": "{p0}第 {p1, number, ::group-off} 行",
+  "@msg0219": {
+    "description": "%s第 %d 行",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "int"
+      }
+    }
+  },
+  "msg0220": "的键",
+  "msg0221": "的值",
+  "msg0222": "鉴权用户名",
+  "msg0223": "鉴权密码",
+  "msg0224": "请求体",
+  "msg0225": "Multipart 第 {p0, number, ::group-off} 个字段",
+  "@msg0225": {
+    "description": "Multipart 第 %d 个字段",
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "msg0226": "的名称",
+  "msg0227": "的内容类型",
+  "msg0228": "的文件路径",
+  "msg0229": "二进制文件路径",
+  "msg0230": "已复制二进制响应的 Base64 文本",
+  "msg0231": "已复制响应正文",
+  "msg0232": "保存响应失败：",
+  "msg0233": "响应已保存到",
+  "msg0234": "重定向 {p0, number, ::group-off}: {p1}",
+  "@msg0234": {
+    "description": "重定向 %d: %s",
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "msg0235": "请输入请求 URL",
+  "msg0236": "请输入 Bearer Token",
+  "msg0237": "请输入用户名",
+  "msg0238": "请输入 API Key 名称",
+  "msg0239": "请输入 API Key 值",
+  "msg0240": "未知的鉴权类型：{p0}",
+  "@msg0240": {
+    "description": "未知的鉴权类型：%s",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "msg0241": "请求已取消",
+  "msg0242": "请求超时",
+  "msg0243": "缺少路径参数：",
+  "msg0244": "缺少路径参数",
+  "msg0245": "鉴权信息不完整",
+  "msg0246": "请求包含未解析的凭据，请重新发送",
+  "msg0247": "暂不支持该鉴权方式",
+  "msg0248": "暂不支持该请求体类型",
+  "msg0249": "请求体文件不存在",
+  "msg0250": "请选择请求体文件",
+  "msg0251": "请求失败：",
+  "msg0252": "请求",
+  "msg0253": "发送当前请求；WS 已连接时发送消息",
+  "msg0254": "Ctrl/Cmd + .  或  Esc",
+  "msg0255": "取消正在发送的请求或正在连接的 WS",
+  "msg0256": "视图",
+  "msg0257": "切换到集合",
+  "msg0258": "切换到历史",
+  "msg0259": "打开环境管理",
+  "msg0260": "导入集合",
+  "msg0261": "快捷键",
+  "msg0262": "Windows / Linux 使用 Ctrl，macOS 使用 Cmd。",
+  "msg0263": "关闭快捷键说明",
+  "msg0264": "搜索历史",
+  "msg0265": "搜索集合和请求",
+  "msg0266": "搜索",
+  "msg0267": "清除搜索",
+  "msg0268": "新建 HTTP 请求 / WS 连接 / 集合",
+  "msg0269": "历史",
+  "msg0270": "侧栏视图",
+  "msg0271": "环境",
+  "msg0272": "管理",
+  "msg0273": "管理环境",
+  "msg0274": "没有匹配的请求",
+  "msg0275": "换一个关键词试试。",
+  "msg0276": "集合树",
+  "msg0277": "还没有历史记录",
+  "msg0278": "发送请求后，这里会出现记录。",
+  "msg0279": "没有匹配的历史记录",
+  "msg0280": "设置",
+  "msg0281": "快捷键说明",
+  "msg0282": "关于 WireReq",
+  "msg0283": "新建 HTTP 请求",
+  "msg0284": "新建 WS 连接",
+  "msg0285": "新建集合",
+  "msg0286": "正在检查更新…",
+  "msg0287": "检查失败，请稍后重试",
+  "msg0288": "检查更新失败，请稍后重试",
+  "msg0289": "当前版本不支持自动更新",
+  "msg0290": "WireReq 已是最新版本",
+  "msg0291": "WireReq 有新版本",
+  "msg0292": "点击查看更新说明并下载。",
+  "msg0293": "开发版本",
+  "msg0294": "版本 v",
+  "msg0295": "检查更新",
+  "msg0296": "好",
+  "msg0297": "更新",
+  "msg0298": "下载并安装更新",
+  "msg0299": "未知大小",
+  "msg0300": "已完成",
+  "msg0301": "安装失败：",
+  "msg0302": "更新失败：",
+  "msg0303": "重试",
+  "msg0304": "已取消下载",
+  "msg0305": "发现新版本",
+  "msg0306": "当前",
+  "msg0307": " → 新版本",
+  "msg0308": "（该版本未提供说明）",
+  "msg0309": "正在下载…",
+  "msg0310": "正在下载更新…",
+  "msg0311": "更新已安装，正在重启…",
+  "msg0312": "已下载到",
+  "msg0313": "取消下载",
+  "msg0314": "打开所在目录",
+  "msg0315": "打开下载目录",
+  "msg0316": "关闭更新",
+  "msg0317": "稍后",
+  "msg0318": "稍后再说",
+  "msg0319": "手动安装",
+  "msg0320": "打开下载页面",
+  "msg0321": "下载",
+  "msg0322": "下载安装包",
+  "msg0323": "二进制响应暂不支持保存为变体",
+  "msg0324": "将当前实时响应保存为变体",
+  "msg0325": "请求完成后可保存响应",
+  "msg0326": "切换到实时响应后可保存",
+  "msg0327": "发送请求后可保存响应",
+  "msg0328": "未知",
+  "msg0329": "ws:// 或 wss://",
+  "msg0330": "WebSocket 地址",
+  "msg0331": "消息",
+  "msg0332": "WebSocket 内容",
+  "msg0333": "消息流",
+  "msg0334": "{p0, number, ::group-off} 条",
+  "@msg0334": {
+    "description": "%d 条",
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "msg0335": "还没有消息",
+  "msg0336": "连接后，发送或接收的消息会显示在这里。",
+  "msg0337": "发送消息",
+  "msg0338": "消息类型",
+  "msg0339": "输入要发送的消息",
+  "msg0340": "消息内容",
+  "msg0341": "子协议",
+  "msg0342": "例如 json",
+  "msg0343": "接收",
+  "msg0344": "取消连接",
+  "msg0345": "断开连接",
+  "msg0346": "连接 WebSocket",
+  "msg0347": "发送中…",
+  "msg0348": "连接后发送",
+  "msg0349": "发送中",
+  "msg0350": "连接后才能发送",
+  "msg0351": "请输入 WebSocket 地址",
+  "msg0352": "连接失败：",
+  "msg0353": "消息超过上限",
+  "msg0354": "消息超过 {p0} 上限，连接已关闭。",
+  "@msg0354": {
+    "description": "消息超过 %s 上限，连接已关闭。",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "msg0355": "连接已断开：",
+  "msg0356": "客户端断开",
+  "msg0357": "请输入二进制文件路径",
+  "msg0358": "读取文件失败：",
+  "msg0359": "发送失败：",
+  "msg0360": "断开",
+  "msg0361": "连接",
+  "msg0362": "连接中…",
+  "msg0363": "已连接",
+  "msg0364": "已断开（{p0, number, ::group-off} {p1}）",
+  "@msg0364": {
+    "description": "已断开（%d %s）",
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "msg0365": "已断开（{p0, number, ::group-off}）",
+  "@msg0365": {
+    "description": "已断开（%d）",
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "msg0366": "未连接",
+  "msg0367": "当前请求不是 WebSocket 请求",
+  "msg0368": "WebSocket 地址必须使用 ws:// 或 wss://，并包含主机名",
+  "msg0369": "消息超过大小上限",
+  "msg0370": "连接已取消",
+  "msg0371": "连接超时",
+  "msg0372": "已跳过 {p0, number, ::group-off} 个 WebSocket 请求",
+  "@msg0372": {
+    "description": "已跳过 %d 个 WebSocket 请求",
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "msg0373": "OpenAPI 不支持鉴权，已跳过 {p0, number, ::group-off} 项鉴权配置",
+  "@msg0373": {
+    "description": "OpenAPI 不支持鉴权，已跳过 %d 项鉴权配置",
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "msg0374": "响应变体未写入 OpenAPI 文件",
+  "msg0375": "{p0, number, ::group-off} 个 multipart/二进制请求体已用示例字段表示，重新导入可能不完整",
+  "@msg0375": {
+    "description": "%d 个 multipart/二进制请求体已用示例字段表示，重新导入可能不完整",
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "msg0376": "{p0, number, ::group-off} 个同名同方法请求已追加路径后缀",
+  "@msg0376": {
+    "description": "%d 个同名同方法请求已追加路径后缀",
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "msg0377": "检测到 {p0, number, ::group-off} 个服务器地址，servers 仅写入第一个",
+  "@msg0377": {
+    "description": "检测到 %d 个服务器地址，servers 仅写入第一个",
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "msg0378": "解析 OpenAPI 文件失败：{p0}",
+  "@msg0378": {
+    "description": "解析 OpenAPI 文件失败：%w",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "msg0379": "OpenAPI 文件不是对象",
+  "msg0380": "暂不支持 Swagger 2.0，请使用 OpenAPI 3.0 或 3.1",
+  "msg0381": "OpenAPI 文件缺少 openapi 版本",
+  "msg0382": "仅支持 OpenAPI 3.0 和 3.1，当前为 {p0}",
+  "@msg0382": {
+    "description": "仅支持 OpenAPI 3.0 和 3.1，当前为 %s",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "msg0383": "OpenAPI 导入",
+  "msg0384": "OpenAPI 文件中没有可导入的 HTTP 操作",
+  "msg0385": "生成请求体示例失败：{p0}",
+  "@msg0385": {
+    "description": "生成请求体示例失败：%w",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "msg0386": "OpenAPI schema 嵌套过深",
+  "msg0387": "OpenAPI 引用层级过深",
+  "msg0388": "无法解析 OpenAPI 引用 {p0}",
+  "@msg0388": {
+    "description": "无法解析 OpenAPI 引用 %s",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "msg0389": "不是 Postman Collection",
+  "msg0390": "解析 Postman 文件失败：{p0}",
+  "@msg0390": {
+    "description": "解析 Postman 文件失败：%w",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "msg0391": "Postman 导入",
+  "msg0392": "集合包含 pre-request / test 脚本，暂不支持，已跳过",
+  "msg0393": "文件顶层是数组而不是 '{info, item}，已自动按集合处理'",
+  "msg0394": "Postman 集合中没有可导入的 HTTP 请求",
+  "msg0395": "第 {p0, number, ::group-off} 个 item 不是对象，已跳过",
+  "@msg0395": {
+    "description": "第 %d 个 item 不是对象，已跳过",
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "msg0396": "文件夹 \"{p0}\" 含脚本，暂不支持，已跳过",
+  "@msg0396": {
+    "description": "文件夹 %q 含脚本，暂不支持，已跳过",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "msg0397": "项目 \"{p0}\" 既没有 item 也没有 request，已跳过",
+  "@msg0397": {
+    "description": "项目 %q 既没有 item 也没有 request，已跳过",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "msg0398": "请求 \"{p0}\" 的 request 字段格式异常，已按空请求导入",
+  "@msg0398": {
+    "description": "请求 %q 的 request 字段格式异常，已按空请求导入",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "msg0399": "请求 \"{p0}\" 含 pre-request / test 脚本，暂不支持，已跳过",
+  "@msg0399": {
+    "description": "请求 %q 含 pre-request / test 脚本，暂不支持，已跳过",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "msg0400": "\"{p0}\" 的 API Key 位置 \"{p1}\" 不支持，已按 Header 导入",
+  "@msg0400": {
+    "description": "%q 的 API Key 位置 %q 不支持，已按 Header 导入",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "msg0401": "{p0} 的认证类型 \"{p1}\" 暂不支持，已忽略",
+  "@msg0401": {
+    "description": "%s 的认证类型 %q 暂不支持，已忽略",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "msg0402": "查询",
+  "msg0403": "请求 \"{p0}\" 的第 {p1, number, ::group-off} 个{p2}字段格式异常，已跳过",
+  "@msg0403": {
+    "description": "请求 %q 的第 %d 个%s字段格式异常，已跳过",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "int"
+      },
+      "p2": {
+        "type": "String"
+      }
+    }
+  },
+  "msg0404": "请求 \"{p0}\" 的第 {p1, number, ::group-off} 个{p2}字段 \"{p3}\" 的值是数组，已自动取第一项",
+  "@msg0404": {
+    "description": "请求 %q 的第 %d 个%s字段 %q 的值是数组，已自动取第一项",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "int"
+      },
+      "p2": {
+        "type": "String"
+      },
+      "p3": {
+        "type": "String"
+      }
+    }
+  },
+  "msg0405": "请求 \"{p0}\" 的第 {p1, number, ::group-off} 个 header \"{p2}\" 的值是数组，已自动取第一项",
+  "@msg0405": {
+    "description": "请求 %q 的第 %d 个 header %q 的值是数组，已自动取第一项",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "int"
+      },
+      "p2": {
+        "type": "String"
+      }
+    }
+  },
+  "msg0406": "请求 \"{p0}\" 的二进制请求体没有文件路径",
+  "@msg0406": {
+    "description": "请求 %q 的二进制请求体没有文件路径",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "msg0407": "请求 \"{p0}\" 使用 GraphQL 请求体，暂不支持，已按无请求体导入",
+  "@msg0407": {
+    "description": "请求 %q 使用 GraphQL 请求体，暂不支持，已按无请求体导入",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "msg0408": "请求 \"{p0}\" 的请求体模式 \"{p1}\" 暂不支持，已按无请求体导入",
+  "@msg0408": {
+    "description": "请求 %q 的请求体模式 %q 暂不支持，已按无请求体导入",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "msg0409": "请求 \"{p0}\" 的第 {p1, number, ::group-off} 个 multipart 字段格式异常，已跳过",
+  "@msg0409": {
+    "description": "请求 %q 的第 %d 个 multipart 字段格式异常，已跳过",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "int"
+      }
+    }
+  },
+  "msg0410": "请求 \"{p0}\" 的 multipart 文件字段 \"{p1}\" 包含多个文件，仅导入第一个",
+  "@msg0410": {
+    "description": "请求 %q 的 multipart 文件字段 %q 包含多个文件，仅导入第一个",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "msg0411": "请求 \"{p0}\" 的 multipart 文件字段 \"{p1}\" 没有本地文件路径",
+  "@msg0411": {
+    "description": "请求 %q 的 multipart 文件字段 %q 没有本地文件路径",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "msg0412": "请求 \"{p0}\" 的第 {p1, number, ::group-off} 个响应示例格式异常，已跳过",
+  "@msg0412": {
+    "description": "请求 %q 的第 %d 个响应示例格式异常，已跳过",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "int"
+      }
+    }
+  },
+  "msg0413": "响应 {p0, number, ::group-off}",
+  "@msg0413": {
+    "description": "响应 %d",
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "msg0414": "变量 \"{p0}\" 重复，已保留第一个值",
+  "@msg0414": {
+    "description": "变量 %q 重复，已保留第一个值",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "msg0415": "外观",
+  "msg0416": "这些设置会立即生效并自动保存。",
+  "msg0417": "语言",
+  "msg0418": "简体中文",
+  "msg0419": "界面语言",
+  "msg0420": "主题",
+  "msg0421": "浅色",
+  "msg0422": "深色",
+  "msg0423": "跟随系统",
+  "msg0424": "跟随系统会自动响应系统外观变化。",
+  "msg0425": "完成",
+  "msg0426": "关闭外观",
+  "msg0427": "关闭设置",
+  "msg0428": "最小化",
+  "msg0429": "最大化",
+  "msg0430": "还原",
+  "msg0431": "关闭窗口",
+  "msg0432": "当前 ",
+  "msg0433": " → 新版本 ",
+  "msg0434": "正在下载… ",
+  "msg0435": "已下载到 ",
+  "msg0436": "设置中心",
+  "msg0437": "通用",
+  "msg0438": "背景",
+  "msg0439": "标准",
+  "msg0440": "深灰",
+  "msg0441": "纯黑",
+  "msg0442": "米色",
+  "msg0443": "主色",
+  "msg0444": "紫",
+  "msg0445": "蓝",
+  "msg0446": "青",
+  "msg0447": "绿",
+  "msg0448": "橙",
+  "msg0449": "粉",
+  "msg0450": "字体大小",
+  "msg0451": "重置",
+  "msg0452": "Headers",
+  "msg0453": "其他",
+  "msg0454": "超时时间",
+  "msg0455": "请求超时时间",
+  "msg0456": "0 为不限制超时时间，默认 30000 毫秒。",
+  "msg0457": "毫秒",
+  "msg0458": "不限制",
+  "msg0459": "自动跟随重定向",
+  "msg0460": "自动跟随 HTTP 重定向。",
+  "msg0461": "发送无缓存头",
+  "msg0462": "为请求添加 Cache-Control 和 Pragma 头。",
+  "msg0463": "所有窗口关闭时",
+  "msg0464": "退出",
+  "msg0465": "每次询问",
+  "msg0466": "最小化到托盘",
+  "msg0467": "密度",
+  "msg0468": "紧凑",
+  "msg0469": "面板宽度",
+  "msg0470": "恢复默认布局",
+  "msg0471": "恢复默认",
+  "msg0472": "界面",
+  "msg0473": "工具",
+  "msg0474": "应用",
+  "msg0475": "重启后生效",
+  "msg0476": "无效的请求超时",
+  "msg0477": "外观设置说明",
+  "msg0478": "选择应用显示语言。",
+  "msg0479": "选择界面背景。",
+  "msg0480": "选择按钮和选中态颜色。",
+  "msg0481": "调整界面文字大小。",
+  "msg0482": "调整列表和间距。",
+  "msg0483": "恢复默认侧栏和分隔位置。",
+  "msg0484": "查看",
+  "msg0485": "查看当前支持的所有快捷键。",
+  "msg0486": "从本地文件或 URL 导入 OpenAPI / Postman 集合。",
+  "msg0487": "查看版本信息和检查更新。",
+  "msg0488": "退出 WireReq？",
+  "msg0489": "确定要退出 WireReq 吗？"
+}

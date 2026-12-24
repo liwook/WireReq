@@ -3,6 +3,7 @@
   "identifier": "io.github.liwook.wirereq",
   "version": "0.5.5",
   "out": "build",
+  "i18n": { "dir": "locales", "source": "zh-Hans" },
   "updates": {
     "publicKey": "oIyld163jV/4oCA0EVRh9A/964nkxHIbxfPF1FialIA=",
     "github": "liwook/WireReq"
