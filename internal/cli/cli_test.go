@@ -210,6 +210,82 @@ func TestCLISingleLineJSONAndCommands(t *testing.T) {
 	})
 }
 
+func TestCLIOutputKeepsReadableUTF8(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"消息":"中文响应"}`))
+	}))
+	defer server.Close()
+	dir := newTestWorkspace(t, server)
+
+	code, res, line := runCLI("list", "--data-dir", dir)
+	if code != 0 || res["ok"] != true {
+		t.Fatalf("code=%d res=%v", code, res)
+	}
+	if !strings.Contains(line, `"默认集合"`) || !strings.Contains(line, `"创建订单"`) {
+		t.Errorf("list output does not print Chinese as UTF-8: %q", line)
+	}
+	items := res["data"].([]any)
+	first := items[0].(map[string]any)
+	if first["collection"] != "默认集合" || first["name"] != "创建订单" {
+		t.Errorf("list names = %v", first)
+	}
+
+	code, res, line = runCLI("send", "req-1", "--data-dir", dir,
+		"--env-var", "TOKEN="+testTokenValue,
+		"--env-var", "WIREREQ_AUTH_TOKEN="+testBearer)
+	if code != 0 || res["ok"] != true {
+		t.Fatalf("code=%d res=%v", code, res)
+	}
+	if !strings.Contains(line, "消息") || !strings.Contains(line, "中文响应") {
+		t.Errorf("send output does not print Chinese as UTF-8: %q", line)
+	}
+	data := res["data"].(map[string]any)
+	if data["body"] != `{"消息":"中文响应"}` {
+		t.Errorf("send body = %v", data["body"])
+	}
+}
+
+func TestCLIHelpIncludesEmbeddedGuideAndAgentRule(t *testing.T) {
+	guide := "# Agent guide\nDefault path: " + DefaultExePath + "\n"
+	var out bytes.Buffer
+	code := RunWithGuide([]string{"help"}, &out, &bytes.Buffer{}, guide)
+	if code != 0 {
+		t.Fatalf("code=%d out=%q", code, out.String())
+	}
+	if strings.Contains(strings.TrimSuffix(out.String(), "\n"), "\n") {
+		t.Fatalf("help output not single line: %q", out.String())
+	}
+	var res struct {
+		OK      bool   `json:"ok"`
+		Command string `json:"command"`
+		Data    struct {
+			Executable string   `json:"executable"`
+			Commands   []string `json:"commands"`
+			AgentRule  string   `json:"agentRule"`
+			PowerShell string   `json:"powershell"`
+			Guide      string   `json:"guide"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(out.Bytes(), &res); err != nil {
+		t.Fatal(err)
+	}
+	if !res.OK || res.Command != "help" {
+		t.Fatalf("unexpected result: %+v", res)
+	}
+	if res.Data.Executable == "" || !strings.Contains(res.Data.AgentRule, res.Data.Executable) {
+		t.Errorf("executable=%q agentRule=%q", res.Data.Executable, res.Data.AgentRule)
+	}
+	if !strings.Contains(res.Data.AgentRule, PowerShellUTF8Setup) || !strings.Contains(res.Data.PowerShell, PowerShellUTF8Setup) {
+		t.Errorf("PowerShell UTF-8 setup missing from help: rule=%q powershell=%q", res.Data.AgentRule, res.Data.PowerShell)
+	}
+	if !strings.Contains(res.Data.Guide, res.Data.Executable) || strings.Contains(res.Data.Guide, DefaultExePath) {
+		t.Errorf("guide not adapted to local path: %q", res.Data.Guide)
+	}
+	if len(res.Data.Commands) != 5 {
+		t.Errorf("commands=%v", res.Data.Commands)
+	}
+}
+
 func TestCLIErrorsAreSingleLineJSON(t *testing.T) {
 	cases := [][]string{
 		{},

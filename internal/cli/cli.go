@@ -34,12 +34,20 @@ var errUsage = errors.New("cli: invalid arguments")
 // Run executes args (without the program name) and writes exactly one line of
 // JSON to stdout, including on failure. It returns the process exit code.
 func Run(args []string, stdout, stderr io.Writer) int {
+	return RunWithGuide(args, stdout, stderr, "")
+}
+
+// RunWithGuide is Run with the embedded markdown agent guide, which the help
+// command returns alongside the machine-specific usage details.
+func RunWithGuide(args []string, stdout, stderr io.Writer, guide string) int {
 	_ = stderr // errors are reported on stdout as JSON so PowerShell GUI-subsystem callers can see them
 	command := ""
 	if len(args) > 0 {
 		command = args[0]
 	}
 	write := func(res result) int {
+		// Raw UTF-8 JSON keeps Chinese readable; PowerShell 5.1 callers set
+		// [Console]::OutputEncoding (see AgentRule / help) before redirecting stdout.
 		enc := json.NewEncoder(stdout)
 		enc.SetEscapeHTML(false)
 		if err := enc.Encode(res); err != nil {
@@ -51,10 +59,14 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 
+	if command == "help" {
+		return write(result{OK: true, Command: command, Data: cmdHelp(guide, ExecutablePath())})
+	}
+
 	if command != "list" && command != "get" && command != "schema" && command != "send" {
 		return write(result{
 			Command: command,
-			Error:   "usage: wirereq <list|get|schema|send> [id] [--data-dir DIR] [--env NAME] [--env-var NAME=VALUE] [--timeout DURATION]",
+			Error:   "usage: wirereq <list|get|schema|send|help> [id] [--data-dir DIR] [--env NAME] [--env-var NAME=VALUE] [--timeout DURATION]",
 		})
 	}
 

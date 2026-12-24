@@ -20,6 +20,9 @@ import (
 //go:embed resources/icon.png
 var appIconPNG []byte
 
+//go:embed docs/agent-cli.md
+var agentGuide string
+
 func configureWindowClose(window *mygo.Window, mode string) {
 	if mode != "ask" && mode != "tray" {
 		return
@@ -48,7 +51,7 @@ func shouldRunCLI(args []string) bool {
 
 func main() {
 	if shouldRunCLI(os.Args) {
-		os.Exit(cli.Run(os.Args[1:], os.Stdout, os.Stderr))
+		os.Exit(cli.RunWithGuide(os.Args[1:], os.Stdout, os.Stderr, agentGuide))
 	}
 
 	var (

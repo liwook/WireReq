@@ -11,6 +11,7 @@ func TestShouldRunCLI(t *testing.T) {
 		{[]string{"WireReq", "--updated"}, false},
 		{[]string{"WireReq", "--mygo-opened-at-login"}, false},
 		{[]string{"WireReq", "list"}, true},
+		{[]string{"WireReq", "help"}, true},
 		{[]string{"WireReq", "get", "req-1"}, true},
 		{[]string{"WireReq", "send", "req-1", "--env-var", "TOKEN=x"}, true},
 		{[]string{"WireReq", "unknown"}, true},
