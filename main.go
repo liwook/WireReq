@@ -6,6 +6,7 @@ import (
 	"log"
 	"log/slog"
 	"os"
+	"strings"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -38,8 +39,15 @@ func configureWindowClose(window *mygo.Window, mode string) {
 	})
 }
 
+// shouldRunCLI distinguishes headless CLI invocations from GUI startup flags.
+// MyGo's updater relaunches the app with "--updated" (and startup can add
+// "--mygo-opened-at-login"); those must reach mygo.App.Run, not the CLI.
+func shouldRunCLI(args []string) bool {
+	return len(args) > 1 && !strings.HasPrefix(args[1], "-")
+}
+
 func main() {
-	if len(os.Args) > 1 {
+	if shouldRunCLI(os.Args) {
 		os.Exit(cli.Run(os.Args[1:], os.Stdout, os.Stderr))
 	}
 
