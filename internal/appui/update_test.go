@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"github.com/liwook/WireReq/internal/i18n"
 )
 
 func newTestAppWithUpdates(t *testing.T, check func(context.Context) (*mygo.Update, error), install func(context.Context, *mygo.Update, func(int64, int64)) error) (*App, *ui.Tester, chan []string) {
@@ -30,6 +31,7 @@ func newTestAppWithUpdates(t *testing.T, check func(context.Context) (*mygo.Upda
 	}
 	tt := ui.NewTester(app.View, 1440, 900)
 	t.Cleanup(tt.Close)
+	tt.SetLocale(i18n.ToTag(app.language.Peek()))
 	tt.Frame()
 	return app, tt, relaunched
 }

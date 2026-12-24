@@ -6,6 +6,7 @@ import (
 	"sync/atomic"
 
 	"github.com/egoist/mygo"
+	mygoi18n "github.com/egoist/mygo/i18n"
 )
 
 // Language identifies a UI language stored in workspace preferences.
@@ -18,7 +19,12 @@ const (
 
 var current atomic.Value
 
-func init() { current.Store(Chinese) }
+func init() {
+	current.Store(Chinese)
+	// Match the previous default before the app applies its persisted
+	// preference, so headless tests do not depend on the OS UI language.
+	mygoi18n.SetLocaleFunc(func() string { return ToTag(Chinese) })
+}
 
 // Current returns the language last applied by SetLanguage.
 func Current() Language {
