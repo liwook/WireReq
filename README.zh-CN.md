@@ -59,6 +59,19 @@ OpenAPI 导入对话框：
 
 当前版本暂不包含：脚本和断言、OAuth2 浏览器授权、GraphQL/gRPC、Mock Server、云同步和插件系统。
 
+## Headless CLI（供 AI Agent 调用）
+
+带子命令运行时，WireReq 不启动图形界面，直接以单行 JSON 输出，可让外部 AI agent 调用你在桌面端已调通的请求（不涉及任何模型 API 密钥）：
+
+```sh
+WireReq.exe list                  # 列出已保存请求
+WireReq.exe get <id>              # 查看请求定义（凭据已脱敏）
+WireReq.exe schema <id>           # 查看所需环境变量与凭据变量名
+WireReq.exe send <id> --env-var TOKEN=...   # 发送 HTTP 请求
+```
+
+公共选项：`--data-dir <dir>`、`--env <name>`、`--env-var NAME=VALUE`（可重复）、`--timeout 10s`。不读取系统凭据库；secret 只认显式 `--env-var`。agent 如何在本机定位执行文件，见 [docs/agent-cli.md](docs/agent-cli.md)。
+
 ## 开发
 
 环境要求：

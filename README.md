@@ -59,6 +59,19 @@ The OpenAPI import dialog:
 
 Not planned for the current release: scripts and assertions, OAuth2 browser flows, GraphQL/gRPC, a mock server, cloud sync, and plugins.
 
+## Headless CLI (for AI agents)
+
+When invoked with a subcommand, WireReq runs without a GUI and prints single-line JSON, letting an external AI agent call requests you have already configured in the desktop app (no model API key required):
+
+```sh
+WireReq.exe list                  # list saved requests
+WireReq.exe get <id>              # inspect a request (credentials redacted)
+WireReq.exe schema <id>           # variables and credential names it needs
+WireReq.exe send <id> --env-var TOKEN=...   # send an HTTP request
+```
+
+Common flags: `--data-dir <dir>`, `--env <name>`, `--env-var NAME=VALUE` (repeatable), `--timeout 10s`. The system credential store is never read; secrets come only from explicit `--env-var`. See [docs/agent-cli.md](docs/agent-cli.md) for how an agent locates the executable on your machine.
+
 ## Development
 
 Requirements:
