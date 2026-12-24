@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/liwook/WireReq/internal/appui"
+	"github.com/liwook/WireReq/internal/cli"
 	"github.com/liwook/WireReq/internal/i18n"
 	"github.com/liwook/WireReq/internal/logging"
 )
@@ -37,6 +38,10 @@ func configureWindowClose(window *mygo.Window, mode string) {
 }
 
 func main() {
+	if len(os.Args) > 1 {
+		os.Exit(cli.Run(os.Args[1:], os.Stdout, os.Stderr))
+	}
+
 	var (
 		logger *slog.Logger
 		closer io.Closer
