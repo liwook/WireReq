@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/liwook/WireReq/internal/workspace"
 )
 
@@ -310,5 +311,37 @@ func TestResolvedURLPreview(t *testing.T) {
 	tt.Frame()
 	if tt.HasText("http://localhost:8080/api/users") {
 		t.Errorf("URL preview remained after removing variables")
+	}
+}
+
+func TestURLVariableRanges(t *testing.T) {
+	app, tt := newTestAppWithSecrets(t, newMemorySecrets())
+	env := app.activeEnvironment()
+	addRuntimeEnvironmentVariable(env, "host", "localhost:8080")
+	addRuntimeEnvironmentVariable(env, "TOKEN", "s3cret")
+	// Mark TOKEN as a secret variable.
+	for _, variable := range env.variables.Get() {
+		if variable.name.Get() == "TOKEN" {
+			variable.secret.Set(true)
+		}
+	}
+	tt.Frame()
+
+	raw := "http://{{host}}/{{missing}}/{{TOKEN}}"
+	ranges := app.urlVariableRanges(raw)
+	if len(ranges) != 3 {
+		t.Fatalf("ranges = %d, want 3", len(ranges))
+	}
+	wantSpans := [][2]int{{7, 15}, {16, 27}, {28, 37}}
+	for i, r := range ranges {
+		if r.Start != wantSpans[i][0] || r.End != wantSpans[i][1] {
+			t.Errorf("range %d = [%d,%d), want %v", i, r.Start, r.End, wantSpans[i])
+		}
+	}
+	if ranges[0].Color != s.Palette.Text || ranges[1].Color != s.Palette.Danger || ranges[2].Color != accentStrong {
+		t.Errorf("unexpected state colors: %v, %v, %v", ranges[0].Color, ranges[1].Color, ranges[2].Color)
+	}
+	if ranges[2].BorderWidth <= 0 {
+		t.Errorf("secret range missing border: %+v", ranges[2])
 	}
 }

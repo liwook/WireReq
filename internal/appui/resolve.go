@@ -2,12 +2,77 @@ package appui
 
 import (
 	"errors"
+	"regexp"
 	"strings"
+	"unicode/utf8"
 
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
 	"github.com/liwook/WireReq/internal/resolve"
 	"github.com/liwook/WireReq/internal/workspace"
 	"github.com/liwook/WireReq/locales"
 )
+
+var urlVariablePattern = regexp.MustCompile(`\{\{([^{}]+)\}\}`)
+
+// urlVarRef locates one {{variable}} in a URL by rune offsets and classifies
+// it against the active environment.
+type urlVarRef struct {
+	Start, End int
+	Name       string
+	Defined    bool
+	Secret     bool
+}
+
+func (a *App) urlVariableRefs(raw string) []urlVarRef {
+	vars := map[string]bool{}
+	env := a.activeEnvironment()
+	if env != nil {
+		for _, variable := range env.variables.Get() {
+			name := strings.TrimSpace(variable.name.Get())
+			if name != "" {
+				vars[name] = variable.secret.Get()
+			}
+		}
+	}
+	var out []urlVarRef
+	for _, loc := range urlVariablePattern.FindAllStringSubmatchIndex(raw, -1) {
+		name := strings.TrimSpace(raw[loc[2]:loc[3]])
+		secret, defined := vars[name]
+		out = append(out, urlVarRef{
+			Start:   utf8.RuneCountInString(raw[:loc[0]]),
+			End:     utf8.RuneCountInString(raw[:loc[1]]),
+			Name:    name,
+			Defined: defined,
+			Secret:  defined && secret,
+		})
+	}
+	return out
+}
+
+// urlVariableRanges styles {{variables}} in the URL input: neutral for
+// defined plain variables, accent for secrets, and danger for undefined ones.
+func (a *App) urlVariableRanges(raw string) []ui.TextRange {
+	var out []ui.TextRange
+	for _, ref := range a.urlVariableRefs(raw) {
+		r := ui.TextRange{Start: ref.Start, End: ref.End, Radius: 4, PaddingX: 2}
+		switch {
+		case !ref.Defined:
+			r.Color = s.Palette.Danger
+			r.Background = s.Palette.Danger.Alpha(0.12)
+		case ref.Secret:
+			r.Color = accentStrong
+			r.Background = accentTint
+			r.BorderWidth = 1
+			r.BorderColor = accentStrong.Alpha(0.35)
+		default:
+			r.Color = s.Palette.Text
+			r.Background = s.Palette.SurfaceHover
+		}
+		out = append(out, r)
+	}
+	return out
+}
 
 func (a *App) interpolationVars() map[string]string {
 	values := map[string]string{}

@@ -63,7 +63,9 @@ func (a *App) httpRequest(req *request) {
 				c := methodColor(req.method.Get())
 				return s.Of(s.Background(c.Alpha(0.10)), s.BorderColor(c), s.TextColor(c))
 			}))
-			ui.TextInput(req.url).Placeholder(locales.Msg0070()).Label(locales.Msg0071()).Style(requestURLStyle)
+			ui.TextInput(req.url).Placeholder(locales.Msg0070()).
+				TextRanges(func() []ui.TextRange { return a.urlVariableRanges(req.url.Get()) }).
+				Label(locales.Msg0071()).Style(requestURLStyle)
 			ui.Show(func() bool { return !req.sending.Get() },
 				func() {
 					ui.PrimaryButton(locales.Msg0072).Label(locales.Msg0072()).Tooltip(shortcutTooltip(locales.Msg0073(), ui.Cmd, ui.KeyEnter)).
