@@ -173,12 +173,14 @@ var (
 		s.Width(96), s.MinWidth(88), s.MaxWidth(s.Fill), s.NoShrink(true),
 		s.Radius(radiusSm), s.FontWeight(s.Semibold), fontSize(fontSizeSmall),
 	)
-	requestURLStyle             = s.Of(s.Grow(1), s.MinWidth(0))
-	requestSendStyle            = s.Of(s.Height(32), s.Padding(6, 16), s.NoShrink(true))
-	requestURLPreviewStyle      = s.Of(s.Width(s.Fill), s.Padding(0, 16, 8, 16), s.Align(s.Center), s.Gap(0))
-	requestURLPreviewArrowStyle = s.Of(fontSize(fontSizeSmall), s.TextColor(accentStrong), s.NoShrink(true))
-	requestURLPreviewTextStyle  = s.Of(fontSize(fontSizeSmall), s.TextColor(secondaryTextColor))
-	requestURLPreviewCopyStyle  = s.Of(
+	requestURLStyle                 = s.Of(s.Grow(1), s.MinWidth(0))
+	requestSendStyle                = s.Of(s.Height(32), s.Padding(6, 16), s.NoShrink(true))
+	requestURLPreviewStyle          = s.Of(s.Width(s.Fill), s.Padding(0, 16, 8, 16), s.Align(s.Center), s.Gap(0))
+	requestURLPreviewArrowStyle     = s.Of(fontSize(fontSizeSmall), s.TextColor(accentStrong), s.NoShrink(true))
+	requestURLPreviewTextStyle      = s.Of(fontSize(fontSizeSmall), s.TextColor(secondaryTextColor))
+	requestURLPreviewUndefinedStyle = s.Of(requestURLPreviewTextStyle, s.TextColor(s.Palette.Danger))
+	requestURLPreviewSecretStyle    = s.Of(requestURLPreviewTextStyle, s.TextColor(accentStrong), s.FontWeight(s.Bold))
+	requestURLPreviewCopyStyle      = s.Of(
 		s.Width(22), s.Height(22), s.Padding(0), s.Radius(4), s.NoShrink(true),
 		s.Background(s.Transparent), s.BorderWidth(0), s.TextColor(secondaryTextColor),
 		s.Hover(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)),

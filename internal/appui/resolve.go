@@ -179,9 +179,21 @@ func (a *App) urlPreviewSegments(raw string) []urlPreviewSegment {
 	return out
 }
 
-func (a *App) urlPreviewKey(raw string) string {
+func equalURLPreviewSegments(a, b []urlPreviewSegment) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func urlPreviewKey(segs []urlPreviewSegment) string {
 	var b strings.Builder
-	for _, seg := range a.urlPreviewSegments(raw) {
+	for _, seg := range segs {
 		switch {
 		case seg.Undefined:
 			b.WriteByte('!')
@@ -197,8 +209,8 @@ func (a *App) urlPreviewKey(raw string) string {
 	return b.String()
 }
 
-func (a *App) urlPreviewHasUndefined(raw string) bool {
-	for _, seg := range a.urlPreviewSegments(raw) {
+func urlPreviewHasUndefined(segs []urlPreviewSegment) bool {
+	for _, seg := range segs {
 		if seg.Undefined {
 			return true
 		}

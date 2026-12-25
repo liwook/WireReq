@@ -404,4 +404,10 @@ func TestCopyResolvedURLButton(t *testing.T) {
 	if err := tt.Click("复制实际 URL"); err == nil {
 		t.Error("copy button should be hidden when a variable is undefined")
 	}
+	if got := tt.Untracked(); len(got) > 0 {
+		t.Errorf("untracked signal reads: %v", got)
+	}
+	if got := tt.StaticEffects(); len(got) > 0 {
+		t.Errorf("static effects: %v", got)
+	}
 }

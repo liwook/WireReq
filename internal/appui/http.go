@@ -56,6 +56,9 @@ func (a *App) httpMain(req *request) {
 }
 
 func (a *App) httpRequest(req *request) {
+	preview := ui.NewMemoFunc(func() []urlPreviewSegment {
+		return a.urlPreviewSegments(req.url.Get())
+	}, equalURLPreviewSegments)
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background)).Children(func() {
 		ui.Row().Style(requestBarStyle).Children(func() {
 			methodSelect := ui.Select(req.method, httpMethods).Label(locales.Msg0069()).Style(requestMethodStyle)
@@ -80,27 +83,27 @@ func (a *App) httpRequest(req *request) {
 
 		ui.Show(func() bool { return strings.Contains(req.url.Get(), "{{") }, func() {
 			ui.Row().Style(requestURLPreviewStyle).Children(func() {
-				ui.Show(func() bool { return !a.urlPreviewHasUndefined(req.url.Get()) }, func() {
+				ui.Show(func() bool { return !urlPreviewHasUndefined(preview.Get()) }, func() {
 					ui.Box().Style(s.Padding(0, 6, 0, 0)).Children(func() {
 						ui.Text("→").Style(requestURLPreviewArrowStyle)
 					})
 				})
-				ui.DynamicOn(func() string { return a.urlPreviewKey(req.url.Get()) }, func(_ string) {
-					for _, seg := range a.urlPreviewSegments(req.url.Peek()) {
+				ui.DynamicOn(func() string { return urlPreviewKey(preview.Get()) }, func(_ string) {
+					for _, seg := range preview.Peek() {
 						st := requestURLPreviewTextStyle
 						switch {
 						case seg.Undefined:
-							st = s.Of(requestURLPreviewTextStyle, s.TextColor(s.Palette.Danger))
+							st = requestURLPreviewUndefinedStyle
 						case seg.Secret:
-							st = s.Of(requestURLPreviewTextStyle, s.TextColor(accentStrong), s.FontWeight(s.Bold))
+							st = requestURLPreviewSecretStyle
 						}
 						ui.Text(seg.Text).Style(st).Selectable()
 					}
 				})
 				ui.Spacer()
-				ui.Show(func() bool { return !a.urlPreviewHasUndefined(req.url.Get()) }, func() {
+				ui.Show(func() bool { return !urlPreviewHasUndefined(preview.Get()) }, func() {
 					ui.Button("").Label(locales.Msg0511()).Tooltip(locales.Msg0511()).
-						OnClick(func() { a.copyResolvedURL(req.url.Get()) }).
+						OnClick(func() { a.copyResolvedURL(req.url.Peek()) }).
 						Style(requestURLPreviewCopyStyle).Children(func() {
 						ui.Icon(copyIcon).Style(s.Width(13), s.Height(13))
 					})
