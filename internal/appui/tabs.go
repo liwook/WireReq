@@ -80,10 +80,13 @@ func (a *App) settingsButton() {
 // buttons. New request modes are listed first so a future protocol such as
 // gRPC can be added here without changing either button.
 func (a *App) newItemMenu(menu *ui.Menu) {
-	menu.Item(locales.Msg0283()).OnClick(func() { a.newRequest(modeHTTP) })
-	menu.Item(locales.Msg0284()).OnClick(func() { a.newRequest(modeWS) })
+	menu.Style(s.MinWidth(190), s.Padding(6)).
+		ItemStyle(s.Padding(6, 10), s.MinHeight(30)).
+		SeparatorStyle(s.Margin(4, 8))
+	menu.Item(locales.Msg0283()).Icon(globeMenuIcon).OnClick(func() { a.newRequest(modeHTTP) })
+	menu.Item(locales.Msg0284()).Icon(bidirectionalMenuIcon).OnClick(func() { a.newRequest(modeWS) })
 	menu.Separator()
-	menu.Item(locales.Msg0285()).OnClick(func() { a.addCollection() })
+	menu.Item(locales.Msg0285()).Icon(folderMenuIcon).OnClick(func() { a.addCollection() })
 }
 
 func (a *App) tabStrip() {
