@@ -76,6 +76,26 @@ func (a *App) httpRequest(req *request) {
 				})
 		})
 
+		ui.Show(func() bool { return strings.Contains(req.url.Get(), "{{") }, func() {
+			ui.Row().Style(requestURLPreviewStyle).Children(func() {
+				ui.Show(func() bool {
+					_, missing := a.resolvedURLPreview(req.url.Get())
+					return !missing
+				}, func() {
+					ui.Text("→").Style(requestURLPreviewArrowStyle)
+				})
+				ui.Text(func() string {
+					text, _ := a.resolvedURLPreview(req.url.Get())
+					return text
+				}).Style(s.Dynamic(func() s.Attr {
+					if _, missing := a.resolvedURLPreview(req.url.Get()); missing {
+						return s.Of(requestURLPreviewTextStyle, s.TextColor(s.Palette.Danger))
+					}
+					return requestURLPreviewTextStyle
+				})).Selectable()
+			})
+		})
+
 		ui.Row().Style(optionTabsRowStyle).Children(func() {
 			tabs := ui.Tabs(req.section, "Params", "Headers", "Body", "Auth")
 			tabs.Label(locales.Msg0076())

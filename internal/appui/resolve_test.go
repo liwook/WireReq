@@ -278,3 +278,37 @@ func TestResolveRequestMissingVariables(t *testing.T) {
 		t.Fatalf("resolved URL = %q", resolved.URL)
 	}
 }
+
+func TestResolvedURLPreview(t *testing.T) {
+	app, tt := newTestAppWithSecrets(t, newMemorySecrets())
+	env := app.activeEnvironment()
+	addRuntimeEnvironmentVariable(env, "host", "localhost:8080")
+	tt.Frame()
+
+	if got, missing := app.resolvedURLPreview("https://example.com/api/users"); got != "" || missing {
+		t.Fatalf("plain URL preview = %q, %v", got, missing)
+	}
+	if got, missing := app.resolvedURLPreview("http://{{host}}/api/users"); got != "http://localhost:8080/api/users" || missing {
+		t.Fatalf("resolved preview = %q, %v", got, missing)
+	}
+	if got, missing := app.resolvedURLPreview("http://{{missingHost}}/api/users"); !missing || !strings.Contains(got, "{{missingHost}}") {
+		t.Fatalf("undefined preview = %q, %v", got, missing)
+	}
+
+	req := app.requests[testLoginID]
+	req.url.Set("http://{{host}}/api/users")
+	tt.Frame()
+	if !tt.HasText("http://localhost:8080/api/users") {
+		t.Errorf("URL preview not shown for templated URL")
+	}
+	req.url.Set("http://{{missingHost}}/api/users")
+	tt.Frame()
+	if !tt.HasText("{{missingHost}}") {
+		t.Errorf("URL preview not shown for undefined variable")
+	}
+	req.url.Set("https://example.com/api/users")
+	tt.Frame()
+	if tt.HasText("http://localhost:8080/api/users") {
+		t.Errorf("URL preview remained after removing variables")
+	}
+}

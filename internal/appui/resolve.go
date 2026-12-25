@@ -76,3 +76,21 @@ func (a *App) resolveRequest(spec workspace.Request) (workspace.Request, error) 
 	}
 	return resolved, nil
 }
+
+// resolvedURLPreview expands {{variables}} in raw for the active environment.
+// The second return value reports an undefined variable, so the UI can
+// highlight the message. Raw URLs without variables return an empty string.
+func (a *App) resolvedURLPreview(raw string) (string, bool) {
+	if !strings.Contains(raw, "{{") {
+		return "", false
+	}
+	resolved, err := resolve.Request(workspace.Request{URL: raw}, a.interpolationVars(), nil)
+	if err == nil {
+		return resolved.URL, false
+	}
+	var missing *resolve.UndefinedVariableError
+	if errors.As(err, &missing) {
+		return locales.Msg0218("URL", missing.Name), true
+	}
+	return err.Error(), true
+}

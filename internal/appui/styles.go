@@ -173,8 +173,11 @@ var (
 		s.Width(96), s.MinWidth(88), s.MaxWidth(s.Fill), s.NoShrink(true),
 		s.Radius(radiusSm), s.FontWeight(s.Semibold), fontSize(fontSizeSmall),
 	)
-	requestURLStyle  = s.Of(s.Grow(1), s.MinWidth(0))
-	requestSendStyle = s.Of(s.Height(32), s.Padding(6, 16), s.NoShrink(true))
+	requestURLStyle             = s.Of(s.Grow(1), s.MinWidth(0))
+	requestSendStyle            = s.Of(s.Height(32), s.Padding(6, 16), s.NoShrink(true))
+	requestURLPreviewStyle      = s.Of(s.Width(s.Fill), s.Padding(0, 16, 8, 16), s.Align(s.Center), s.Gap(6))
+	requestURLPreviewArrowStyle = s.Of(fontSize(fontSizeSmall), s.TextColor(accentStrong), s.NoShrink(true))
+	requestURLPreviewTextStyle  = s.Of(fontSize(fontSizeSmall), s.TextColor(secondaryTextColor))
 
 	optionTabsRowStyle = s.Of(
 		s.Width(s.Fill), s.Padding(0, 16), s.Align(s.Center),
