@@ -223,3 +223,17 @@ func (a *App) resolvedURLPreview(raw string) (string, bool) {
 	}
 	return err.Error(), true
 }
+
+// copyResolvedURL copies the full expanded URL, including secret values, to
+// the clipboard. It is only called when all variables are defined.
+func (a *App) copyResolvedURL(raw string) {
+	url, missing := a.resolvedURLPreview(raw)
+	if missing || url == "" {
+		return
+	}
+	if err := a.writeClipboard(url); err != nil {
+		a.notice.Set(locales.Msg0043() + err.Error())
+		return
+	}
+	a.notice.Set(locales.Msg0512())
+}

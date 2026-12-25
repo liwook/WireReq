@@ -86,7 +86,7 @@ func (a *App) httpRequest(req *request) {
 					})
 				})
 				ui.DynamicOn(func() string { return a.urlPreviewKey(req.url.Get()) }, func(_ string) {
-					for _, seg := range a.urlPreviewSegments(req.url.Get()) {
+					for _, seg := range a.urlPreviewSegments(req.url.Peek()) {
 						st := requestURLPreviewTextStyle
 						switch {
 						case seg.Undefined:
@@ -96,6 +96,14 @@ func (a *App) httpRequest(req *request) {
 						}
 						ui.Text(seg.Text).Style(st).Selectable()
 					}
+				})
+				ui.Spacer()
+				ui.Show(func() bool { return !a.urlPreviewHasUndefined(req.url.Get()) }, func() {
+					ui.Button("").Label(locales.Msg0511()).Tooltip(locales.Msg0511()).
+						OnClick(func() { a.copyResolvedURL(req.url.Get()) }).
+						Style(requestURLPreviewCopyStyle).Children(func() {
+						ui.Icon(copyIcon).Style(s.Width(13), s.Height(13))
+					})
 				})
 			})
 		})

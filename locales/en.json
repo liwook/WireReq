@@ -509,5 +509,7 @@
   "msg0507": "Inspect a request (credentials redacted)",
   "msg0508": "Show required variables and credential names",
   "msg0509": "Send an HTTP request",
-  "msg0510": "Show full usage and agent rule"
+  "msg0510": "Show full usage and agent rule",
+  "msg0511": "Copy resolved URL",
+  "msg0512": "Resolved URL copied"
 }

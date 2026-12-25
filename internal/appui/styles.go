@@ -178,6 +178,12 @@ var (
 	requestURLPreviewStyle      = s.Of(s.Width(s.Fill), s.Padding(0, 16, 8, 16), s.Align(s.Center), s.Gap(0))
 	requestURLPreviewArrowStyle = s.Of(fontSize(fontSizeSmall), s.TextColor(accentStrong), s.NoShrink(true))
 	requestURLPreviewTextStyle  = s.Of(fontSize(fontSizeSmall), s.TextColor(secondaryTextColor))
+	requestURLPreviewCopyStyle  = s.Of(
+		s.Width(22), s.Height(22), s.Padding(0), s.Radius(4), s.NoShrink(true),
+		s.Background(s.Transparent), s.BorderWidth(0), s.TextColor(secondaryTextColor),
+		s.Hover(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)),
+		s.Focused(s.Background(s.Palette.SurfaceHover)),
+	)
 
 	optionTabsRowStyle = s.Of(
 		s.Width(s.Fill), s.Padding(0, 16), s.Align(s.Center),

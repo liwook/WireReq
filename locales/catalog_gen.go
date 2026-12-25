@@ -6415,3 +6415,27 @@ func Msg0510() string {
 func (msgs Messages) Msg0510() string {
 	return Catalog.Format(msgs.locale, "msg0510", nil)
 }
+
+// Msg0511 says "复制实际 URL"
+// in the language the app shows.
+func Msg0511() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0511() })
+}
+
+// Msg0511 says "复制实际 URL"
+// in the language of msgs.
+func (msgs Messages) Msg0511() string {
+	return Catalog.Format(msgs.locale, "msg0511", nil)
+}
+
+// Msg0512 says "已复制实际 URL"
+// in the language the app shows.
+func Msg0512() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0512() })
+}
+
+// Msg0512 says "已复制实际 URL"
+// in the language of msgs.
+func (msgs Messages) Msg0512() string {
+	return Catalog.Format(msgs.locale, "msg0512", nil)
+}

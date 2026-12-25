@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
 	"github.com/liwook/WireReq/internal/workspace"
 )
 
@@ -365,5 +366,42 @@ func TestURLVariableRanges(t *testing.T) {
 	}
 	if !foundSecret {
 		t.Errorf("masked secret segment missing: %+v", segs)
+	}
+}
+
+func TestCopyResolvedURLButton(t *testing.T) {
+	var clipboard string
+	app, err := New(Options{
+		DataDir: writeTestWorkspace(t, testWorkspaceData()),
+		Secrets: newMemorySecrets(),
+		WriteClipboard: func(text string) error {
+			clipboard = text
+			return nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	openInitialTabs(app)
+	tt := ui.NewTester(app.View, 1440, 900)
+	t.Cleanup(tt.Close)
+	tt.Frame()
+
+	env := app.activeEnvironment()
+	addRuntimeEnvironmentVariable(env, "host", "localhost:8080")
+	addRuntimeEnvironmentVariable(env, "TOKEN", "s3cret")
+	req := app.requests[testLoginID]
+	req.url.Set("http://{{host}}/api/{{TOKEN}}")
+	tt.Frame()
+	if err := tt.Click("复制实际 URL"); err != nil {
+		t.Fatal(err)
+	}
+	if clipboard != "http://localhost:8080/api/s3cret" {
+		t.Errorf("copied URL = %q, want full resolved value including secret", clipboard)
+	}
+	req.url.Set("http://{{missingHost}}/api")
+	tt.Frame()
+	if err := tt.Click("复制实际 URL"); err == nil {
+		t.Error("copy button should be hidden when a variable is undefined")
 	}
 }
