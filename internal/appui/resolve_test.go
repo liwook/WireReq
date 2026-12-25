@@ -299,8 +299,8 @@ func TestResolvedURLPreview(t *testing.T) {
 	req := app.requests[testLoginID]
 	req.url.Set("http://{{host}}/api/users")
 	tt.Frame()
-	if !tt.HasText("http://localhost:8080/api/users") {
-		t.Errorf("URL preview not shown for templated URL")
+	if !tt.HasText("localhost:8080") || !tt.HasText("/api/users") {
+		t.Errorf("URL preview not shown for templated URL: %v", tt.Texts())
 	}
 	req.url.Set("http://{{missingHost}}/api/users")
 	tt.Frame()
@@ -309,7 +309,7 @@ func TestResolvedURLPreview(t *testing.T) {
 	}
 	req.url.Set("https://example.com/api/users")
 	tt.Frame()
-	if tt.HasText("http://localhost:8080/api/users") {
+	if tt.HasText("localhost:8080") {
 		t.Errorf("URL preview remained after removing variables")
 	}
 }
@@ -343,5 +343,27 @@ func TestURLVariableRanges(t *testing.T) {
 	}
 	if ranges[2].BorderWidth <= 0 {
 		t.Errorf("secret range missing border: %+v", ranges[2])
+	}
+
+	segs := app.urlPreviewSegments("http://{{host}}/api/{{TOKEN}}/{{missing}}")
+	if len(segs) != 1 || !segs[0].Undefined || !strings.Contains(segs[0].Text, "{{missing}}") {
+		t.Fatalf("undefined preview segments = %+v", segs)
+	}
+	segs = app.urlPreviewSegments("http://{{host}}/api/{{TOKEN}}")
+	var got strings.Builder
+	for _, seg := range segs {
+		got.WriteString(seg.Text)
+	}
+	if got.String() != "http://localhost:8080/api/••••" {
+		t.Errorf("masked preview = %q", got.String())
+	}
+	foundSecret := false
+	for _, seg := range segs {
+		if seg.Secret && seg.Text == "••••" {
+			foundSecret = true
+		}
+	}
+	if !foundSecret {
+		t.Errorf("masked secret segment missing: %+v", segs)
 	}
 }

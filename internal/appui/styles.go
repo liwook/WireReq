@@ -175,7 +175,7 @@ var (
 	)
 	requestURLStyle             = s.Of(s.Grow(1), s.MinWidth(0))
 	requestSendStyle            = s.Of(s.Height(32), s.Padding(6, 16), s.NoShrink(true))
-	requestURLPreviewStyle      = s.Of(s.Width(s.Fill), s.Padding(0, 16, 8, 16), s.Align(s.Center), s.Gap(6))
+	requestURLPreviewStyle      = s.Of(s.Width(s.Fill), s.Padding(0, 16, 8, 16), s.Align(s.Center), s.Gap(0))
 	requestURLPreviewArrowStyle = s.Of(fontSize(fontSizeSmall), s.TextColor(accentStrong), s.NoShrink(true))
 	requestURLPreviewTextStyle  = s.Of(fontSize(fontSizeSmall), s.TextColor(secondaryTextColor))
 

@@ -142,6 +142,70 @@ func (a *App) resolveRequest(spec workspace.Request) (workspace.Request, error) 
 	return resolved, nil
 }
 
+type urlPreviewSegment struct {
+	Text      string
+	Undefined bool
+	Secret    bool
+}
+
+// urlPreviewSegments expands {{variables}} in raw for display, replacing
+// secret values with bullets so they never appear in the preview.
+func (a *App) urlPreviewSegments(raw string) []urlPreviewSegment {
+	refs := a.urlVariableRefs(raw)
+	if len(refs) == 0 {
+		return nil
+	}
+	values := a.interpolationVars()
+	runes := []rune(raw)
+	out := make([]urlPreviewSegment, 0, len(refs)*2+1)
+	prev := 0
+	for _, ref := range refs {
+		if !ref.Defined {
+			return []urlPreviewSegment{{Text: locales.Msg0218("URL", "{{"+ref.Name+"}}"), Undefined: true}}
+		}
+		if ref.Start > prev {
+			out = append(out, urlPreviewSegment{Text: string(runes[prev:ref.Start])})
+		}
+		if ref.Secret {
+			out = append(out, urlPreviewSegment{Text: "••••", Secret: true})
+		} else {
+			out = append(out, urlPreviewSegment{Text: values[ref.Name]})
+		}
+		prev = ref.End
+	}
+	if prev < len(runes) {
+		out = append(out, urlPreviewSegment{Text: string(runes[prev:])})
+	}
+	return out
+}
+
+func (a *App) urlPreviewKey(raw string) string {
+	var b strings.Builder
+	for _, seg := range a.urlPreviewSegments(raw) {
+		switch {
+		case seg.Undefined:
+			b.WriteByte('!')
+		case seg.Secret:
+			b.WriteByte('s')
+		default:
+			b.WriteByte('v')
+		}
+		b.WriteByte(':')
+		b.WriteString(seg.Text)
+		b.WriteByte('\x00')
+	}
+	return b.String()
+}
+
+func (a *App) urlPreviewHasUndefined(raw string) bool {
+	for _, seg := range a.urlPreviewSegments(raw) {
+		if seg.Undefined {
+			return true
+		}
+	}
+	return false
+}
+
 // resolvedURLPreview expands {{variables}} in raw for the active environment.
 // The second return value reports an undefined variable, so the UI can
 // highlight the message. Raw URLs without variables return an empty string.

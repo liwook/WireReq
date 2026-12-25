@@ -80,21 +80,23 @@ func (a *App) httpRequest(req *request) {
 
 		ui.Show(func() bool { return strings.Contains(req.url.Get(), "{{") }, func() {
 			ui.Row().Style(requestURLPreviewStyle).Children(func() {
-				ui.Show(func() bool {
-					_, missing := a.resolvedURLPreview(req.url.Get())
-					return !missing
-				}, func() {
-					ui.Text("→").Style(requestURLPreviewArrowStyle)
+				ui.Show(func() bool { return !a.urlPreviewHasUndefined(req.url.Get()) }, func() {
+					ui.Box().Style(s.Padding(0, 6, 0, 0)).Children(func() {
+						ui.Text("→").Style(requestURLPreviewArrowStyle)
+					})
 				})
-				ui.Text(func() string {
-					text, _ := a.resolvedURLPreview(req.url.Get())
-					return text
-				}).Style(s.Dynamic(func() s.Attr {
-					if _, missing := a.resolvedURLPreview(req.url.Get()); missing {
-						return s.Of(requestURLPreviewTextStyle, s.TextColor(s.Palette.Danger))
+				ui.DynamicOn(func() string { return a.urlPreviewKey(req.url.Get()) }, func(_ string) {
+					for _, seg := range a.urlPreviewSegments(req.url.Get()) {
+						st := requestURLPreviewTextStyle
+						switch {
+						case seg.Undefined:
+							st = s.Of(requestURLPreviewTextStyle, s.TextColor(s.Palette.Danger))
+						case seg.Secret:
+							st = s.Of(requestURLPreviewTextStyle, s.TextColor(accentStrong), s.FontWeight(s.Bold))
+						}
+						ui.Text(seg.Text).Style(st).Selectable()
 					}
-					return requestURLPreviewTextStyle
-				})).Selectable()
+				})
 			})
 		})
 
