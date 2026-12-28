@@ -2,9 +2,9 @@
 
 [English](README.md)
 
-WireReq 是一个用 Go 编写、基于 [MyGo](https://github.com/egoist/mygo) 原生界面的桌面 API 客户端，面向 HTTP 和 WebSocket 调试。目标是启动快、界面直接，并让请求数据留在本机。
+WireReq 是一个用 Go 编写、基于 [MyGo](https://github.com/egoist/mygo) 原生界面的桌面 API 客户端，面向 HTTP、GraphQL 和 WebSocket 调试。目标是启动快、界面直接，并让请求数据留在本机。
 
-> **当前状态：v0.6.3 已发布。** HTTP、WebSocket 和 OpenAPI / Postman 导入已经端到端可用，并支持环境变量、鉴权、保存的响应变体、历史记录、快捷键和界面无障碍标签。响应支持原始流式展示、按类型自动格式化与图片自动预览，并提供 Hex 回退。自动更新使用 MyGo 官方签名更新器，在应用目录内替换文件并自动重启，同时保留现有中文更新界面。v0.6.0 新增面向 AI agent 的 headless CLI，并将界面文案迁移到 MyGo catalog；v0.6.1 修复更新完成后未自动重启应用的问题；v0.6.2 内嵌 agent 说明并新增 `help` 子命令与「Agent 集成」设置页，统一设置导航图标；v0.6.3 为 URL 变量增加三态着色与实际地址预览（secret 打码、一键复制），并优化新建菜单图标。Windows、macOS 和 Linux 安装包通过 [GitHub Releases](https://github.com/liwook/WireReq/releases) 发布。
+> **当前状态：v0.7.0 已发布。** HTTP、GraphQL、WebSocket 和 OpenAPI / Postman 导入已经端到端可用，并支持环境变量、鉴权、保存的响应变体、历史记录、快捷键和界面无障碍标签。响应支持原始流式展示、按类型自动格式化与图片自动预览，并提供 Hex 回退。自动更新使用 MyGo 官方签名更新器，在应用目录内替换文件并自动重启，同时保留现有中文更新界面。v0.6.0 新增面向 AI agent 的 headless CLI，并将界面文案迁移到 MyGo catalog；v0.6.1 修复更新完成后未自动重启应用的问题；v0.6.2 内嵌 agent 说明并新增 `help` 子命令与「Agent 集成」设置页，统一设置导航图标；v0.6.3 为 URL 变量增加三态着色与实际地址预览（secret 打码、一键复制），并优化新建菜单图标；v0.7.0 新增 GraphQL 请求支持（独立入口与 Body 切换、Query/Variables/Operation Name、Postman/cURL/OpenAPI 导入导出与 CLI `send`）。Windows、macOS 和 Linux 安装包通过 [GitHub Releases](https://github.com/liwook/WireReq/releases) 发布。
 
 ## 启动速度速览
 
@@ -45,6 +45,7 @@ OpenAPI 导入对话框：
 ## 当前已实现
 
 - **HTTP：** 常用方法、路径和查询参数、请求头、JSON/文本/表单/multipart/二进制请求体、Bearer/Basic/API Key 鉴权、取消、重定向、Cookie、chunked/SSE 原始流式展示和响应查看。
+- **GraphQL：** 新建菜单中的独立 GraphQL 入口，或把已有 HTTP 请求的 Body 切换为 GraphQL；独立的 Query、Variables（JSON）、Operation Name 编辑区，复用 HTTP 鉴权、环境变量插值、响应查看、历史与 CLI `send`；支持 Postman Collection 的 `graphql` 请求体导入导出、cURL 与 OpenAPI 导出。
 - **响应：** 状态栏、响应头、带语法高亮的文本响应体、原始流式展示、保存的响应变体、响应正文的复制与保存文件、10 MiB 响应上限和截断提示，以及二进制响应的十六进制预览。
 - **响应预览：** JSON 格式化切换、PNG/JPEG/GIF/WebP/BMP/SVG 自动图片预览，以及图片解码失败时的 Hex 回退。
 - **WebSocket：** ws/wss 连接、请求头和逗号分隔的子协议、连接/取消/断开、文本/JSON 和通过文件路径发送的二进制消息、每次会话内存中的消息流、关闭码和关闭原因，以及环境变量插值。
@@ -57,7 +58,7 @@ OpenAPI 导入对话框：
 - **更新：** Windows 静默安装完成后，会在安装器和旧进程退出后自动重启；macOS、Linux 和非 `.exe` 安装包会提示手动启动新版本。
 - **原生界面：** 支持 Windows、macOS 和 Linux。
 
-当前版本暂不包含：脚本和断言、OAuth2 浏览器授权、GraphQL/gRPC、Mock Server、云同步和插件系统。
+当前版本暂不包含：脚本和断言、OAuth2 浏览器授权、gRPC、Mock Server、云同步和插件系统。
 
 ## Headless CLI（供 AI Agent 调用）
 

@@ -2,9 +2,9 @@
 
 [中文](README.zh-CN.md)
 
-WireReq is a native desktop API client for HTTP and WebSocket, written in Go and built with [MyGo](https://github.com/egoist/mygo). It is meant to start quickly, stay out of the way, and keep request data on the local machine.
+WireReq is a native desktop API client for HTTP, GraphQL, and WebSocket, written in Go and built with [MyGo](https://github.com/egoist/mygo). It is meant to start quickly, stay out of the way, and keep request data on the local machine.
 
-> **Status: v0.6.3 released.** HTTP, WebSocket, and OpenAPI / Postman import work end to end, with environments, authentication, saved response variants, history, keyboard shortcuts, and accessible control labels. Responses stream raw chunks, format on demand, and preview images with a Hex fallback. Self-updates use MyGo's official signed updater, which replaces app files in place and relaunches automatically, while keeping the existing Chinese update UI. v0.6.0 adds a headless CLI for AI agents and migrates UI strings to MyGo catalogs; v0.6.1 fixes automatic relaunch after an update; v0.6.2 embeds the agent guide with a `help` subcommand, adds an Agent integration settings page, and unifies settings navigation icons; v0.6.3 adds three-state URL variable highlighting and a live resolved-URL preview with masked secrets and one-click copy, and refines the new-item menu icons. Windows, macOS, and Linux packages are published through [GitHub Releases](https://github.com/liwook/WireReq/releases).
+> **Status: v0.7.0 released.** HTTP, GraphQL, WebSocket, and OpenAPI / Postman import work end to end, with environments, authentication, saved response variants, history, keyboard shortcuts, and accessible control labels. Responses stream raw chunks, format on demand, and preview images with a Hex fallback. Self-updates use MyGo's official signed updater, which replaces app files in place and relaunches automatically, while keeping the existing Chinese update UI. v0.6.0 adds a headless CLI for AI agents and migrates UI strings to MyGo catalogs; v0.6.1 fixes automatic relaunch after an update; v0.6.2 embeds the agent guide with a `help` subcommand, adds an Agent integration settings page, and unifies settings navigation icons; v0.6.3 adds three-state URL variable highlighting and a live resolved-URL preview with masked secrets and one-click copy, and refines the new-item menu icons; v0.7.0 adds GraphQL request support (dedicated entry and body mode, Query/Variables/Operation Name editors, Postman/cURL/OpenAPI import-export, and CLI `send`). Windows, macOS, and Linux packages are published through [GitHub Releases](https://github.com/liwook/WireReq/releases).
 
 ## Startup speed at a glance
 
@@ -45,6 +45,7 @@ The OpenAPI import dialog:
 ## What works
 
 - **HTTP:** common methods, path and query parameters, headers, JSON/text/form/multipart/binary bodies, Bearer/Basic/API-key authentication, cancellation, redirects, cookies, raw streaming for chunked/SSE responses, and response inspection.
+- **GraphQL:** a dedicated new-request entry or the GraphQL body mode on an existing HTTP request, with separate Query, Variables (JSON), and Operation Name editors; reuses HTTP auth, environment interpolation, response inspection, history, and CLI `send`; supports Postman Collection `graphql` body import/export as well as cURL and OpenAPI export.
 - **Responses:** status line, headers, syntax-highlighted text bodies, raw streaming display, saved response variants, response-body copy and file save, a 10 MiB response limit with truncation notice, and a hexadecimal preview for binary responses.
 - **Response previews:** JSON formatting toggle, automatic image previews for PNG/JPEG/GIF/WebP/BMP/SVG, and a Hex fallback when an image cannot be decoded.
 - **WebSocket:** ws/wss connections with headers and comma-separated subprotocols, connect/cancel/disconnect, text/JSON and file-backed binary messages, an in-memory message stream per session, close code and reason, and environment interpolation.
@@ -57,7 +58,7 @@ The OpenAPI import dialog:
 - **Updates:** Windows silent installs restart the app automatically after the installer and the old process exit; manual installs on macOS, Linux, and non-`.exe` packages show a clear manual-start hint.
 - **Native UI** on Windows, macOS, and Linux.
 
-Not planned for the current release: scripts and assertions, OAuth2 browser flows, GraphQL/gRPC, a mock server, cloud sync, and plugins.
+Not planned for the current release: scripts and assertions, OAuth2 browser flows, gRPC, a mock server, cloud sync, and plugins.
 
 ## Headless CLI (for AI agents)
 

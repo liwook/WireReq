@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.7.0
+
+### 新功能
+
+- 新增 GraphQL 请求支持：新建菜单提供「GraphQL 请求」独立入口，也可将已有 HTTP 请求的 Body 类型切换为 GraphQL（自动设为 `POST`）。
+- 独立的 Query、Variables（JSON）、Operation Name 编辑区，带 GraphQL / JSON 语法高亮；复用现有 HTTP 鉴权、环境变量插值、取消、响应查看、保存的响应变体与历史记录。
+- 发送时先对 Query / Variables / Operation Name 做 `{{变量}}` 插值，再统一合成 `application/json` 请求体；空查询或非法 JSON 变量会给出明确错误提示。
+- GraphQL 请求纳入 headless CLI：`list`、`get`、`schema`、`send` 均可识别并发送，环境变量与凭据注入沿用现有约定。
+- 导入导出：Postman Collection v2.1 的 `graphql` 请求体改为完整导入并可对称导出；cURL 与 OpenAPI 导出会生成合成后的 JSON 请求体，导出前对 variables 中的敏感字段脱敏。
+
+### 优化
+
+- 新建菜单新增 GraphQL 语义图标；新增界面文案同步到中英文 MyGo catalog。
+
+### 兼容性
+
+- 工作区文件格式保持 `schemaVersion: 2`，GraphQL 字段为可选扩展，旧工作区无需迁移；CLI 仍输出 UTF-8 单行 JSON。
+- GraphQL 目前按 HTTP POST + `application/json` 发送，不含 schema 自省与字段补全；gRPC 暂不包含在本版本。
+
 ## 0.6.3
 
 ### 新功能
