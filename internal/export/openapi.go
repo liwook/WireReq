@@ -15,9 +15,13 @@ import (
 func OpenAPI(nodes []workspace.Node, name string) (Result, error) {
 	roots := Sanitized(ScopeNodes(nodes))
 	result := Result{Filename: SafeFilename(name) + ".openapi.json"}
-	httpCount, wsCount := CountRequests(roots)
+	httpCount, wsCount, grpcCount := CountRequests(roots)
 	result.Exported = httpCount
 	result.SkippedWS = wsCount
+	result.SkippedGRPC = grpcCount
+	if grpcCount > 0 {
+		result.Notes = append(result.Notes, fmt.Sprintf("已跳过 %d 个 gRPC 请求", grpcCount))
+	}
 	result.SkippedAuth = countAuth(roots)
 	if result.SkippedAuth > 0 {
 		result.Notes = append(result.Notes, fmt.Sprintf("OpenAPI 不支持鉴权，已跳过 %d 项鉴权配置", result.SkippedAuth))
@@ -76,7 +80,7 @@ func walkWithPaths(nodes []workspace.Node, folders []string, paths map[string]ma
 			next := append(append([]string(nil), folders...), node.Name)
 			walkWithPaths(node.Children, next, paths, used, tags, server, name, conflicts, bases)
 		case workspace.NodeRequest:
-			if node.Request == nil || node.Request.Kind == workspace.KindWebSocket {
+			if !IsHTTPRequest(node.Request) {
 				continue
 			}
 			request := node.Request
@@ -109,7 +113,7 @@ func walkWithPaths(nodes []workspace.Node, folders []string, paths map[string]ma
 func countResponses(nodes []workspace.Node) int {
 	total := 0
 	for _, node := range nodes {
-		if node.Request != nil && node.Request.Kind != workspace.KindWebSocket {
+		if IsHTTPRequest(node.Request) {
 			total += len(node.Request.ResponseVariants)
 		}
 		total += countResponses(node.Children)
@@ -120,7 +124,7 @@ func countResponses(nodes []workspace.Node) int {
 func countAuth(nodes []workspace.Node) int {
 	total := 0
 	for _, node := range nodes {
-		if node.Request != nil && node.Request.Kind != workspace.KindWebSocket &&
+		if IsHTTPRequest(node.Request) &&
 			node.Request.Auth.Type != workspace.AuthNone && node.Request.Auth.Type != "" {
 			total++
 		}
@@ -132,7 +136,7 @@ func countAuth(nodes []workspace.Node) int {
 func countUnsupportedBodies(nodes []workspace.Node) int {
 	total := 0
 	for _, node := range nodes {
-		if node.Request != nil && node.Request.Kind != workspace.KindWebSocket &&
+		if IsHTTPRequest(node.Request) &&
 			(node.Request.Body.Mode == workspace.BodyMultipart || node.Request.Body.Mode == workspace.BodyBinary) {
 			total++
 		}

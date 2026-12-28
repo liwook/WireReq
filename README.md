@@ -68,7 +68,7 @@ When invoked with a subcommand, WireReq runs without a GUI and prints single-lin
 WireReq.exe list                  # list saved requests
 WireReq.exe get <id>              # inspect a request (credentials redacted)
 WireReq.exe schema <id>           # variables and credential names it needs
-WireReq.exe send <id> --env-var TOKEN=...   # send an HTTP request
+WireReq.exe send <id> --env-var TOKEN=...   # send an HTTP / GraphQL / gRPC request
 ```
 
 Open **Settings → Tools → Agent integration** to see the exact executable path and copy or save a ready-to-paste agent rule snippet (the full guide is embedded in the executable, no separate docs file needed). `WireReq.exe help` returns the guide and usage details as single-line JSON.

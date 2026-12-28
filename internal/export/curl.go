@@ -13,11 +13,15 @@ import (
 func CURL(nodes []workspace.Node, name string) (Result, error) {
 	roots := Sanitized(ScopeNodes(nodes))
 	result := Result{Filename: SafeFilename(name) + ".curl.txt"}
-	httpCount, wsCount := CountRequests(roots)
+	httpCount, wsCount, grpcCount := CountRequests(roots)
 	result.Exported = httpCount
 	result.SkippedWS = wsCount
+	result.SkippedGRPC = grpcCount
 	if wsCount > 0 {
 		result.Notes = append(result.Notes, fmt.Sprintf("已跳过 %d 个 WebSocket 请求", wsCount))
+	}
+	if grpcCount > 0 {
+		result.Notes = append(result.Notes, fmt.Sprintf("已跳过 %d 个 gRPC 请求", grpcCount))
 	}
 
 	var builder strings.Builder
@@ -29,7 +33,7 @@ func CURL(nodes []workspace.Node, name string) (Result, error) {
 			case workspace.NodeCollection, workspace.NodeFolder:
 				walk(node.Children)
 			case workspace.NodeRequest:
-				if node.Request == nil || node.Request.Kind == workspace.KindWebSocket {
+				if !IsHTTPRequest(node.Request) {
 					continue
 				}
 				if builder.Len() > len("# WireReq cURL export\n") {

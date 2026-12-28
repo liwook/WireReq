@@ -280,6 +280,9 @@ func (a *App) exportSummaryText(result export.Result, destination string) string
 	if result.SkippedWS > 0 {
 		summary += locales.Msg0040(result.SkippedWS)
 	}
+	if result.SkippedGRPC > 0 {
+		summary += locales.Msg0540(result.SkippedGRPC)
+	}
 	if result.SkippedAuth > 0 {
 		summary += locales.Msg0041(result.SkippedAuth)
 	}

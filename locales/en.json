@@ -508,7 +508,7 @@
   "msg0506": "List saved requests",
   "msg0507": "Inspect a request (credentials redacted)",
   "msg0508": "Show required variables and credential names",
-  "msg0509": "Send an HTTP request",
+  "msg0509": "Send an HTTP / GraphQL / gRPC request",
   "msg0510": "Show full usage and agent rule",
   "msg0511": "Copy resolved URL",
   "msg0512": "Resolved URL copied",
@@ -538,5 +538,6 @@
   "msg0536": "Invoke",
   "msg0537": "Loading methods…",
   "msg0538": "No methods found; check the address or Proto source",
-  "msg0539": "Only unary methods are supported"
+  "msg0539": "Only unary methods are supported",
+  "msg0540": "Skipped {p0, number} gRPC requests"
 }

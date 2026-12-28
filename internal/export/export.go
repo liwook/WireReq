@@ -40,6 +40,7 @@ type Result struct {
 	Filename    string
 	Exported    int
 	SkippedWS   int
+	SkippedGRPC int
 	SkippedAuth int
 	Notes       []string
 }
@@ -192,6 +193,11 @@ func copyRequest(request workspace.Request) workspace.Request {
 		gql.Variables = sanitizeText(gql.Variables)
 		out.Body.GraphQL = &gql
 	}
+	if request.GRPC != nil {
+		g := *request.GRPC
+		g.Metadata = sanitizeHeaders(g.Metadata)
+		out.GRPC = &g
+	}
 	out.Auth.Token = sanitizeSensitive(request.Auth.Token, "token")
 	out.Auth.Password = sanitizeSensitive(request.Auth.Password, "password")
 	out.Auth.APIKeyValue = sanitizeSensitive(request.Auth.APIKeyValue, "apiKey")
@@ -224,21 +230,31 @@ func ScopeNodes(nodes []workspace.Node) []workspace.Node {
 	return nodes
 }
 
-// CountRequests reports HTTP and WebSocket request nodes in a tree.
-func CountRequests(nodes []workspace.Node) (http, websocket int) {
+// CountRequests reports HTTP, WebSocket, and gRPC request nodes in a tree.
+func CountRequests(nodes []workspace.Node) (http, websocket, grpc int) {
 	for _, node := range nodes {
 		if node.Request != nil {
-			if node.Request.Kind == workspace.KindWebSocket {
+			switch node.Request.Kind {
+			case workspace.KindWebSocket:
 				websocket++
-			} else {
+			case workspace.KindGRPC:
+				grpc++
+			default:
 				http++
 			}
 		}
-		h, w := CountRequests(node.Children)
+		h, w, g := CountRequests(node.Children)
 		http += h
 		websocket += w
+		grpc += g
 	}
-	return http, websocket
+	return http, websocket, grpc
+}
+
+// IsHTTPRequest reports whether a request can be represented in HTTP-based
+// export formats (cURL, OpenAPI, Postman).
+func IsHTTPRequest(request *workspace.Request) bool {
+	return request != nil && request.Kind != workspace.KindWebSocket && request.Kind != workspace.KindGRPC
 }
 
 // SafeFilename cleans a display name for use as an export file name.

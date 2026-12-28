@@ -48,6 +48,8 @@ WireReq.exe send <id> --env-var TOKEN=... --env-var WIREREQ_AUTH_TOKEN=...
 
 所有结果（含错误）都是单行 UTF-8 JSON，带 `ok` 字段；失败时返回非零退出码。建议始终解析 `ok` 判断成败。
 
+`send` 支持 HTTP、GraphQL 与 gRPC 请求；WebSocket 请求请在 GUI 中使用。gRPC 默认使用请求中保存的 Proto 来源（服务端反射或本地 `.proto` 文件），命令行可用 `--proto <file>`（可重复）、`--proto-path <dir>`（可重复）、`--reflection`、`--plaintext` 覆盖；鉴权字段会映射为 gRPC metadata。
+
 ## 在 PowerShell 中使用
 
 `WireReq.exe` 是 Windows GUI 子系统程序（无参双击时不弹控制台窗口），PowerShell 不会把控制台 stdout 交给它，因此**直接裸跑 `.\WireReq.exe list` 看不到输出**。需要显式重定向 stdout；另外 Windows PowerShell 5.1 默认按系统 ANSI 代码页（GBK）解码外部程序输出，要先切到 UTF-8 才能正确显示中文：

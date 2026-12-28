@@ -22,11 +22,15 @@ type result struct {
 }
 
 type options struct {
-	dataDir  string
-	env      string
-	envVars  map[string]string
-	timeout  time.Duration
-	targetID string
+	dataDir        string
+	env            string
+	envVars        map[string]string
+	timeout        time.Duration
+	targetID       string
+	grpcProtos     []string
+	grpcProtoDirs  []string
+	grpcReflection bool
+	grpcPlaintext  bool
 }
 
 var errUsage = errors.New("cli: invalid arguments")
@@ -66,7 +70,7 @@ func RunWithGuide(args []string, stdout, stderr io.Writer, guide string) int {
 	if command != "list" && command != "get" && command != "schema" && command != "send" {
 		return write(result{
 			Command: command,
-			Error:   "usage: wirereq <list|get|schema|send|help> [id] [--data-dir DIR] [--env NAME] [--env-var NAME=VALUE] [--timeout DURATION]",
+			Error:   "usage: wirereq <list|get|schema|send|help> [id] [--data-dir DIR] [--env NAME] [--env-var NAME=VALUE] [--timeout DURATION] [--proto FILE] [--proto-path DIR] [--reflection] [--plaintext]",
 		})
 	}
 
@@ -143,6 +147,26 @@ func parseArgs(args []string) (options, error) {
 			if err := setTimeout(&opts, strings.TrimPrefix(arg, "--timeout=")); err != nil {
 				return opts, err
 			}
+		case arg == "--proto":
+			if i+1 >= len(args) {
+				return opts, fmt.Errorf("%w: --proto needs a file path", errUsage)
+			}
+			i++
+			opts.grpcProtos = append(opts.grpcProtos, args[i])
+		case strings.HasPrefix(arg, "--proto="):
+			opts.grpcProtos = append(opts.grpcProtos, strings.TrimPrefix(arg, "--proto="))
+		case arg == "--proto-path":
+			if i+1 >= len(args) {
+				return opts, fmt.Errorf("%w: --proto-path needs a directory", errUsage)
+			}
+			i++
+			opts.grpcProtoDirs = append(opts.grpcProtoDirs, args[i])
+		case strings.HasPrefix(arg, "--proto-path="):
+			opts.grpcProtoDirs = append(opts.grpcProtoDirs, strings.TrimPrefix(arg, "--proto-path="))
+		case arg == "--reflection":
+			opts.grpcReflection = true
+		case arg == "--plaintext":
+			opts.grpcPlaintext = true
 		case strings.HasPrefix(arg, "-"):
 			return opts, fmt.Errorf("%w: unknown flag %q", errUsage, arg)
 		default:

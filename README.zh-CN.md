@@ -68,7 +68,7 @@ OpenAPI 导入对话框：
 WireReq.exe list                  # 列出已保存请求
 WireReq.exe get <id>              # 查看请求定义（凭据已脱敏）
 WireReq.exe schema <id>           # 查看所需环境变量与凭据变量名
-WireReq.exe send <id> --env-var TOKEN=...   # 发送 HTTP 请求
+WireReq.exe send <id> --env-var TOKEN=...   # 发送 HTTP / GraphQL / gRPC 请求
 ```
 
 打开软件进入 **设置 → 工具 → Agent 集成**，即可查看本机执行文件路径、一键复制/保存 Agent 规则片段（完整说明已内嵌在程序中，无需安装目录附带文档）。运行 `WireReq.exe help` 也能获取完整说明。

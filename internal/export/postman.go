@@ -2,6 +2,7 @@ package export
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/url"
 	"strings"
 
@@ -13,12 +14,16 @@ const postmanSchema = "https://schema.getpostman.com/json/collection/v2.1.0/coll
 // Postman generates a Postman Collection v2.1 document.
 func Postman(nodes []workspace.Node, name string) (Result, error) {
 	safeNodes := Sanitized(ScopeNodes(nodes))
-	items, wsSkipped := postmanItems(safeNodes)
-	httpCount, _ := CountRequests(safeNodes)
+	items, wsSkipped, grpcSkipped := postmanItems(safeNodes)
+	httpCount, _, _ := CountRequests(safeNodes)
 	result := Result{
-		Filename:  SafeFilename(name) + ".postman_collection.json",
-		Exported:  httpCount,
-		SkippedWS: wsSkipped,
+		Filename:    SafeFilename(name) + ".postman_collection.json",
+		Exported:    httpCount,
+		SkippedWS:   wsSkipped,
+		SkippedGRPC: grpcSkipped,
+	}
+	if grpcSkipped > 0 {
+		result.Notes = append(result.Notes, fmt.Sprintf("已跳过 %d 个 gRPC 请求", grpcSkipped))
 	}
 	doc := map[string]any{
 		"info": map[string]any{
@@ -35,14 +40,15 @@ func Postman(nodes []workspace.Node, name string) (Result, error) {
 	return result, nil
 }
 
-func postmanItems(nodes []workspace.Node) ([]any, int) {
+func postmanItems(nodes []workspace.Node) ([]any, int, int) {
 	out := make([]any, 0, len(nodes))
-	wsSkipped := 0
+	wsSkipped, grpcSkipped := 0, 0
 	for _, node := range nodes {
 		switch node.Kind {
 		case workspace.NodeCollection, workspace.NodeFolder:
-			children, skipped := postmanItems(node.Children)
-			wsSkipped += skipped
+			children, skippedWS, skippedGRPC := postmanItems(node.Children)
+			wsSkipped += skippedWS
+			grpcSkipped += skippedGRPC
 			if len(children) == 0 {
 				continue
 			}
@@ -51,14 +57,18 @@ func postmanItems(nodes []workspace.Node) ([]any, int) {
 			if node.Request == nil {
 				continue
 			}
-			if node.Request.Kind == workspace.KindWebSocket {
+			switch node.Request.Kind {
+			case workspace.KindWebSocket:
 				wsSkipped++
+				continue
+			case workspace.KindGRPC:
+				grpcSkipped++
 				continue
 			}
 			out = append(out, postmanRequestItem(node.Request))
 		}
 	}
-	return out, wsSkipped
+	return out, wsSkipped, grpcSkipped
 }
 
 func postmanRequestItem(request *workspace.Request) map[string]any {

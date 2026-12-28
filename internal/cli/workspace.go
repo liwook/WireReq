@@ -231,6 +231,25 @@ func variablesIn(spec workspace.Request) []string {
 			add(gql.Operation)
 		}
 	}
+	if g := spec.GRPC; g != nil {
+		add(g.Address)
+		add(g.CACertPath)
+		for _, path := range g.ProtoFiles {
+			add(path)
+		}
+		for _, path := range g.ProtoImportPaths {
+			add(path)
+		}
+		add(g.Service)
+		add(g.Method)
+		add(g.MessageJSON)
+		for _, row := range g.Metadata {
+			if row.Enabled {
+				add(row.Key)
+				add(row.Value)
+			}
+		}
+	}
 	return out
 }
 
@@ -303,6 +322,23 @@ type safeAuth struct {
 	APIKeyIn    workspace.APIKeyLocation `json:"apiKeyIn,omitempty"`
 }
 
+func safeGRPC(g *workspace.GRPCRequest) *workspace.GRPCRequest {
+	if g == nil {
+		return nil
+	}
+	out := *g
+	out.ProtoFiles = append([]string(nil), g.ProtoFiles...)
+	out.ProtoImportPaths = append([]string(nil), g.ProtoImportPaths...)
+	out.Metadata = make([]workspace.KV, 0, len(g.Metadata))
+	for _, row := range g.Metadata {
+		if row.Enabled && !templatePattern.MatchString(strings.TrimSpace(row.Value)) {
+			row.Value = "{{" + row.Key + "}}"
+		}
+		out.Metadata = append(out.Metadata, row)
+	}
+	return &out
+}
+
 func safeRequest(spec workspace.Request, env workspace.Environment) map[string]any {
 	return map[string]any{
 		"id":          spec.ID,
@@ -324,6 +360,7 @@ func safeRequest(spec workspace.Request, env workspace.Environment) map[string]a
 			APIKeyIn:    spec.Auth.APIKeyIn,
 		},
 		"subprotocol":   spec.Subprotocol,
+		"grpc":          safeGRPC(spec.GRPC),
 		"environment":   env.Name,
 		"variables":     variablesIn(spec),
 		"secretsNeeded": secretsNeeded(spec, env, nil),

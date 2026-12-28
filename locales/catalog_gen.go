@@ -6392,13 +6392,13 @@ func (msgs Messages) Msg0508() string {
 	return Catalog.Format(msgs.locale, "msg0508", nil)
 }
 
-// Msg0509 says "发送 HTTP 请求"
+// Msg0509 says "发送 HTTP / GraphQL / gRPC 请求"
 // in the language the app shows.
 func Msg0509() string {
 	return i18n.Say(func(l string) string { return In(l).Msg0509() })
 }
 
-// Msg0509 says "发送 HTTP 请求"
+// Msg0509 says "发送 HTTP / GraphQL / gRPC 请求"
 // in the language of msgs.
 func (msgs Messages) Msg0509() string {
 	return Catalog.Format(msgs.locale, "msg0509", nil)
@@ -6762,4 +6762,16 @@ func Msg0539() string {
 // in the language of msgs.
 func (msgs Messages) Msg0539() string {
 	return Catalog.Format(msgs.locale, "msg0539", nil)
+}
+
+// Msg0540 says "已跳过 {p0, number} 个 gRPC 请求"
+// in the language the app shows.
+func Msg0540(p0 int) string {
+	return i18n.Say(func(l string) string { return In(l).Msg0540(p0) })
+}
+
+// Msg0540 says "已跳过 {p0, number} 个 gRPC 请求"
+// in the language of msgs.
+func (msgs Messages) Msg0540(p0 int) string {
+	return Catalog.Format(msgs.locale, "msg0540", map[string]any{"p0": p0})
 }

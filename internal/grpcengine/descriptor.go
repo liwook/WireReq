@@ -6,6 +6,7 @@ import (
 	"crypto/x509"
 	"fmt"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
@@ -91,11 +92,21 @@ func filesFromProto(g *workspace.GRPCRequest) ([]*desc.FileDescriptor, error) {
 	if len(g.ProtoFiles) == 0 {
 		return nil, fmt.Errorf("%w: no .proto files configured", ErrNoDescriptors)
 	}
-	parser := protoparse.Parser{
-		ImportPaths:      g.ProtoImportPaths,
-		InferImportPaths: len(g.ProtoImportPaths) == 0,
+	importPaths := append([]string(nil), g.ProtoImportPaths...)
+	files := append([]string(nil), g.ProtoFiles...)
+	if len(importPaths) == 0 {
+		for i, f := range files {
+			if filepath.IsAbs(f) {
+				importPaths = append(importPaths, filepath.Dir(f))
+				files[i] = filepath.Base(f)
+			}
+		}
 	}
-	return parser.ParseFiles(g.ProtoFiles...)
+	parser := protoparse.Parser{
+		ImportPaths:      importPaths,
+		InferImportPaths: len(importPaths) == 0,
+	}
+	return parser.ParseFiles(files...)
 }
 
 func filesFromReflection(ctx context.Context, g *workspace.GRPCRequest, extra []grpc.DialOption) ([]*desc.FileDescriptor, error) {
