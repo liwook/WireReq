@@ -295,11 +295,28 @@ func (a *App) installThemeWatcher() {
 		a.updateAppearance()
 		a.savePreferencesNow()
 	})
+	// Panel widths change on every pointer move while a divider is dragged.
+	// Debounce the full workspace save so dragging stays smooth, and flush
+	// the last size when the window closes.
+	var panelSaveCancel func()
 	ui.Watch(func() string {
 		return strconv.FormatFloat(float64(a.sidebarWidth.Get()), 'f', 1, 32) + "/" +
 			strconv.FormatFloat(float64(a.requestHeight.Get()), 'f', 1, 32)
 	}, func(_, _ string) {
-		a.savePreferencesNow()
+		if panelSaveCancel != nil {
+			panelSaveCancel()
+		}
+		panelSaveCancel = ui.Current().After(400*time.Millisecond, func() {
+			panelSaveCancel = nil
+			a.savePreferencesNow()
+		})
+	})
+	ui.OnCleanup(func() {
+		if panelSaveCancel != nil {
+			panelSaveCancel()
+			panelSaveCancel = nil
+			a.savePreferencesNow()
+		}
 	})
 	off := mygo.Theme.OnUpdated(func() { a.updateAppearance() })
 	ui.OnCleanup(off)
