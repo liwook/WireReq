@@ -427,13 +427,13 @@ func (a *App) httpResponse(req *request) {
 				case responseErrorView:
 					responseErrorState(state.err)
 				case responseLiveView:
-					a.responseView(req, state.live, false)
+					a.responseView(req, state.live)
 				case responseSavedView:
 					if state.saved == nil {
 						responseEmptyState()
 						return
 					}
-					a.responseView(req, state.saved, state.canShowLive)
+					a.responseView(req, state.saved)
 				default:
 					responseEmptyState()
 				}
@@ -547,7 +547,7 @@ func startAsyncFormat(v *responseVariant, kind string) {
 	}()
 }
 
-func (a *App) responseView(req *request, variant *responseVariant, canShowLive bool) {
+func (a *App) responseView(req *request, variant *responseVariant) {
 	if variant == nil {
 		responseEmptyState()
 		return

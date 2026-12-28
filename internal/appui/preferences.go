@@ -147,13 +147,6 @@ func (a *App) setFontScale(value float64) {
 	}
 }
 
-func (a *App) setDensity(value string) {
-	density := normalizeDensity(value)
-	if a.density.Peek() != density {
-		a.density.Set(density)
-	}
-}
-
 func (a *App) setRequestTimeoutMs(value int64) {
 	if value < 0 {
 		value = 0
@@ -163,13 +156,6 @@ func (a *App) setRequestTimeoutMs(value int64) {
 	}
 	if a.timeoutDraft.Peek() != strconv.FormatInt(value, 10) {
 		a.timeoutDraft.Set(strconv.FormatInt(value, 10))
-	}
-}
-
-func (a *App) setOnWindowClose(value string) {
-	close := normalizeOnWindowClose(value)
-	if a.onWindowClose.Peek() != close {
-		a.onWindowClose.Set(close)
 	}
 }
 
