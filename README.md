@@ -2,7 +2,7 @@
 
 [中文](README.zh-CN.md)
 
-WireReq is a native desktop API client for HTTP, GraphQL, and WebSocket, written in Go and built with [MyGo](https://github.com/egoist/mygo). It is meant to start quickly, stay out of the way, and keep request data on the local machine.
+WireReq is a native desktop API client for HTTP, GraphQL, gRPC, and WebSocket, written in Go and built with [MyGo](https://github.com/egoist/mygo). It is meant to start quickly, stay out of the way, and keep request data on the local machine.
 
 > **Status: v0.7.1 released.** HTTP, GraphQL, WebSocket, and OpenAPI / Postman import work end to end, with environments, authentication, saved response variants, history, keyboard shortcuts, and accessible control labels. Responses stream raw chunks, format on demand, and preview images with a Hex fallback. Self-updates use MyGo's official signed updater, which replaces app files in place and relaunches automatically, while keeping the existing Chinese update UI. v0.6.0 adds a headless CLI for AI agents and migrates UI strings to MyGo catalogs; v0.6.1 fixes automatic relaunch after an update; v0.6.2 embeds the agent guide with a `help` subcommand, adds an Agent integration settings page, and unifies settings navigation icons; v0.6.3 adds three-state URL variable highlighting and a live resolved-URL preview with masked secrets and one-click copy, and refines the new-item menu icons; v0.7.0 adds GraphQL request support (dedicated entry and body mode, Query/Variables/Operation Name editors, Postman/cURL/OpenAPI import-export, and CLI `send`); v0.7.1 adds a `GQL` sidebar badge and resizable Query/Variables split for GraphQL requests, a clearer request/response boundary, and smoother divider dragging. Windows, macOS, and Linux packages are published through [GitHub Releases](https://github.com/liwook/WireReq/releases).
 
@@ -46,6 +46,7 @@ The OpenAPI import dialog:
 
 - **HTTP:** common methods, path and query parameters, headers, JSON/text/form/multipart/binary bodies, Bearer/Basic/API-key authentication, cancellation, redirects, cookies, raw streaming for chunked/SSE responses, and response inspection.
 - **GraphQL:** a dedicated new-request entry or the GraphQL body mode on an existing HTTP request, with separate Query, Variables (JSON), and Operation Name editors; reuses HTTP auth, environment interpolation, response inspection, history, and CLI `send`; supports Postman Collection `graphql` body import/export as well as cURL and OpenAPI export.
+- **gRPC:** a dedicated gRPC workspace with descriptors from server reflection (v1 / v1alpha fallback) or local `.proto` files, method discovery, unary calls, JSON request messages, Metadata, TLS / skip verification / CA cert, and status codes with Header/Trailer display; environment interpolation and CLI `send` are supported, with CLI flags `--proto`, `--proto-path`, `--reflection`, and `--plaintext`.
 - **Responses:** status line, headers, syntax-highlighted text bodies, raw streaming display, saved response variants, response-body copy and file save, a 10 MiB response limit with truncation notice, and a hexadecimal preview for binary responses.
 - **Response previews:** JSON formatting toggle, automatic image previews for PNG/JPEG/GIF/WebP/BMP/SVG, and a Hex fallback when an image cannot be decoded.
 - **WebSocket:** ws/wss connections with headers and comma-separated subprotocols, connect/cancel/disconnect, text/JSON and file-backed binary messages, an in-memory message stream per session, close code and reason, and environment interpolation.
@@ -58,7 +59,7 @@ The OpenAPI import dialog:
 - **Updates:** Windows silent installs restart the app automatically after the installer and the old process exit; manual installs on macOS, Linux, and non-`.exe` packages show a clear manual-start hint.
 - **Native UI** on Windows, macOS, and Linux.
 
-Not planned for the current release: scripts and assertions, OAuth2 browser flows, gRPC, a mock server, cloud sync, and plugins.
+Not planned for the current release: scripts and assertions, OAuth2 browser flows, gRPC streaming and `.proto` import, a mock server, cloud sync, and plugins.
 
 ## Headless CLI (for AI agents)
 
@@ -73,7 +74,7 @@ WireReq.exe send <id> --env-var TOKEN=...   # send an HTTP / GraphQL / gRPC requ
 
 Open **Settings → Tools → Agent integration** to see the exact executable path and copy or save a ready-to-paste agent rule snippet (the full guide is embedded in the executable, no separate docs file needed). `WireReq.exe help` returns the guide and usage details as single-line JSON.
 
-Common flags: `--data-dir <dir>`, `--env <name>`, `--env-var NAME=VALUE` (repeatable), `--timeout 10s`. The system credential store is never read; secrets come only from explicit `--env-var`. Output is single-line UTF-8 JSON; in Windows PowerShell 5.1 run `[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)` before redirecting stdout (e.g. `.\WireReq.exe list | Out-String`) to avoid mojibake. PowerShell 7, macOS and Linux need no setup. See [docs/agent-cli.md](docs/agent-cli.md) for details.
+Common flags: `--data-dir <dir>`, `--env <name>`, `--env-var NAME=VALUE` (repeatable), `--timeout 10s`; `send` supports HTTP, GraphQL and gRPC (use the GUI for WebSocket), with gRPC flags `--proto <file>`, `--proto-path <dir>`, `--reflection`, and `--plaintext`. The system credential store is never read; secrets come only from explicit `--env-var`. Output is single-line UTF-8 JSON; in Windows PowerShell 5.1 run `[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)` before redirecting stdout (e.g. `.\WireReq.exe list | Out-String`) to avoid mojibake. PowerShell 7, macOS and Linux need no setup. See [docs/agent-cli.md](docs/agent-cli.md) for details.
 
 ## Development
 
@@ -108,8 +109,8 @@ git push origin vX.Y.Z
 | Shortcut                    | Action                                                             |
 | --------------------------- | ------------------------------------------------------------------ |
 | `Ctrl/Cmd+N`                | New request                                                        |
-| `Ctrl/Cmd+Enter`            | Send the current HTTP request; send a WebSocket message when connected |
-| `Ctrl/Cmd+.` or `Esc`       | Cancel the HTTP request being sent or the WebSocket being connected |
+| `Ctrl/Cmd+Enter`            | Send the current HTTP / GraphQL request, invoke gRPC, or send a WebSocket message when connected |
+| `Ctrl/Cmd+.` or `Esc`       | Cancel the HTTP / gRPC request being sent or the WebSocket being connected |
 | `Ctrl/Cmd+1` / `Ctrl/Cmd+2` | Switch to the collections / history sidebar                       |
 | `Ctrl/Cmd+3`                | Open the environment manager                                      |
 | `Ctrl/Cmd+I`                | Open the import dialog                                            |

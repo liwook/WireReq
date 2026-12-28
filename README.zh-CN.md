@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-WireReq 是一个用 Go 编写、基于 [MyGo](https://github.com/egoist/mygo) 原生界面的桌面 API 客户端，面向 HTTP、GraphQL 和 WebSocket 调试。目标是启动快、界面直接，并让请求数据留在本机。
+WireReq 是一个用 Go 编写、基于 [MyGo](https://github.com/egoist/mygo) 原生界面的桌面 API 客户端，面向 HTTP、GraphQL、gRPC 和 WebSocket 调试。目标是启动快、界面直接，并让请求数据留在本机。
 
 > **当前状态：v0.7.1 已发布。** HTTP、GraphQL、WebSocket 和 OpenAPI / Postman 导入已经端到端可用，并支持环境变量、鉴权、保存的响应变体、历史记录、快捷键和界面无障碍标签。响应支持原始流式展示、按类型自动格式化与图片自动预览，并提供 Hex 回退。自动更新使用 MyGo 官方签名更新器，在应用目录内替换文件并自动重启，同时保留现有中文更新界面。v0.6.0 新增面向 AI agent 的 headless CLI，并将界面文案迁移到 MyGo catalog；v0.6.1 修复更新完成后未自动重启应用的问题；v0.6.2 内嵌 agent 说明并新增 `help` 子命令与「Agent 集成」设置页，统一设置导航图标；v0.6.3 为 URL 变量增加三态着色与实际地址预览（secret 打码、一键复制），并优化新建菜单图标；v0.7.0 新增 GraphQL 请求支持（独立入口与 Body 切换、Query/Variables/Operation Name、Postman/cURL/OpenAPI 导入导出与 CLI `send`）；v0.7.1 为 GraphQL 请求增加 `GQL` 侧栏徽章与可拖动的 Query/Variables 分栏，强化请求/响应分界并优化分割线拖动流畅度。Windows、macOS 和 Linux 安装包通过 [GitHub Releases](https://github.com/liwook/WireReq/releases) 发布。
 
@@ -46,6 +46,7 @@ OpenAPI 导入对话框：
 
 - **HTTP：** 常用方法、路径和查询参数、请求头、JSON/文本/表单/multipart/二进制请求体、Bearer/Basic/API Key 鉴权、取消、重定向、Cookie、chunked/SSE 原始流式展示和响应查看。
 - **GraphQL：** 新建菜单中的独立 GraphQL 入口，或把已有 HTTP 请求的 Body 切换为 GraphQL；独立的 Query、Variables（JSON）、Operation Name 编辑区，复用 HTTP 鉴权、环境变量插值、响应查看、历史与 CLI `send`；支持 Postman Collection 的 `graphql` 请求体导入导出、cURL 与 OpenAPI 导出。
+- **gRPC：** 独立 gRPC 工作区，支持服务端反射（v1 / v1alpha 自动回退）与本地 `.proto` 文件两种 Proto 来源、方法发现与选择、一元（Unary）调用、请求消息 JSON、Metadata、TLS / 跳过证书校验 / CA 证书、响应状态码与 Header/Trailer 展示；环境变量插值与 CLI `send` 同样支持，CLI 另提供 `--proto`、`--proto-path`、`--reflection`、`--plaintext`。
 - **响应：** 状态栏、响应头、带语法高亮的文本响应体、原始流式展示、保存的响应变体、响应正文的复制与保存文件、10 MiB 响应上限和截断提示，以及二进制响应的十六进制预览。
 - **响应预览：** JSON 格式化切换、PNG/JPEG/GIF/WebP/BMP/SVG 自动图片预览，以及图片解码失败时的 Hex 回退。
 - **WebSocket：** ws/wss 连接、请求头和逗号分隔的子协议、连接/取消/断开、文本/JSON 和通过文件路径发送的二进制消息、每次会话内存中的消息流、关闭码和关闭原因，以及环境变量插值。
@@ -58,7 +59,7 @@ OpenAPI 导入对话框：
 - **更新：** Windows 静默安装完成后，会在安装器和旧进程退出后自动重启；macOS、Linux 和非 `.exe` 安装包会提示手动启动新版本。
 - **原生界面：** 支持 Windows、macOS 和 Linux。
 
-当前版本暂不包含：脚本和断言、OAuth2 浏览器授权、gRPC、Mock Server、云同步和插件系统。
+当前版本暂不包含：脚本和断言、OAuth2 浏览器授权、gRPC 流式调用与 `.proto` 导入、Mock Server、云同步和插件系统。
 
 ## Headless CLI（供 AI Agent 调用）
 
@@ -73,7 +74,7 @@ WireReq.exe send <id> --env-var TOKEN=...   # 发送 HTTP / GraphQL / gRPC 请�
 
 打开软件进入 **设置 → 工具 → Agent 集成**，即可查看本机执行文件路径、一键复制/保存 Agent 规则片段（完整说明已内嵌在程序中，无需安装目录附带文档）。运行 `WireReq.exe help` 也能获取完整说明。
 
-公共选项：`--data-dir <dir>`、`--env <name>`、`--env-var NAME=VALUE`（可重复）、`--timeout 10s`。不读取系统凭据库；secret 只认显式 `--env-var`。输出为单行 UTF-8 JSON；在 Windows PowerShell 5.1 中需先执行 `[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)` 再重定向 stdout（如 `.\WireReq.exe list | Out-String`），否则中文乱码；PowerShell 7 / macOS / Linux 无需设置。详见 [docs/agent-cli.md](docs/agent-cli.md)。
+公共选项：`--data-dir <dir>`、`--env <name>`、`--env-var NAME=VALUE`（可重复）、`--timeout 10s`；`send` 支持 HTTP、GraphQL 与 gRPC（WebSocket 请在 GUI 中使用），gRPC 另支持 `--proto <file>`、`--proto-path <dir>`、`--reflection`、`--plaintext`。不读取系统凭据库；secret 只认显式 `--env-var`。输出为单行 UTF-8 JSON；在 Windows PowerShell 5.1 中需先执行 `[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)` 再重定向 stdout（如 `.\WireReq.exe list | Out-String`），否则中文乱码；PowerShell 7 / macOS / Linux 无需设置。详见 [docs/agent-cli.md](docs/agent-cli.md)。
 
 ## 开发
 
@@ -108,8 +109,8 @@ Windows 和 Linux 使用 `Ctrl`，macOS 使用 `Cmd`：
 | 快捷键                     | 作用                                                            |
 | -------------------------- | --------------------------------------------------------------- |
 | `Ctrl/Cmd+N`               | 新建请求                                                        |
-| `Ctrl/Cmd+Enter`           | 发送当前 HTTP 请求；WebSocket 已连接时发送消息                  |
-| `Ctrl/Cmd+.` 或 `Esc`      | 取消正在发送的 HTTP 请求或正在连接的 WebSocket                  |
+| `Ctrl/Cmd+Enter`           | 发送当前 HTTP / GraphQL 请求；调用 gRPC；WebSocket 已连接时发送消息 |
+| `Ctrl/Cmd+.` 或 `Esc`      | 取消正在发送的 HTTP / gRPC 请求或正在连接的 WebSocket            |
 | `Ctrl/Cmd+1` / `Ctrl/Cmd+2` | 切换到集合 / 历史侧栏                                          |
 | `Ctrl/Cmd+3`               | 打开环境管理                                                    |
 | `Ctrl/Cmd+I`               | 打开导入对话框                                                  |
