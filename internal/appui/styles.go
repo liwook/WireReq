@@ -165,8 +165,6 @@ var (
 	)
 
 	workbenchContentStyle = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0))
-	httpWorkspaceStyle    = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background))
-	httpMainStyle         = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background))
 
 	requestBarStyle    = s.Of(s.Width(s.Fill), s.Padding(12, 16, 10, 16), s.Align(s.Center), s.Gap(8))
 	requestMethodStyle = s.Of(

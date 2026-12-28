@@ -85,10 +85,6 @@ func newKVList(prefix string, values []workspace.KV) *kvList {
 	return l
 }
 
-func newEmptyKVList(prefix string) *kvList {
-	return newKVList(prefix, nil)
-}
-
 func (l *kvList) add() {
 	l.next++
 	row := &kvRow{

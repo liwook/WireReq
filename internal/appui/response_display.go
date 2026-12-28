@@ -77,13 +77,6 @@ func hexPreview(body string) string {
 	return preview
 }
 
-func variantBodyPreview(v *responseVariant) string {
-	if v.binary {
-		return locales.Msg0145()
-	}
-	return bodyPreview(v.body)
-}
-
 func redirectInfoLines(v *responseVariant) []string {
 	if v == nil || len(v.redirects) == 0 {
 		return nil

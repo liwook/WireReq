@@ -24,11 +24,6 @@ const (
 )
 
 var (
-	keyboardMenuIcon      = mustMenuIcon(keyboardSVG)
-	importMenuIcon        = mustMenuIcon(importSVG)
-	infoMenuIcon          = mustMenuIcon(infoSVG)
-	appearanceMenuIcon    = mustMenuIcon(appearanceSVG)
-	gearMenuIcon          = mustMenuIcon(gearSVG)
 	gearIcon              = ui.MustParseSVG([]byte(gearSVG))
 	closeIcon             = ui.MustParseSVG([]byte(closeSVG))
 	minimizeIcon          = ui.MustParseSVG([]byte(minimizeSVG))

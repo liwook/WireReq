@@ -796,15 +796,3 @@ func (a *App) variantMenuButton(req *request) {
 		}
 	})
 }
-
-func bodyPreview(body string) string {
-	preview := strings.Join(strings.Fields(body), " ")
-	runes := []rune(preview)
-	if len(runes) > 84 {
-		preview = string(runes[:84]) + "…"
-	}
-	if preview == "" {
-		return locales.Msg0149()
-	}
-	return preview
-}
