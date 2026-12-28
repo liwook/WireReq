@@ -6775,3 +6775,39 @@ func Msg0540(p0 int) string {
 func (msgs Messages) Msg0540(p0 int) string {
 	return Catalog.Format(msgs.locale, "msg0540", map[string]any{"p0": p0})
 }
+
+// Msg0541 says "选择文件"
+// in the language the app shows.
+func Msg0541() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0541() })
+}
+
+// Msg0541 says "选择文件"
+// in the language of msgs.
+func (msgs Messages) Msg0541() string {
+	return Catalog.Format(msgs.locale, "msg0541", nil)
+}
+
+// Msg0542 says "选择目录"
+// in the language the app shows.
+func Msg0542() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0542() })
+}
+
+// Msg0542 says "选择目录"
+// in the language of msgs.
+func (msgs Messages) Msg0542() string {
+	return Catalog.Format(msgs.locale, "msg0542", nil)
+}
+
+// Msg0543 says "请先填写服务地址"
+// in the language the app shows.
+func Msg0543() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0543() })
+}
+
+// Msg0543 says "请先填写服务地址"
+// in the language of msgs.
+func (msgs Messages) Msg0543() string {
+	return Catalog.Format(msgs.locale, "msg0543", nil)
+}

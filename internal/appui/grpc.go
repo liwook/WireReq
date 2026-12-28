@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
@@ -53,7 +54,9 @@ func (a *App) grpcRequest(req *request) {
 				})
 		})
 
-		ui.Show(func() bool { return req.grpcLoadErr.Get() != "" }, func() {
+		ui.Show(func() bool {
+			return req.grpcLoadErr.Get() != "" && strings.TrimSpace(req.grpcAddress.Get()) != ""
+		}, func() {
 			ui.Box().Style(wsErrorBarStyle).Children(func() {
 				ui.Text(req.grpcLoadErr).Style(wsErrorTextStyle).Selectable()
 			})
@@ -130,14 +133,40 @@ func (a *App) grpcProtoPanel(req *request) ui.Element {
 			ui.Row().Style(bodyToolbarStyle).Children(func() {
 				ui.TextInput(req.grpcProtoFiles).Placeholder(locales.Msg0534()).Label(locales.Msg0534()).
 					Style(s.Grow(1), s.MinWidth(0))
+				ui.Button(locales.Msg0541()).Label(locales.Msg0541()).
+					Tooltip(locales.Msg0541()).
+					OnClick(func() {
+						a.pickGRPCPaths(req.grpcProtoFiles, mygo.OpenDialogOptions{
+							Title:    locales.Msg0541(),
+							Filters:  []mygo.FileFilter{{Name: "Protobuf", Extensions: []string{"proto"}}},
+							Multiple: true,
+						})
+					}).Style(responseLiveButtonStyle)
 				ui.TextInput(req.grpcImportPaths).Placeholder(locales.Msg0535()).Label(locales.Msg0535()).
 					Style(s.Grow(1), s.MinWidth(0))
+				ui.Button(locales.Msg0542()).Label(locales.Msg0542()).
+					Tooltip(locales.Msg0542()).
+					OnClick(func() {
+						a.pickGRPCPaths(req.grpcImportPaths, mygo.OpenDialogOptions{
+							Title:     locales.Msg0542(),
+							Directory: true,
+							Multiple:  true,
+						})
+					}).Style(responseLiveButtonStyle)
 			})
 		})
 		ui.Show(func() bool { return req.grpcTLS.Get() }, func() {
 			ui.Row().Style(bodyToolbarStyle).Children(func() {
 				ui.TextInput(req.grpcCACert).Placeholder(locales.Msg0525()).Label(locales.Msg0525()).
-					Style(s.Width(s.Fill))
+					Style(s.Grow(1), s.MinWidth(0))
+				ui.Button(locales.Msg0541()).Label(locales.Msg0541()).
+					Tooltip(locales.Msg0541()).
+					OnClick(func() {
+						a.pickGRPCPaths(req.grpcCACert, mygo.OpenDialogOptions{
+							Title:   locales.Msg0541(),
+							Filters: []mygo.FileFilter{{Name: "CA Certificate", Extensions: []string{"pem", "crt", "cer"}}},
+						})
+					}).Style(responseLiveButtonStyle)
 			})
 		})
 
@@ -174,8 +203,41 @@ func (a *App) resolvedGRPCSpec(req *request) (workspace.Request, error) {
 	return resolved, nil
 }
 
+// pickGRPCPaths asks the OS for existing files or directories and stores only
+// their paths (never their contents) in target.
+func (a *App) pickGRPCPaths(target *ui.Signal[string], opts mygo.OpenDialogOptions) {
+	open := a.openFile
+	if open == nil {
+		open = mygo.Dialog.Open
+	}
+	paths, err := open(opts)
+	if err != nil || len(paths) == 0 {
+		return
+	}
+	if !opts.Multiple {
+		target.Set(paths[0])
+		return
+	}
+	existing := splitCSV(target.Get())
+	seen := make(map[string]bool, len(existing))
+	for _, path := range existing {
+		seen[path] = true
+	}
+	for _, path := range paths {
+		if !seen[path] {
+			existing = append(existing, path)
+			seen[path] = true
+		}
+	}
+	target.Set(strings.Join(existing, ", "))
+}
+
 func (a *App) loadGRPCMethods(req *request) {
 	if req.grpcLoading.Peek() {
+		return
+	}
+	if strings.TrimSpace(req.grpcAddress.Get()) == "" {
+		req.grpcLoadErr.Set("")
 		return
 	}
 	spec, err := a.resolvedGRPCSpec(req)
@@ -226,9 +288,14 @@ func (a *App) invokeGRPC(req *request) {
 	}
 	spec, err := a.resolvedGRPCSpec(req)
 	if err != nil {
+		msg := err.Error()
+		if strings.TrimSpace(req.grpcAddress.Get()) == "" {
+			msg = locales.Msg0543()
+		}
+		req.grpcLoadErr.Set("")
 		req.showLive.Set(true)
 		req.live.Set(nil)
-		req.sendErr.Set(err.Error())
+		req.sendErr.Set(msg)
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())

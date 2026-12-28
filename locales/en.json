@@ -539,5 +539,8 @@
   "msg0537": "Loading methods…",
   "msg0538": "No methods found; check the address or Proto source",
   "msg0539": "Only unary methods are supported",
-  "msg0540": "Skipped {p0, number} gRPC requests"
+  "msg0540": "Skipped {p0, number} gRPC requests",
+  "msg0541": "Choose Files",
+  "msg0542": "Choose Directory",
+  "msg0543": "Enter the server address first"
 }

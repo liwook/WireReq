@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui/editor"
 	"github.com/liwook/WireReq/internal/workspace"
 	"google.golang.org/grpc"
@@ -88,6 +89,35 @@ func TestGRPCInvokeViaLocalServer(t *testing.T) {
 	live := req.live.Peek()
 	if live == nil || live.status != 0 || !strings.Contains(live.body, "SERVING") {
 		t.Fatalf("live response = %+v", live)
+	}
+}
+
+func TestGRPCPathPickerStoresPathsOnly(t *testing.T) {
+	app, _ := newEmptyTestApp(t)
+	app.openFile = func(opts mygo.OpenDialogOptions) ([]string, error) {
+		if opts.Directory {
+			return []string{"/proj/protos"}, nil
+		}
+		return []string{"/proj/hello.proto", "/proj/common.proto"}, nil
+	}
+	app.newRequest(modeGRPC)
+	req := app.grpcActive.Peek()
+	app.pickGRPCPaths(req.grpcProtoFiles, mygo.OpenDialogOptions{Multiple: true})
+	app.pickGRPCPaths(req.grpcProtoFiles, mygo.OpenDialogOptions{Multiple: true})
+	app.pickGRPCPaths(req.grpcImportPaths, mygo.OpenDialogOptions{Directory: true})
+	app.pickGRPCPaths(req.grpcCACert, mygo.OpenDialogOptions{})
+	if got := req.grpcProtoFiles.Get(); got != "/proj/hello.proto, /proj/common.proto" {
+		t.Errorf("proto files = %q", got)
+	}
+	if got := req.grpcImportPaths.Get(); got != "/proj/protos" {
+		t.Errorf("import paths = %q", got)
+	}
+	if got := req.grpcCACert.Get(); got != "/proj/hello.proto" {
+		t.Errorf("ca cert = %q", got)
+	}
+	model := req.toWorkspace().GRPC
+	if len(model.ProtoFiles) != 2 || model.ProtoFiles[0] != "/proj/hello.proto" || len(model.ProtoImportPaths) != 1 {
+		t.Errorf("model = %+v", model)
 	}
 }
 

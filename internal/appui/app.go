@@ -57,6 +57,9 @@ type Options struct {
 	Relaunch func(args ...string)
 	// WriteClipboard copies text for cURL exports. Nil uses MyGo's clipboard.
 	WriteClipboard func(text string) error
+	// OpenFile picks existing files or directories for reading. Nil uses
+	// mygo.Dialog.Open. Tests inject a fake.
+	OpenFile func(opts mygo.OpenDialogOptions) ([]string, error)
 	// Executable is the path shown in the AI Agent page. Nil uses os.Executable().
 	Executable string
 }
@@ -77,6 +80,7 @@ type App struct {
 	windowMaximized       *ui.Signal[bool]
 	lastRelaunchArgs      []string
 	writeClipboard        func(text string) error
+	openFile              func(opts mygo.OpenDialogOptions) ([]string, error)
 	executable            string
 	exportResult          *export.Result
 	exportCollectionNames map[string]string
@@ -285,6 +289,7 @@ func New(opts Options) (*App, error) {
 		installUpdate:         installUpdate,
 		relaunch:              opts.Relaunch,
 		writeClipboard:        writeClipboard,
+		openFile:              opts.OpenFile,
 		executable:            executable,
 		exportCollectionNames: make(map[string]string),
 		logger:                logger,
