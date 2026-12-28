@@ -32,10 +32,14 @@ func (a *App) installShortcuts() {
 }
 
 func (a *App) activeRequest() *request {
-	if a.mode.Peek() == modeWS {
+	switch a.mode.Peek() {
+	case modeWS:
 		return a.wsActive.Peek()
+	case modeGRPC:
+		return a.grpcActive.Peek()
+	default:
+		return a.httpActive.Peek()
 	}
-	return a.httpActive.Peek()
 }
 
 func (a *App) sendActiveRequest() {
@@ -43,10 +47,14 @@ func (a *App) sendActiveRequest() {
 	if req == nil {
 		return
 	}
-	if req.kind == modeWS {
+	switch req.kind {
+	case modeWS:
 		if req.wsState.Peek() == wsConnected {
 			a.sendWebSocket(req)
 		}
+		return
+	case modeGRPC:
+		a.invokeGRPC(req)
 		return
 	}
 	if req.sending.Peek() {
@@ -60,10 +68,14 @@ func (a *App) cancelActiveRequest() {
 	if req == nil {
 		return
 	}
-	if req.kind == modeWS {
+	switch req.kind {
+	case modeWS:
 		if req.wsState.Peek() == wsConnecting {
 			a.disconnectWebSocket(req)
 		}
+		return
+	case modeGRPC:
+		a.cancelGRPC(req)
 		return
 	}
 	if !req.sending.Peek() {

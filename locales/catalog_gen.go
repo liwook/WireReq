@@ -6535,3 +6535,231 @@ func Msg0520() string {
 func (msgs Messages) Msg0520() string {
 	return Catalog.Format(msgs.locale, "msg0520", nil)
 }
+
+// Msg0521 says "gRPC 请求"
+// in the language the app shows.
+func Msg0521() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0521() })
+}
+
+// Msg0521 says "gRPC 请求"
+// in the language of msgs.
+func (msgs Messages) Msg0521() string {
+	return Catalog.Format(msgs.locale, "msg0521", nil)
+}
+
+// Msg0522 says "服务地址"
+// in the language the app shows.
+func Msg0522() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0522() })
+}
+
+// Msg0522 says "服务地址"
+// in the language of msgs.
+func (msgs Messages) Msg0522() string {
+	return Catalog.Format(msgs.locale, "msg0522", nil)
+}
+
+// Msg0523 says "使用 TLS"
+// in the language the app shows.
+func Msg0523() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0523() })
+}
+
+// Msg0523 says "使用 TLS"
+// in the language of msgs.
+func (msgs Messages) Msg0523() string {
+	return Catalog.Format(msgs.locale, "msg0523", nil)
+}
+
+// Msg0524 says "跳过证书校验"
+// in the language the app shows.
+func Msg0524() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0524() })
+}
+
+// Msg0524 says "跳过证书校验"
+// in the language of msgs.
+func (msgs Messages) Msg0524() string {
+	return Catalog.Format(msgs.locale, "msg0524", nil)
+}
+
+// Msg0525 says "CA 证书路径"
+// in the language the app shows.
+func Msg0525() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0525() })
+}
+
+// Msg0525 says "CA 证书路径"
+// in the language of msgs.
+func (msgs Messages) Msg0525() string {
+	return Catalog.Format(msgs.locale, "msg0525", nil)
+}
+
+// Msg0526 says "Proto 来源"
+// in the language the app shows.
+func Msg0526() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0526() })
+}
+
+// Msg0526 says "Proto 来源"
+// in the language of msgs.
+func (msgs Messages) Msg0526() string {
+	return Catalog.Format(msgs.locale, "msg0526", nil)
+}
+
+// Msg0527 says "服务端反射"
+// in the language the app shows.
+func Msg0527() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0527() })
+}
+
+// Msg0527 says "服务端反射"
+// in the language of msgs.
+func (msgs Messages) Msg0527() string {
+	return Catalog.Format(msgs.locale, "msg0527", nil)
+}
+
+// Msg0528 says "本地文件"
+// in the language the app shows.
+func Msg0528() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0528() })
+}
+
+// Msg0528 says "本地文件"
+// in the language of msgs.
+func (msgs Messages) Msg0528() string {
+	return Catalog.Format(msgs.locale, "msg0528", nil)
+}
+
+// Msg0529 says "加载方法"
+// in the language the app shows.
+func Msg0529() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0529() })
+}
+
+// Msg0529 says "加载方法"
+// in the language of msgs.
+func (msgs Messages) Msg0529() string {
+	return Catalog.Format(msgs.locale, "msg0529", nil)
+}
+
+// Msg0530 says "服务"
+// in the language the app shows.
+func Msg0530() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0530() })
+}
+
+// Msg0530 says "服务"
+// in the language of msgs.
+func (msgs Messages) Msg0530() string {
+	return Catalog.Format(msgs.locale, "msg0530", nil)
+}
+
+// Msg0531 says "方法"
+// in the language the app shows.
+func Msg0531() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0531() })
+}
+
+// Msg0531 says "方法"
+// in the language of msgs.
+func (msgs Messages) Msg0531() string {
+	return Catalog.Format(msgs.locale, "msg0531", nil)
+}
+
+// Msg0532 says "请求消息（JSON）"
+// in the language the app shows.
+func Msg0532() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0532() })
+}
+
+// Msg0532 says "请求消息（JSON）"
+// in the language of msgs.
+func (msgs Messages) Msg0532() string {
+	return Catalog.Format(msgs.locale, "msg0532", nil)
+}
+
+// Msg0533 says "Metadata"
+// in the language the app shows.
+func Msg0533() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0533() })
+}
+
+// Msg0533 says "Metadata"
+// in the language of msgs.
+func (msgs Messages) Msg0533() string {
+	return Catalog.Format(msgs.locale, "msg0533", nil)
+}
+
+// Msg0534 says "Proto 文件路径（逗号分隔）"
+// in the language the app shows.
+func Msg0534() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0534() })
+}
+
+// Msg0534 says "Proto 文件路径（逗号分隔）"
+// in the language of msgs.
+func (msgs Messages) Msg0534() string {
+	return Catalog.Format(msgs.locale, "msg0534", nil)
+}
+
+// Msg0535 says "Proto 导入路径（逗号分隔）"
+// in the language the app shows.
+func Msg0535() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0535() })
+}
+
+// Msg0535 says "Proto 导入路径（逗号分隔）"
+// in the language of msgs.
+func (msgs Messages) Msg0535() string {
+	return Catalog.Format(msgs.locale, "msg0535", nil)
+}
+
+// Msg0536 says "调用"
+// in the language the app shows.
+func Msg0536() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0536() })
+}
+
+// Msg0536 says "调用"
+// in the language of msgs.
+func (msgs Messages) Msg0536() string {
+	return Catalog.Format(msgs.locale, "msg0536", nil)
+}
+
+// Msg0537 says "正在加载方法…"
+// in the language the app shows.
+func Msg0537() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0537() })
+}
+
+// Msg0537 says "正在加载方法…"
+// in the language of msgs.
+func (msgs Messages) Msg0537() string {
+	return Catalog.Format(msgs.locale, "msg0537", nil)
+}
+
+// Msg0538 says "未找到可用方法，请检查地址或 Proto 来源"
+// in the language the app shows.
+func Msg0538() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0538() })
+}
+
+// Msg0538 says "未找到可用方法，请检查地址或 Proto 来源"
+// in the language of msgs.
+func (msgs Messages) Msg0538() string {
+	return Catalog.Format(msgs.locale, "msg0538", nil)
+}
+
+// Msg0539 says "仅支持一元（Unary）方法"
+// in the language the app shows.
+func Msg0539() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0539() })
+}
+
+// Msg0539 says "仅支持一元（Unary）方法"
+// in the language of msgs.
+func (msgs Messages) Msg0539() string {
+	return Catalog.Format(msgs.locale, "msg0539", nil)
+}

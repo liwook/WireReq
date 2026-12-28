@@ -6,12 +6,14 @@ import (
 	"log/slog"
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liwook/WireReq/internal/cli"
 	"github.com/liwook/WireReq/internal/export"
+	"github.com/liwook/WireReq/internal/grpcengine"
 	"github.com/liwook/WireReq/internal/httpengine"
 	"github.com/liwook/WireReq/internal/i18n"
 	"github.com/liwook/WireReq/internal/logging"
@@ -65,6 +67,7 @@ type App struct {
 	store                 *store.Store
 	httpClient            *httpengine.Client
 	wsClient              *wsengine.Client
+	grpcClient            *grpcengine.Client
 	secretStore           secrets.Store
 	saveFile              func(suggestedName string, data []byte) (string, error)
 	checkUpdate           func(context.Context) (*mygo.Update, error)
@@ -162,9 +165,12 @@ type App struct {
 	httpSelected *ui.Signal[int]
 	wsTabs       *ui.Signal[[]*request]
 	wsSelected   *ui.Signal[int]
+	grpcTabs     *ui.Signal[[]*request]
+	grpcSelected *ui.Signal[int]
 
 	httpActive *ui.Memo[*request]
 	wsActive   *ui.Memo[*request]
+	grpcActive *ui.Memo[*request]
 
 	filteredTree    *ui.Memo[[]*treeNode]
 	filteredHistory *ui.Memo[[]*historyEntry]
@@ -272,6 +278,7 @@ func New(opts Options) (*App, error) {
 		store:                 st,
 		httpClient:            httpengine.New(httpOptionsFromPreferences(ws.Preferences)),
 		wsClient:              wsengine.New(wsengine.Options{}),
+		grpcClient:            grpcengine.New(grpcengine.Options{Timeout: time.Duration(*ws.Preferences.RequestTimeoutMs) * time.Millisecond}),
 		secretStore:           secretStore,
 		saveFile:              opts.SaveFile,
 		checkUpdate:           checkUpdate,
@@ -358,22 +365,32 @@ func New(opts Options) (*App, error) {
 	a.treeSelected = ui.NewSignal("")
 	httpTabs, httpSelected := restoreSessionTabs(loaded.Workspace.Session.HTTPTabs, loaded.Workspace.Session.HTTPSelected, requests)
 	wsTabs, wsSelected := restoreSessionTabs(loaded.Workspace.Session.WSTabs, loaded.Workspace.Session.WSSelected, requests)
+	grpcTabs, grpcSelected := restoreSessionTabs(loaded.Workspace.Session.GRPCTabs, loaded.Workspace.Session.GRPCSelected, requests)
 	a.httpTabs = ui.NewSignalFunc(httpTabs, nil)
 	a.httpSelected = ui.NewSignal(httpSelected)
 	a.wsTabs = ui.NewSignalFunc(wsTabs, nil)
 	a.wsSelected = ui.NewSignal(wsSelected)
+	a.grpcTabs = ui.NewSignalFunc(grpcTabs, nil)
+	a.grpcSelected = ui.NewSignal(grpcSelected)
 
-	if loaded.Workspace.Session.Mode == "ws" {
+	switch loaded.Workspace.Session.Mode {
+	case "ws":
 		a.mode = ui.NewSignal(modeWS)
+	case "grpc":
+		a.mode = ui.NewSignal(modeGRPC)
 	}
 
 	a.httpActive = activeTab(a.httpTabs, a.httpSelected)
 	a.wsActive = activeTab(a.wsTabs, a.wsSelected)
+	a.grpcActive = activeTab(a.grpcTabs, a.grpcSelected)
 
 	var active *request
-	if a.mode.Peek() == modeWS {
+	switch a.mode.Peek() {
+	case modeWS:
 		active = a.wsActive.Peek()
-	} else {
+	case modeGRPC:
+		active = a.grpcActive.Peek()
+	default:
 		active = a.httpActive.Peek()
 	}
 	if active != nil {
@@ -564,6 +581,7 @@ func (a *App) View() {
 		a.flushPendingAuthSecrets()
 		a.flushPendingEnvSecrets()
 		a.closeAllWebSockets()
+		a.cancelAllGRPC()
 	})
 
 	ui.Column().Style(rootStyle).Children(func() {
@@ -605,14 +623,17 @@ func (a *App) View() {
 func (a *App) installWatchers() {
 	// A tab becoming active moves the tree selection to its request.
 	ui.Watch(func() string {
-		if a.mode.Get() == modeHTTP {
-			if req := a.httpActive.Get(); req != nil && a.inTree(req.id) {
-				return req.id
-			}
-			return ""
+		var active *request
+		switch a.mode.Get() {
+		case modeHTTP:
+			active = a.httpActive.Get()
+		case modeWS:
+			active = a.wsActive.Get()
+		case modeGRPC:
+			active = a.grpcActive.Get()
 		}
-		if req := a.wsActive.Get(); req != nil && a.inTree(req.id) {
-			return req.id
+		if active != nil && a.inTree(active.id) {
+			return active.id
 		}
 		return ""
 	}, func(id, _ string) {
@@ -638,10 +659,14 @@ func (a *App) inTree(id string) bool {
 }
 
 func (a *App) tabsForMode(mode int) (*ui.Signal[[]*request], *ui.Signal[int]) {
-	if mode == modeHTTP {
+	switch mode {
+	case modeWS:
+		return a.wsTabs, a.wsSelected
+	case modeGRPC:
+		return a.grpcTabs, a.grpcSelected
+	default:
 		return a.httpTabs, a.httpSelected
 	}
-	return a.wsTabs, a.wsSelected
 }
 
 func (a *App) openRequest(req *request) {
@@ -710,22 +735,33 @@ func (a *App) releaseEphemeral(req *request) {
 		req.wsCancel()
 		req.wsCancel = nil
 	}
+	if req.grpcCancel != nil {
+		req.grpcCancel()
+		req.grpcCancel = nil
+	}
 	for _, field := range []string{secrets.AuthTokenField, secrets.AuthPasswordField, secrets.AuthAPIKeyField} {
 		_ = a.secretStore.Delete(secrets.AuthKey(req.id, field))
 	}
 }
 
 func (a *App) activeKey() string {
-	if a.mode.Get() == modeHTTP {
+	switch a.mode.Get() {
+	case modeWS:
+		if req := a.wsActive.Get(); req != nil {
+			return "ws:" + req.id
+		}
+		return "ws:"
+	case modeGRPC:
+		if req := a.grpcActive.Get(); req != nil {
+			return "grpc:" + req.id
+		}
+		return "grpc:"
+	default:
 		if req := a.httpActive.Get(); req != nil {
 			return "http:" + req.id
 		}
 		return "http:"
 	}
-	if req := a.wsActive.Get(); req != nil {
-		return "ws:" + req.id
-	}
-	return "ws:"
 }
 
 func (a *App) workbench() {
@@ -733,19 +769,25 @@ func (a *App) workbench() {
 		a.topBar()
 		ui.Box().Style(workbenchContentStyle).Children(func() {
 			ui.DynamicOn(a.activeKey, func(_ string) {
-				mode := a.mode.Peek()
-				if mode == modeHTTP {
+				switch a.mode.Peek() {
+				case modeWS:
+					if req := a.wsActive.Peek(); req != nil {
+						a.wsWorkspace(req)
+					} else {
+						emptyState("⇆", locales.Msg0005, locales.Msg0006)
+					}
+				case modeGRPC:
+					if req := a.grpcActive.Peek(); req != nil {
+						a.grpcWorkspace(req)
+					} else {
+						emptyState("⚡", locales.Msg0521(), locales.Msg0004)
+					}
+				default:
 					if req := a.httpActive.Peek(); req != nil {
 						a.httpWorkspace(req)
 					} else {
 						emptyState("⇄", locales.Msg0003, locales.Msg0004)
 					}
-					return
-				}
-				if req := a.wsActive.Peek(); req != nil {
-					a.wsWorkspace(req)
-				} else {
-					emptyState("⇆", locales.Msg0005, locales.Msg0006)
 				}
 			})
 		})

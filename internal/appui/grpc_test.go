@@ -1,0 +1,100 @@
+package appui
+
+import (
+	"context"
+	"net"
+	"strings"
+	"testing"
+
+	"github.com/egoist/mygo/ui/editor"
+	"github.com/liwook/WireReq/internal/workspace"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/health/grpc_health_v1"
+	"google.golang.org/grpc/reflection"
+)
+
+func TestGRPCNewRequestAndPersistence(t *testing.T) {
+	app, tt := newEmptyTestApp(t)
+	if err := tt.Click("新建"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("gRPC 请求"); err != nil {
+		t.Fatal(err)
+	}
+	req := app.grpcActive.Peek()
+	if req == nil {
+		t.Fatal("gRPC request was not opened")
+	}
+	if app.mode.Peek() != modeGRPC || req.method.Peek() != "GRPC" {
+		t.Fatalf("mode = %d, method = %q", app.mode.Peek(), req.method.Peek())
+	}
+	req.grpcAddress.Set("localhost:50051")
+	req.grpcService.Set("helloworld.Greeter")
+	req.grpcMethod.Set("SayHello")
+	req.grpcMessage.Buffer.Edit(editor.Edit{Start: 0, End: req.grpcMessage.Buffer.Len(), Text: `{"name":"Ada"}`})
+	req.grpcMetadata.add()
+	req.grpcMetadata.rows.Peek()[0].key.Set("x-token")
+	req.grpcMetadata.rows.Peek()[0].value.Set("{{TOKEN}}")
+	tt.Frame()
+
+	reloaded, err := New(Options{DataDir: app.store.Dir(), Secrets: newMemorySecrets()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reloaded.mode.Peek() != modeGRPC || len(reloaded.grpcTabs.Peek()) != 1 {
+		t.Fatalf("restored mode = %d, tabs = %d", reloaded.mode.Peek(), len(reloaded.grpcTabs.Peek()))
+	}
+	got := reloaded.requests[req.id]
+	if got == nil || got.toWorkspace().Kind != workspace.KindGRPC {
+		t.Fatalf("gRPC request %q was not persisted", req.id)
+	}
+	model := got.toWorkspace().GRPC
+	if model.Address != "localhost:50051" || model.Service != "helloworld.Greeter" ||
+		model.Method != "SayHello" || model.MessageJSON != `{"name":"Ada"}` ||
+		len(model.Metadata) != 1 || model.Metadata[0].Value != "{{TOKEN}}" {
+		t.Fatalf("persisted gRPC = %+v", model)
+	}
+}
+
+func TestGRPCInvokeViaLocalServer(t *testing.T) {
+	lis, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := grpc.NewServer()
+	grpc_health_v1.RegisterHealthServer(srv, &grpcHealthServer{})
+	reflection.Register(srv)
+	go func() { _ = srv.Serve(lis) }()
+	t.Cleanup(func() { srv.Stop(); _ = lis.Close() })
+
+	app, tt := newEmptyTestApp(t)
+	app.newRequest(modeGRPC)
+	req := app.grpcActive.Peek()
+	req.grpcAddress.Set(lis.Addr().String())
+	req.grpcService.Set("grpc.health.v1.Health")
+	req.grpcMethod.Set("Check")
+	req.grpcMessage.Buffer.Edit(editor.Edit{Start: 0, End: req.grpcMessage.Buffer.Len(), Text: `{"service":"demo"}`})
+	tt.Frame()
+
+	if err := tt.Click("调用"); err != nil {
+		t.Fatal(err)
+	}
+	waitForUI(t, tt, "grpc invoke", func() bool {
+		return !req.grpcCalling.Peek() && (req.live.Peek() != nil || req.sendErr.Peek() != "")
+	})
+	if err := req.sendErr.Peek(); err != "" {
+		t.Fatalf("invoke error = %q", err)
+	}
+	live := req.live.Peek()
+	if live == nil || live.status != 0 || !strings.Contains(live.body, "SERVING") {
+		t.Fatalf("live response = %+v", live)
+	}
+}
+
+type grpcHealthServer struct {
+	grpc_health_v1.UnimplementedHealthServer
+}
+
+func (s *grpcHealthServer) Check(_ context.Context, _ *grpc_health_v1.HealthCheckRequest) (*grpc_health_v1.HealthCheckResponse, error) {
+	return &grpc_health_v1.HealthCheckResponse{Status: grpc_health_v1.HealthCheckResponse_SERVING}, nil
+}

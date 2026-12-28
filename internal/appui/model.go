@@ -12,6 +12,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
+	"github.com/liwook/WireReq/internal/grpcengine"
 	"github.com/liwook/WireReq/internal/secrets"
 	"github.com/liwook/WireReq/internal/workspace"
 	"github.com/liwook/WireReq/internal/wsengine"
@@ -20,6 +21,10 @@ import (
 const (
 	modeHTTP = 0
 	modeWS   = 1
+	modeGRPC = 2
+
+	protoReflection = "reflection"
+	protoFiles      = "files"
 
 	wsDisconnected = "disconnected"
 	wsConnecting   = "connecting"
@@ -255,6 +260,7 @@ type responseVariant struct {
 	id              string
 	name            string
 	status          int
+	statusText      string
 	duration        int
 	size            int
 	contentType     string
@@ -543,26 +549,54 @@ type request struct {
 	wsCtx         context.Context
 	wsCancel      context.CancelFunc
 	wsSeq         int
+
+	grpcSection     *ui.Signal[int]
+	grpcAddress     *ui.Signal[string]
+	grpcTLS         *ui.Signal[bool]
+	grpcSkipTLS     *ui.Signal[bool]
+	grpcCACert      *ui.Signal[string]
+	grpcProtoSrc    *ui.Signal[string]
+	grpcProtoFiles  *ui.Signal[string]
+	grpcImportPaths *ui.Signal[string]
+	grpcService     *ui.Signal[string]
+	grpcMethod      *ui.Signal[string]
+	grpcMessage     *editor.State
+	grpcMetadata    *kvList
+	grpcMethods     *ui.Signal[[]grpcengine.Method]
+	grpcLoadErr     *ui.Signal[string]
+	grpcLoading     *ui.Signal[bool]
+	grpcCalling     *ui.Signal[bool]
+	grpcCancel      context.CancelFunc
+	grpcSeq         int
 }
 
 func requestFromModel(m workspace.Request) *request {
 	kind := modeHTTP
-	if m.Kind == workspace.KindWebSocket {
+	switch m.Kind {
+	case workspace.KindWebSocket:
 		kind = modeWS
+	case workspace.KindGRPC:
+		kind = modeGRPC
 	}
 	method := m.Method
 	if method == "" {
-		if kind == modeWS {
+		switch kind {
+		case modeWS:
 			method = "WS"
-		} else {
+		case modeGRPC:
+			method = "GRPC"
+		default:
 			method = "GET"
 		}
 	}
 	name := m.Name
 	if name == "" {
-		if kind == modeWS {
+		switch kind {
+		case modeWS:
 			name = "未命名 WebSocket"
-		} else {
+		case modeGRPC:
+			name = "未命名 gRPC"
+		default:
 			name = "未命名请求"
 		}
 	}
@@ -580,6 +614,16 @@ func requestFromModel(m workspace.Request) *request {
 	gqlQueryBuf.SetLanguage(editor.LanguageNamed("GraphQL"))
 	gqlVarsBuf := editor.NewBuffer(gql.Variables)
 	gqlVarsBuf.SetLanguage(editor.LanguageNamed("JSON"))
+	var grpcModel workspace.GRPCRequest
+	if m.GRPC != nil {
+		grpcModel = *m.GRPC
+	}
+	protoSrc := string(grpcModel.ProtoSource)
+	if protoSrc == "" {
+		protoSrc = protoReflection
+	}
+	grpcMsgBuf := editor.NewBuffer(grpcModel.MessageJSON)
+	grpcMsgBuf.SetLanguage(editor.LanguageNamed("JSON"))
 	req := &request{
 		id:              m.ID,
 		kind:            kind,
@@ -624,6 +668,22 @@ func requestFromModel(m workspace.Request) *request {
 		wsCloseCode:     ui.NewSignal(0),
 		wsCloseReason:   ui.NewSignal(""),
 		wsSending:       ui.NewSignal(false),
+		grpcSection:     ui.NewSignal(0),
+		grpcAddress:     ui.NewSignal(grpcModel.Address),
+		grpcTLS:         ui.NewSignal(grpcModel.TLS),
+		grpcSkipTLS:     ui.NewSignal(grpcModel.SkipTLSVerify),
+		grpcCACert:      ui.NewSignal(grpcModel.CACertPath),
+		grpcProtoSrc:    ui.NewSignal(protoSrc),
+		grpcProtoFiles:  ui.NewSignal(strings.Join(grpcModel.ProtoFiles, ", ")),
+		grpcImportPaths: ui.NewSignal(strings.Join(grpcModel.ProtoImportPaths, ", ")),
+		grpcService:     ui.NewSignal(grpcModel.Service),
+		grpcMethod:      ui.NewSignal(grpcModel.Method),
+		grpcMessage:     &editor.State{Buffer: grpcMsgBuf, Font: editor.Font{Size: editorFontSize()}, SoftWrap: true, Label: locales.Msg0532(), Placeholder: "{}"},
+		grpcMetadata:    newKVList(m.ID+"-grpc-md", grpcModel.Metadata),
+		grpcMethods:     ui.NewSignalFunc([]grpcengine.Method{}, nil),
+		grpcLoadErr:     ui.NewSignal(""),
+		grpcLoading:     ui.NewSignal(false),
+		grpcCalling:     ui.NewSignal(false),
 	}
 	if kind == modeWS {
 		req.bodyMode.Set(bodyNone)
@@ -644,9 +704,13 @@ func (r *request) toWorkspace() workspace.Request {
 	_ = r.body.Version()
 	_ = r.gqlQuery.Version()
 	_ = r.gqlVariables.Version()
+	_ = r.grpcMessage.Version()
 	kind := workspace.KindHTTP
-	if r.kind == modeWS {
+	switch r.kind {
+	case modeWS:
 		kind = workspace.KindWebSocket
+	case modeGRPC:
+		kind = workspace.KindGRPC
 	}
 	bodyMode := bodyModeToWorkspace(r.bodyMode.Get())
 	out := workspace.Request{
@@ -673,6 +737,24 @@ func (r *request) toWorkspace() workspace.Request {
 			Query:     r.gqlQuery.Buffer.String(),
 			Variables: r.gqlVariables.Buffer.String(),
 			Operation: r.gqlOperation.Get(),
+		}
+	}
+	if r.kind == modeGRPC {
+		out.URL = ""
+		out.Method = ""
+		out.Body = workspace.Body{}
+		out.GRPC = &workspace.GRPCRequest{
+			Address:          r.grpcAddress.Get(),
+			TLS:              r.grpcTLS.Get(),
+			SkipTLSVerify:    r.grpcSkipTLS.Get(),
+			CACertPath:       r.grpcCACert.Get(),
+			ProtoSource:      workspace.ProtoSource(r.grpcProtoSrc.Get()),
+			ProtoFiles:       splitCSV(r.grpcProtoFiles.Get()),
+			ProtoImportPaths: splitCSV(r.grpcImportPaths.Get()),
+			Service:          r.grpcService.Get(),
+			Method:           r.grpcMethod.Get(),
+			MessageJSON:      r.grpcMessage.Buffer.String(),
+			Metadata:         r.grpcMetadata.toWorkspace(),
 		}
 	}
 	for _, variant := range r.variants.Get() {
@@ -727,12 +809,32 @@ func newEmptyRequest(kind int) *request {
 		Name:   "未命名请求",
 		Method: "GET",
 	}
-	if kind == modeWS {
+	switch kind {
+	case modeWS:
 		model.Kind = workspace.KindWebSocket
 		model.Name = "未命名 WebSocket"
 		model.Method = "WS"
+	case modeGRPC:
+		model.Kind = workspace.KindGRPC
+		model.Name = "未命名 gRPC"
+		model.Method = "GRPC"
+		model.GRPC = &workspace.GRPCRequest{
+			ProtoSource: workspace.ProtoReflection,
+			MessageJSON: "{}",
+		}
 	}
 	return requestFromModel(model)
+}
+
+func splitCSV(value string) []string {
+	parts := strings.Split(value, ",")
+	out := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if trimmed := strings.TrimSpace(part); trimmed != "" {
+			out = append(out, trimmed)
+		}
+	}
+	return out
 }
 
 func authTypeFromWorkspace(kind workspace.AuthType) string {
@@ -1007,7 +1109,10 @@ func matchesRequest(req *request, query string) bool {
 		strings.Contains(strings.ToLower(req.url.Get()), q) {
 		return true
 	}
-	return req.bodyMode.Peek() == bodyGraphQL && strings.Contains("gql", q)
+	if req.bodyMode.Peek() == bodyGraphQL && strings.Contains("gql", q) {
+		return true
+	}
+	return req.kind == modeGRPC && strings.Contains("grpc", q)
 }
 
 func filterTree(nodes []*treeNode, query string) []*treeNode {

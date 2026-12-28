@@ -559,8 +559,16 @@ func (a *App) responseView(req *request, variant *responseVariant) {
 }
 
 func responseStatusBar(req *request, v *responseVariant, canShowLive bool) {
+	label := statusLabel(v.status)
+	color := statusColor(v.status)
+	if v.statusText != "" {
+		label = v.statusText
+		if v.status == 0 {
+			color = s.Palette.Success
+		}
+	}
 	ui.Row().Style(responseStatusBarStyle).Children(func() {
-		ui.Text(statusLabel(v.status)).Style(statusTextStyle).Style(s.TextColor(statusColor(v.status)))
+		ui.Text(label).Style(statusTextStyle).Style(s.TextColor(color))
 		inlineDivider()
 		ui.Text(formatDuration(v.duration)).Style(responseMetaStyle)
 		inlineDivider()

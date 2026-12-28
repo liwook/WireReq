@@ -56,8 +56,11 @@ func nodeFromTree(node *treeNode) workspace.Node {
 
 func (a *App) sessionSnapshot() workspace.Session {
 	session := workspace.Session{Mode: "http"}
-	if a.mode.Get() == modeWS {
+	switch a.mode.Get() {
+	case modeWS:
 		session.Mode = "ws"
+	case modeGRPC:
+		session.Mode = "grpc"
 	}
 	collect := func(list []*request) []workspace.SessionTab {
 		out := make([]workspace.SessionTab, 0, len(list))
@@ -65,16 +68,23 @@ func (a *App) sessionSnapshot() workspace.Session {
 			if req == nil || req.ephemeral {
 				continue
 			}
-			out = append(out, workspace.SessionTab{RequestID: req.id, Section: req.section.Get()})
+			section := req.section.Get()
+			if req.kind == modeGRPC {
+				section = req.grpcSection.Get()
+			}
+			out = append(out, workspace.SessionTab{RequestID: req.id, Section: section})
 		}
 		return out
 	}
 	httpList := a.httpTabs.Get()
 	wsList := a.wsTabs.Get()
+	grpcList := a.grpcTabs.Get()
 	session.HTTPTabs = collect(httpList)
 	session.WSTabs = collect(wsList)
+	session.GRPCTabs = collect(grpcList)
 	session.HTTPSelected = selectedInSession(httpList, a.httpSelected.Get(), session.HTTPTabs)
 	session.WSSelected = selectedInSession(wsList, a.wsSelected.Get(), session.WSTabs)
+	session.GRPCSelected = selectedInSession(grpcList, a.grpcSelected.Get(), session.GRPCTabs)
 	return session
 }
 
