@@ -508,6 +508,7 @@ type request struct {
 	gqlQuery        *editor.State
 	gqlVariables    *editor.State
 	gqlOperation    *ui.Signal[string]
+	gqlSplit        *ui.Signal[float32]
 	form            *kvList
 	multipart       *multipartList
 	binaryPath      *ui.Signal[string]
@@ -599,6 +600,7 @@ func requestFromModel(m workspace.Request) *request {
 		gqlQuery:        &editor.State{Buffer: gqlQueryBuf, Font: editor.Font{Size: editorFontSize()}, SoftWrap: true, Label: locales.Msg0513(), Placeholder: locales.Msg0519()},
 		gqlVariables:    &editor.State{Buffer: gqlVarsBuf, Font: editor.Font{Size: editorFontSize()}, SoftWrap: true, Label: locales.Msg0514(), Placeholder: locales.Msg0520()},
 		gqlOperation:    ui.NewSignal(gql.Operation),
+		gqlSplit:        ui.NewSignal(float32(65)),
 		form:            newKVList(m.ID+"-form", m.Body.Form),
 		multipart:       newMultipartList(m.ID+"-multipart", m.Body.Multipart),
 		binaryPath:      ui.NewSignal(m.Body.FilePath),

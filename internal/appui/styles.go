@@ -270,8 +270,8 @@ var (
 		s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(8),
 		s.Overflow(s.Clip),
 	)
-	gqlVarsFrameStyle = s.Of(
-		s.Width(s.Fill), s.Height(120), s.NoShrink(true),
+	gqlEditorFrameStyle = s.Of(
+		s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0),
 		s.Background(s.Palette.Background),
 		s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(8),
 		s.Overflow(s.Clip),

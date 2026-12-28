@@ -205,13 +205,23 @@ func (a *App) graphQLBodyPanel(req *request) ui.Element {
 			ui.TextInput(req.gqlOperation).Placeholder(locales.Msg0515()).Label(locales.Msg0515()).
 				Style(s.Width(260))
 		})
-		ui.Box().Style(editorFrameStyle).Children(func() {
-			editor.View(req.gqlQuery).Style(s.Width(s.Fill), s.Height(s.Fill))
-		})
-		ui.Text(locales.Msg0514).Style(bodyModeLabelStyle)
-		ui.Box().Style(gqlVarsFrameStyle).Children(func() {
-			editor.View(req.gqlVariables).Style(s.Width(s.Fill), s.Height(s.Fill))
-		})
+		ui.SplitVerticalPercent(req.gqlSplit,
+			func() {
+				ui.Box().Style(gqlEditorFrameStyle).Children(func() {
+					editor.View(req.gqlQuery).Style(s.Width(s.Fill), s.Height(s.Fill))
+				})
+			},
+			func() {
+				ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(6)).Children(func() {
+					ui.Text(locales.Msg0514).Style(bodyModeLabelStyle)
+					ui.Box().Style(gqlEditorFrameStyle).Children(func() {
+						editor.View(req.gqlVariables).Style(s.Width(s.Fill), s.Height(s.Fill))
+					})
+				})
+			},
+		).Limits(ui.SplitLimits{FirstMin: 48, SecondMin: 48}).
+			Reset(65).
+			Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0))
 	})
 	return panel
 }

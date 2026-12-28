@@ -155,6 +155,36 @@ func TestGraphQLBodyModeAndNewRequest(t *testing.T) {
 	}
 }
 
+func TestGraphQLBadgeSearchAndSplit(t *testing.T) {
+	app, tt := newEmptyTestApp(t)
+	app.newGraphQLRequest()
+	req := app.httpActive.Peek()
+	if req == nil {
+		t.Fatal("GraphQL request was not opened")
+	}
+	req.name.Set("用户查询")
+	tt.Frame()
+
+	if !matchesRequest(req, "gql") || !matchesRequest(req, "POST") {
+		t.Errorf("GraphQL request should match both GQL and POST")
+	}
+	if req.gqlSplit.Peek() != 65 {
+		t.Errorf("gqlSplit = %v, want 65", req.gqlSplit.Peek())
+	}
+	if !tt.HasText("GQL") {
+		t.Errorf("GQL badge not rendered")
+	}
+
+	req.bodyMode.Set(bodyJSON)
+	tt.Frame()
+	if tt.HasText("GQL") {
+		t.Errorf("GQL badge still rendered after switching to JSON")
+	}
+	if matchesRequest(req, "gql") {
+		t.Errorf("plain JSON request should not match GQL")
+	}
+}
+
 func TestSwitchExistingHTTPRequestToGraphQL(t *testing.T) {
 	app, tt := newEmptyTestApp(t)
 	newHTTPRequest(t, tt)
