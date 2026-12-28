@@ -6811,3 +6811,15 @@ func Msg0543() string {
 func (msgs Messages) Msg0543() string {
 	return Catalog.Format(msgs.locale, "msg0543", nil)
 }
+
+// Msg0544 says "请选择 Proto 文件"
+// in the language the app shows.
+func Msg0544() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0544() })
+}
+
+// Msg0544 says "请选择 Proto 文件"
+// in the language of msgs.
+func (msgs Messages) Msg0544() string {
+	return Catalog.Format(msgs.locale, "msg0544", nil)
+}

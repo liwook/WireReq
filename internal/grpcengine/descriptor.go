@@ -62,7 +62,10 @@ func dialOptions(g *workspace.GRPCRequest, extra []grpc.DialOption) ([]grpc.Dial
 
 // Files returns the descriptors for g, using the cache when possible.
 func (r *Resolver) Files(ctx context.Context, g *workspace.GRPCRequest, extra []grpc.DialOption) ([]*desc.FileDescriptor, error) {
-	if g == nil || strings.TrimSpace(g.Address) == "" {
+	if g == nil {
+		return nil, ErrEmptyAddress
+	}
+	if g.ProtoSource != workspace.ProtoFiles && strings.TrimSpace(g.Address) == "" {
 		return nil, ErrEmptyAddress
 	}
 	key := cacheKey(g)

@@ -3,6 +3,8 @@ package appui
 import (
 	"context"
 	"net"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -89,6 +91,43 @@ func TestGRPCInvokeViaLocalServer(t *testing.T) {
 	live := req.live.Peek()
 	if live == nil || live.status != 0 || !strings.Contains(live.body, "SERVING") {
 		t.Fatalf("live response = %+v", live)
+	}
+}
+
+func TestGRPCLoadMethodsFromLocalProtoWithoutAddress(t *testing.T) {
+	dir := t.TempDir()
+	protoPath := filepath.Join(dir, "health.proto")
+	content := `syntax = "proto3";
+package demo;
+message PingRequest { string name = 1; }
+message PingResponse { string message = 1; }
+service Pinger { rpc Ping(PingRequest) returns (PingResponse); }
+`
+	if err := os.WriteFile(protoPath, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	app, tt := newEmptyTestApp(t)
+	app.newRequest(modeGRPC)
+	req := app.grpcActive.Peek()
+	req.grpcProtoSrc.Set(protoFiles)
+	req.grpcProtoFiles.Set(protoPath)
+	tt.Frame()
+	if err := tt.Click("Proto 来源"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click("加载方法"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	waitForUI(t, tt, "load local proto methods", func() bool {
+		return !req.grpcLoading.Peek() && len(req.grpcMethods.Peek()) > 0
+	})
+	if got := req.grpcMethods.Peek()[0]; got.Service != "demo.Pinger" || got.Name != "Ping" || got.IsStreaming {
+		t.Errorf("method = %+v", got)
+	}
+	if req.grpcService.Peek() != "demo.Pinger" || req.grpcMethod.Peek() != "Ping" {
+		t.Errorf("selected = %q / %q", req.grpcService.Peek(), req.grpcMethod.Peek())
 	}
 }
 

@@ -542,5 +542,6 @@
   "msg0540": "Skipped {p0, number} gRPC requests",
   "msg0541": "Choose Files",
   "msg0542": "Choose Directory",
-  "msg0543": "Enter the server address first"
+  "msg0543": "Enter the server address first",
+  "msg0544": "Select .proto files"
 }

@@ -113,7 +113,8 @@ func (a *App) grpcProtoPanel(req *request) ui.Element {
 					return locales.Msg0528()
 				}
 				return locales.Msg0527()
-			}).Label(locales.Msg0526()).Style(s.Width(160))
+			}).Label(locales.Msg0526()).Style(s.Width(160)).
+				OnChange(func() { a.loadGRPCMethods(req) })
 			ui.Button(locales.Msg0529()).Label(locales.Msg0529()).
 				OnClick(func() { a.loadGRPCMethods(req) }).Style(responseLiveButtonStyle)
 			ui.Spacer()
@@ -122,10 +123,22 @@ func (a *App) grpcProtoPanel(req *request) ui.Element {
 					return locales.Msg0537()
 				}
 				count := len(req.grpcMethods.Get())
-				if count == 0 && req.grpcLoadErr.Get() == "" {
+				if count > 0 {
+					return fmt.Sprintf("%d", count)
+				}
+				if req.grpcLoadErr.Get() != "" {
+					return ""
+				}
+				if req.grpcProtoSrc.Get() == protoFiles {
+					if len(splitCSV(req.grpcProtoFiles.Get())) == 0 {
+						return locales.Msg0544()
+					}
 					return locales.Msg0538()
 				}
-				return fmt.Sprintf("%d", count)
+				if strings.TrimSpace(req.grpcAddress.Get()) == "" {
+					return locales.Msg0543()
+				}
+				return locales.Msg0538()
 			}).Style(responseMetaStyle)
 		})
 
@@ -141,6 +154,7 @@ func (a *App) grpcProtoPanel(req *request) ui.Element {
 							Filters:  []mygo.FileFilter{{Name: "Protobuf", Extensions: []string{"proto"}}},
 							Multiple: true,
 						})
+						a.loadGRPCMethods(req)
 					}).Style(responseLiveButtonStyle)
 				ui.TextInput(req.grpcImportPaths).Placeholder(locales.Msg0535()).Label(locales.Msg0535()).
 					Style(s.Grow(1), s.MinWidth(0))
@@ -152,6 +166,7 @@ func (a *App) grpcProtoPanel(req *request) ui.Element {
 							Directory: true,
 							Multiple:  true,
 						})
+						a.loadGRPCMethods(req)
 					}).Style(responseLiveButtonStyle)
 			})
 		})
@@ -193,9 +208,6 @@ func (a *App) grpcProtoPanel(req *request) ui.Element {
 
 func (a *App) resolvedGRPCSpec(req *request) (workspace.Request, error) {
 	spec := req.toWorkspace()
-	if spec.GRPC == nil || strings.TrimSpace(spec.GRPC.Address) == "" {
-		return workspace.Request{}, errors.New(locales.Msg0522())
-	}
 	resolved, err := a.resolveRequest(spec)
 	if err != nil {
 		return workspace.Request{}, err
@@ -236,13 +248,19 @@ func (a *App) loadGRPCMethods(req *request) {
 	if req.grpcLoading.Peek() {
 		return
 	}
-	if strings.TrimSpace(req.grpcAddress.Get()) == "" {
-		req.grpcLoadErr.Set("")
-		return
-	}
 	spec, err := a.resolvedGRPCSpec(req)
 	if err != nil {
 		req.grpcLoadErr.Set(err.Error())
+		return
+	}
+	if req.grpcProtoSrc.Get() == protoFiles {
+		if len(splitCSV(req.grpcProtoFiles.Get())) == 0 {
+			req.grpcLoadErr.Set("")
+			req.grpcMethods.Set(nil)
+			return
+		}
+	} else if strings.TrimSpace(req.grpcAddress.Get()) == "" {
+		req.grpcLoadErr.Set("")
 		return
 	}
 	req.grpcLoading.Set(true)
@@ -284,6 +302,13 @@ func (a *App) loadGRPCMethods(req *request) {
 
 func (a *App) invokeGRPC(req *request) {
 	if req.grpcCalling.Peek() {
+		return
+	}
+	if strings.TrimSpace(req.grpcAddress.Get()) == "" {
+		req.grpcLoadErr.Set("")
+		req.showLive.Set(true)
+		req.live.Set(nil)
+		req.sendErr.Set(locales.Msg0543())
 		return
 	}
 	spec, err := a.resolvedGRPCSpec(req)
