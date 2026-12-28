@@ -169,12 +169,14 @@ func findMethod(files []*desc.FileDescriptor, service, method string) (protorefl
 		if found != nil {
 			return
 		}
-		svc := fd.Services().ByName(protoreflect.Name(service))
-		if svc == nil {
-			return
-		}
-		if m := svc.Methods().ByName(protoreflect.Name(method)); m != nil {
-			found = m
+		for i := 0; i < fd.Services().Len(); i++ {
+			svc := fd.Services().Get(i)
+			if string(svc.FullName()) != service && string(svc.Name()) != service {
+				continue
+			}
+			if m := svc.Methods().ByName(protoreflect.Name(method)); m != nil {
+				found = m
+			}
 		}
 	})
 	if found == nil {
@@ -195,15 +197,15 @@ func listMethods(files []*desc.FileDescriptor) []Method {
 			}
 			for j := 0; j < svc.Methods().Len(); j++ {
 				m := svc.Methods().Get(j)
-				full := string(m.FullName())
-				if seen[full] {
+				path := sname + "/" + string(m.Name())
+				if seen[path] {
 					continue
 				}
-				seen[full] = true
+				seen[path] = true
 				out = append(out, Method{
 					Service:     sname,
 					Name:        string(m.Name()),
-					FullName:    full,
+					FullName:    path,
 					IsStreaming: m.IsStreamingClient() || m.IsStreamingServer(),
 				})
 			}

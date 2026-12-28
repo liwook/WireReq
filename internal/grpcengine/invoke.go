@@ -9,6 +9,7 @@ import (
 
 	"github.com/liwook/WireReq/internal/workspace"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -109,6 +110,10 @@ func (c *Client) Invoke(ctx context.Context, g *workspace.GRPCRequest) (*Respons
 		grpc.Header(&header), grpc.Trailer(&trailer))
 	duration := time.Since(start)
 	if callErr != nil {
+		if errors.Is(callErr, context.Canceled) || errors.Is(callErr, context.DeadlineExceeded) ||
+			status.Code(callErr) == codes.Canceled || status.Code(callErr) == codes.DeadlineExceeded {
+			return nil, callErr
+		}
 		st, ok := status.FromError(callErr)
 		if !ok {
 			return nil, callErr
