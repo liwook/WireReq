@@ -86,7 +86,12 @@ func (a *App) collectionTree() {
 			})
 			row := ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(7)).Children(func() {
 				if n.request != nil {
-					methodBadge(func() string { return n.request.method.Get() })
+					methodBadge(func() string {
+						if n.request.bodyMode.Get() == bodyGraphQL {
+							return "GQL"
+						}
+						return n.request.method.Get()
+					})
 					ui.Text(n.name).Style(treeRowNameStyle, s.SingleLine(true), s.MinWidth(0)).Tooltip(n.name)
 					return
 				}

@@ -1004,9 +1004,12 @@ func matchesRequest(req *request, query string) bool {
 	if q == "" {
 		return true
 	}
-	return strings.Contains(strings.ToLower(req.name.Get()), q) ||
+	if strings.Contains(strings.ToLower(req.name.Get()), q) ||
 		strings.Contains(strings.ToLower(req.method.Get()), q) ||
-		strings.Contains(strings.ToLower(req.url.Get()), q)
+		strings.Contains(strings.ToLower(req.url.Get()), q) {
+		return true
+	}
+	return req.bodyMode.Peek() == bodyGraphQL && strings.Contains("gql", q)
 }
 
 func filterTree(nodes []*treeNode, query string) []*treeNode {
