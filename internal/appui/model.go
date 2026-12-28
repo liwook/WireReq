@@ -30,6 +30,7 @@ const (
 	bodyForm      = "表单"
 	bodyMultipart = "Multipart"
 	bodyBinary    = "二进制"
+	bodyGraphQL   = "GraphQL"
 	bodyNone      = "无"
 
 	multipartText = "text"
@@ -504,6 +505,9 @@ type request struct {
 	pathParams      *kvList
 	bodyMode        *ui.Signal[string]
 	body            *editor.State
+	gqlQuery        *editor.State
+	gqlVariables    *editor.State
+	gqlOperation    *ui.Signal[string]
 	form            *kvList
 	multipart       *multipartList
 	binaryPath      *ui.Signal[string]
@@ -571,6 +575,14 @@ func requestFromModel(m workspace.Request) *request {
 	if bodyMode == bodyJSON {
 		bodyBuf.SetLanguage(editor.LanguageNamed("JSON"))
 	}
+	var gql workspace.GraphQLBody
+	if m.Body.GraphQL != nil {
+		gql = *m.Body.GraphQL
+	}
+	gqlQueryBuf := editor.NewBuffer(gql.Query)
+	gqlQueryBuf.SetLanguage(editor.LanguageNamed("GraphQL"))
+	gqlVarsBuf := editor.NewBuffer(gql.Variables)
+	gqlVarsBuf.SetLanguage(editor.LanguageNamed("JSON"))
 	req := &request{
 		id:              m.ID,
 		kind:            kind,
@@ -584,6 +596,9 @@ func requestFromModel(m workspace.Request) *request {
 		pathParams:      newKVList(m.ID+"-path", m.PathParams),
 		bodyMode:        ui.NewSignal(bodyMode),
 		body:            &editor.State{Buffer: bodyBuf, Font: editor.Font{Size: editorFontSize()}, SoftWrap: true, Label: locales.Msg0214()},
+		gqlQuery:        &editor.State{Buffer: gqlQueryBuf, Font: editor.Font{Size: editorFontSize()}, SoftWrap: true, Label: locales.Msg0513(), Placeholder: locales.Msg0519()},
+		gqlVariables:    &editor.State{Buffer: gqlVarsBuf, Font: editor.Font{Size: editorFontSize()}, SoftWrap: true, Label: locales.Msg0514(), Placeholder: locales.Msg0520()},
+		gqlOperation:    ui.NewSignal(gql.Operation),
 		form:            newKVList(m.ID+"-form", m.Body.Form),
 		multipart:       newMultipartList(m.ID+"-multipart", m.Body.Multipart),
 		binaryPath:      ui.NewSignal(m.Body.FilePath),
@@ -629,10 +644,13 @@ func requestFromModel(m workspace.Request) *request {
 
 func (r *request) toWorkspace() workspace.Request {
 	_ = r.body.Version()
+	_ = r.gqlQuery.Version()
+	_ = r.gqlVariables.Version()
 	kind := workspace.KindHTTP
 	if r.kind == modeWS {
 		kind = workspace.KindWebSocket
 	}
+	bodyMode := bodyModeToWorkspace(r.bodyMode.Get())
 	out := workspace.Request{
 		ID:          r.id,
 		Name:        r.name.Get(),
@@ -643,7 +661,7 @@ func (r *request) toWorkspace() workspace.Request {
 		QueryParams: r.params.toWorkspace(),
 		Headers:     r.headers.toWorkspace(),
 		Body: workspace.Body{
-			Mode:      bodyModeToWorkspace(r.bodyMode.Get()),
+			Mode:      bodyMode,
 			Text:      r.body.Buffer.String(),
 			Form:      r.form.toWorkspace(),
 			Multipart: r.multipart.toWorkspace(),
@@ -651,6 +669,13 @@ func (r *request) toWorkspace() workspace.Request {
 		},
 		Auth:        r.toWorkspaceAuth(),
 		Subprotocol: r.subprotocol.Get(),
+	}
+	if bodyMode == workspace.BodyGraphQL {
+		out.Body.GraphQL = &workspace.GraphQLBody{
+			Query:     r.gqlQuery.Buffer.String(),
+			Variables: r.gqlVariables.Buffer.String(),
+			Operation: r.gqlOperation.Get(),
+		}
 	}
 	for _, variant := range r.variants.Get() {
 		out.ResponseVariants = append(out.ResponseVariants, variant.toWorkspace())
@@ -681,6 +706,20 @@ func (r *request) cloneForEphemeral() *request {
 	clone := requestFromModel(model)
 	clone.ephemeral = true
 	return clone
+}
+
+func newEmptyGraphQLRequest() *request {
+	model := workspace.Request{
+		ID:     workspace.NewID("req"),
+		Kind:   workspace.KindHTTP,
+		Name:   "未命名 GraphQL",
+		Method: "POST",
+		Body: workspace.Body{
+			Mode:    workspace.BodyGraphQL,
+			GraphQL: &workspace.GraphQLBody{},
+		},
+	}
+	return requestFromModel(model)
 }
 
 func newEmptyRequest(kind int) *request {
@@ -781,6 +820,8 @@ func bodyModeFromWorkspace(mode workspace.BodyMode) string {
 		return bodyMultipart
 	case workspace.BodyBinary:
 		return bodyBinary
+	case workspace.BodyGraphQL:
+		return bodyGraphQL
 	default:
 		return bodyNone
 	}
@@ -798,6 +839,8 @@ func bodyModeToWorkspace(mode string) workspace.BodyMode {
 		return workspace.BodyMultipart
 	case bodyBinary:
 		return workspace.BodyBinary
+	case bodyGraphQL:
+		return workspace.BodyGraphQL
 	default:
 		return workspace.BodyNone
 	}

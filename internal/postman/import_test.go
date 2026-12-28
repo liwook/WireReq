@@ -307,7 +307,7 @@ func TestBodyModes(t *testing.T) {
 	    {"key":"nofile","type":"file"}
 	  ]}}},
 	  {"name":"file","request":{"method":"POST","url":"https://a.b","body":{"mode":"file","src":"C:/tmp/a.bin"}}},
-	  {"name":"graphql","request":{"method":"POST","url":"https://a.b","body":{"mode":"graphql","graphql":{"query":"{x}"}}}},
+	  {"name":"graphql","request":{"method":"POST","url":"https://a.b","body":{"mode":"graphql","graphql":{"query":"query Q($id: ID!) { user(id: $id) }","variables":"{\"id\":\"42\"}"}}}},
 	  {"name":"unknown","request":{"method":"POST","url":"https://a.b","body":{"mode":"weird"}}}
 	]}`
 	result := importT(t, doc)
@@ -338,13 +338,15 @@ func TestBodyModes(t *testing.T) {
 	if file.Mode != workspace.BodyBinary || file.FilePath != "C:/tmp/a.bin" {
 		t.Errorf("file body = %+v", file)
 	}
-	if body := findRequest(t, result, "graphql").Body; body.Mode != workspace.BodyNone {
+	if body := findRequest(t, result, "graphql").Body; body.Mode != workspace.BodyGraphQL ||
+		body.GraphQL == nil || body.GraphQL.Query != "query Q($id: ID!) { user(id: $id) }" ||
+		body.GraphQL.Variables != `{"id":"42"}` {
 		t.Errorf("graphql body = %+v", body)
 	}
 	if body := findRequest(t, result, "unknown").Body; body.Mode != workspace.BodyNone {
 		t.Errorf("unknown body = %+v", body)
 	}
-	if !hasWarning(result, "GraphQL") || !hasWarning(result, "weird") {
+	if hasWarning(result, "GraphQL") || !hasWarning(result, "weird") {
 		t.Errorf("body warnings = %+v", result.Warnings)
 	}
 }

@@ -106,6 +106,9 @@ func appResolveLabels() resolve.Labels {
 		Form:         locales.Msg0206(),
 		Multipart:    "Multipart",
 		BinaryFile:   locales.Msg0229(),
+		GraphQLQuery: locales.Msg0513(),
+		GraphQLVars:  locales.Msg0514(),
+		GraphQLOp:    locales.Msg0515(),
 		RowKey: func(where string, i int) string {
 			return locales.Msg0219(where, i+1) + locales.Msg0220()
 		},

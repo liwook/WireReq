@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/liwook/WireReq/internal/graphql"
 	"github.com/liwook/WireReq/internal/workspace"
 )
 
@@ -95,6 +96,13 @@ func curlCommand(request *workspace.Request) string {
 				parts = append(parts, "-H", shellQuote("Content-Type: application/json"))
 			}
 			parts = append(parts, "--data-raw", shellQuote(request.Body.Text))
+		}
+	case workspace.BodyGraphQL:
+		if payload, err := graphql.Payload(request.Body); err == nil {
+			if !hasHeader(request.Headers, "Content-Type") {
+				parts = append(parts, "-H", shellQuote("Content-Type: application/json"))
+			}
+			parts = append(parts, "--data-raw", shellQuote(string(payload)))
 		}
 	case workspace.BodyForm:
 		for _, row := range request.Body.Form {

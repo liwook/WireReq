@@ -270,6 +270,12 @@ var (
 		s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(8),
 		s.Overflow(s.Clip),
 	)
+	gqlVarsFrameStyle = s.Of(
+		s.Width(s.Fill), s.Height(120), s.NoShrink(true),
+		s.Background(s.Palette.Background),
+		s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(8),
+		s.Overflow(s.Clip),
+	)
 	authRowStyle    = s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(8))
 	authTypeStyle   = s.Of(s.Width(150), s.MinWidth(0), s.MaxWidth(s.Fill), s.NoShrink(true))
 	fieldStackStyle = s.Of(s.Width(s.Fill), s.Gap(6))

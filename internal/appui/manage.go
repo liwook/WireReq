@@ -52,8 +52,15 @@ func (a *App) ensureTarget(target *treeNode) *treeNode {
 }
 
 func (a *App) newRequestIn(target *treeNode, mode int) {
+	a.newRequestInWith(target, newEmptyRequest(mode))
+}
+
+func (a *App) newGraphQLRequest() {
+	a.newRequestInWith(a.requestTarget(), newEmptyGraphQLRequest())
+}
+
+func (a *App) newRequestInWith(target *treeNode, req *request) {
 	target = a.ensureTarget(target)
-	req := newEmptyRequest(mode)
 	node := requestNode(req)
 	appendChild(target, node)
 	a.nodes[node.id] = node

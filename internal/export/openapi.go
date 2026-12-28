@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/liwook/WireReq/internal/graphql"
 	"github.com/liwook/WireReq/internal/workspace"
 )
 
@@ -219,6 +220,16 @@ func openAPIRequestBody(body workspace.Body) (string, any, bool) {
 			return "application/json", value, true
 		}
 		return "application/json", body.Text, true
+	case workspace.BodyGraphQL:
+		raw, err := graphql.Payload(body)
+		if err != nil {
+			return "", nil, false
+		}
+		var value any
+		if json.Unmarshal(raw, &value) == nil {
+			return "application/json", value, true
+		}
+		return "", nil, false
 	case workspace.BodyText:
 		return "text/plain", body.Text, true
 	case workspace.BodyForm:

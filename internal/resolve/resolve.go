@@ -47,6 +47,9 @@ type Labels struct {
 	Form         string
 	Multipart    string
 	BinaryFile   string
+	GraphQLQuery string
+	GraphQLVars  string
+	GraphQLOp    string
 
 	RowKey   func(section string, i int) string
 	RowValue func(section string, i int) string
@@ -74,6 +77,9 @@ func DefaultLabels() Labels {
 		Form:         "form",
 		Multipart:    "multipart",
 		BinaryFile:   "binary body file path",
+		GraphQLQuery: "GraphQL query",
+		GraphQLVars:  "GraphQL variables",
+		GraphQLOp:    "GraphQL operation name",
 		RowKey: func(section string, i int) string {
 			return fmt.Sprintf("%s row %d key", section, i+1)
 		},
@@ -230,6 +236,21 @@ func resolveBody(body workspace.Body, values map[string]string, labels Labels) (
 		if body.FilePath, err = resolveText(body.FilePath, labels.BinaryFile, values); err != nil {
 			return workspace.Body{}, err
 		}
+	case workspace.BodyGraphQL:
+		if body.GraphQL == nil {
+			break
+		}
+		gql := *body.GraphQL
+		if gql.Query, err = resolveText(gql.Query, labels.GraphQLQuery, values); err != nil {
+			return workspace.Body{}, err
+		}
+		if gql.Variables, err = resolveText(gql.Variables, labels.GraphQLVars, values); err != nil {
+			return workspace.Body{}, err
+		}
+		if gql.Operation, err = resolveText(gql.Operation, labels.GraphQLOp, values); err != nil {
+			return workspace.Body{}, err
+		}
+		body.GraphQL = &gql
 	}
 	return body, nil
 }

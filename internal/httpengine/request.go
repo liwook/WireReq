@@ -16,6 +16,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/liwook/WireReq/internal/graphql"
 	"github.com/liwook/WireReq/internal/workspace"
 )
 
@@ -233,6 +234,12 @@ func buildBody(body workspace.Body) ([]byte, string, error) {
 		return buildMultipartBody(body.Multipart)
 	case workspace.BodyBinary:
 		return buildBinaryBody(body.FilePath)
+	case workspace.BodyGraphQL:
+		data, err := graphql.Payload(body)
+		if err != nil {
+			return nil, "", err
+		}
+		return data, "application/json", nil
 	default:
 		return nil, "", fmt.Errorf("%w: %s", ErrUnsupportedBody, body.Mode)
 	}

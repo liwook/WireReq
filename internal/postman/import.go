@@ -541,8 +541,30 @@ func (p *parser) body(raw any, headers []workspace.KV, reqName string) workspace
 		}
 		return workspace.Body{Mode: workspace.BodyBinary, FilePath: path}
 	case "graphql":
-		p.warn("请求 %q 使用 GraphQL 请求体，暂不支持，已按无请求体导入", reqName)
-		return workspace.Body{Mode: workspace.BodyNone}
+		gql := obj(m["graphql"])
+		query := scalar(gql["query"])
+		variables := str(gql["variables"])
+		if variables == "" {
+			switch raw := gql["variables"].(type) {
+			case map[string]any:
+				if encoded, err := json.Marshal(raw); err == nil {
+					variables = string(encoded)
+				}
+			case nil:
+			default:
+				variables = scalar(raw)
+			}
+		}
+		if strings.TrimSpace(query) == "" {
+			p.warn("请求 %q 的 GraphQL 请求体缺少查询语句", reqName)
+		}
+		return workspace.Body{
+			Mode: workspace.BodyGraphQL,
+			GraphQL: &workspace.GraphQLBody{
+				Query:     query,
+				Variables: variables,
+			},
+		}
 	default:
 		p.warn("请求 %q 的请求体模式 %q 暂不支持，已按无请求体导入", reqName, mode)
 		return workspace.Body{Mode: workspace.BodyNone}

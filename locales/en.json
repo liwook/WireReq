@@ -511,5 +511,13 @@
   "msg0509": "Send an HTTP request",
   "msg0510": "Show full usage and agent rule",
   "msg0511": "Copy resolved URL",
-  "msg0512": "Resolved URL copied"
+  "msg0512": "Resolved URL copied",
+  "msg0513": "GraphQL Query",
+  "msg0514": "GraphQL Variables",
+  "msg0515": "GraphQL Operation Name (optional)",
+  "msg0516": "GraphQL query cannot be empty",
+  "msg0517": "GraphQL variables must be a valid JSON object",
+  "msg0518": "GraphQL Request",
+  "msg0519": "Enter a GraphQL query",
+  "msg0520": "Enter variables as a JSON object"
 }

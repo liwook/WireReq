@@ -6439,3 +6439,99 @@ func Msg0512() string {
 func (msgs Messages) Msg0512() string {
 	return Catalog.Format(msgs.locale, "msg0512", nil)
 }
+
+// Msg0513 says "GraphQL 查询"
+// in the language the app shows.
+func Msg0513() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0513() })
+}
+
+// Msg0513 says "GraphQL 查询"
+// in the language of msgs.
+func (msgs Messages) Msg0513() string {
+	return Catalog.Format(msgs.locale, "msg0513", nil)
+}
+
+// Msg0514 says "GraphQL 变量"
+// in the language the app shows.
+func Msg0514() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0514() })
+}
+
+// Msg0514 says "GraphQL 变量"
+// in the language of msgs.
+func (msgs Messages) Msg0514() string {
+	return Catalog.Format(msgs.locale, "msg0514", nil)
+}
+
+// Msg0515 says "GraphQL 操作名称（可选）"
+// in the language the app shows.
+func Msg0515() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0515() })
+}
+
+// Msg0515 says "GraphQL 操作名称（可选）"
+// in the language of msgs.
+func (msgs Messages) Msg0515() string {
+	return Catalog.Format(msgs.locale, "msg0515", nil)
+}
+
+// Msg0516 says "GraphQL 查询不能为空"
+// in the language the app shows.
+func Msg0516() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0516() })
+}
+
+// Msg0516 says "GraphQL 查询不能为空"
+// in the language of msgs.
+func (msgs Messages) Msg0516() string {
+	return Catalog.Format(msgs.locale, "msg0516", nil)
+}
+
+// Msg0517 says "GraphQL 变量必须是合法的 JSON 对象"
+// in the language the app shows.
+func Msg0517() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0517() })
+}
+
+// Msg0517 says "GraphQL 变量必须是合法的 JSON 对象"
+// in the language of msgs.
+func (msgs Messages) Msg0517() string {
+	return Catalog.Format(msgs.locale, "msg0517", nil)
+}
+
+// Msg0518 says "GraphQL 请求"
+// in the language the app shows.
+func Msg0518() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0518() })
+}
+
+// Msg0518 says "GraphQL 请求"
+// in the language of msgs.
+func (msgs Messages) Msg0518() string {
+	return Catalog.Format(msgs.locale, "msg0518", nil)
+}
+
+// Msg0519 says "输入 GraphQL 查询语句"
+// in the language the app shows.
+func Msg0519() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0519() })
+}
+
+// Msg0519 says "输入 GraphQL 查询语句"
+// in the language of msgs.
+func (msgs Messages) Msg0519() string {
+	return Catalog.Format(msgs.locale, "msg0519", nil)
+}
+
+// Msg0520 says "输入 JSON 对象格式的变量"
+// in the language the app shows.
+func Msg0520() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0520() })
+}
+
+// Msg0520 says "输入 JSON 对象格式的变量"
+// in the language of msgs.
+func (msgs Messages) Msg0520() string {
+	return Catalog.Format(msgs.locale, "msg0520", nil)
+}

@@ -84,6 +84,7 @@ func (a *App) newItemMenu(menu *ui.Menu) {
 		ItemStyle(s.Padding(6, 10), s.MinHeight(30)).
 		SeparatorStyle(s.Margin(4, 8))
 	menu.Item(locales.Msg0283()).Icon(globeMenuIcon).OnClick(func() { a.newRequest(modeHTTP) })
+	menu.Item(locales.Msg0518()).Icon(graphqlMenuIcon).OnClick(func() { a.newGraphQLRequest() })
 	menu.Item(locales.Msg0284()).Icon(bidirectionalMenuIcon).OnClick(func() { a.newRequest(modeWS) })
 	menu.Separator()
 	menu.Item(locales.Msg0285()).Icon(folderMenuIcon).OnClick(func() { a.addCollection() })

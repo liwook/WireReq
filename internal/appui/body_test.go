@@ -4,6 +4,9 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
+	"github.com/liwook/WireReq/internal/graphql"
+	"github.com/liwook/WireReq/internal/workspace"
 )
 
 func chooseBodyMode(t *testing.T, tt *ui.Tester, want string) {
@@ -104,5 +107,69 @@ func TestBodyTypePanelsAndPersistence(t *testing.T) {
 	}
 	if got.binaryPath.Peek() != "/tmp/payload.bin" {
 		t.Errorf("persisted binary path = %q", got.binaryPath.Peek())
+	}
+}
+
+func TestGraphQLBodyModeAndNewRequest(t *testing.T) {
+	app, tt := newEmptyTestApp(t)
+	if err := tt.Click("新建"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("GraphQL 请求"); err != nil {
+		t.Fatal(err)
+	}
+	req := app.httpActive.Peek()
+	if req == nil {
+		t.Fatal("GraphQL request was not opened")
+	}
+	if req.bodyMode.Peek() != bodyGraphQL || req.method.Peek() != "POST" {
+		t.Fatalf("mode = %q, method = %q, want GraphQL / POST", req.bodyMode.Peek(), req.method.Peek())
+	}
+	if err := tt.Click("Body"); err != nil {
+		t.Fatal(err)
+	}
+	req.gqlQuery.Buffer.Edit(editor.Edit{Start: 0, Text: "query Q($id: ID!) { user(id: $id) { name } }"})
+	req.gqlVariables.Buffer.Edit(editor.Edit{Start: 0, Text: `{"id": "42"}`})
+	req.gqlOperation.Set("Q")
+	tt.Frame()
+
+	reloaded, err := New(Options{DataDir: app.store.Dir(), Secrets: newMemorySecrets()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := reloaded.requests[req.id]
+	if got == nil {
+		t.Fatalf("request %q was not persisted", req.id)
+	}
+	model := got.toWorkspace()
+	if model.Kind != workspace.KindHTTP || model.Body.Mode != workspace.BodyGraphQL || model.Body.GraphQL == nil {
+		t.Fatalf("persisted GraphQL body = %+v", model.Body)
+	}
+	payload, err := graphql.Payload(model.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"operationName":"Q","query":"query Q($id: ID!) { user(id: $id) { name } }","variables":{"id":"42"}}`
+	if string(payload) != want {
+		t.Errorf("payload = %s, want %s", payload, want)
+	}
+}
+
+func TestSwitchExistingHTTPRequestToGraphQL(t *testing.T) {
+	app, tt := newEmptyTestApp(t)
+	newHTTPRequest(t, tt)
+	req := app.httpActive.Peek()
+	if req == nil {
+		t.Fatal("new request was not opened")
+	}
+	if err := tt.Click("Body"); err != nil {
+		t.Fatal(err)
+	}
+	chooseBodyMode(t, tt, "GraphQL")
+	if req.bodyMode.Peek() != bodyGraphQL {
+		t.Fatalf("body mode = %q, want graphql", req.bodyMode.Peek())
+	}
+	if req.method.Peek() != "POST" {
+		t.Errorf("method = %q, want POST", req.method.Peek())
 	}
 }

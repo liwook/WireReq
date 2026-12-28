@@ -224,6 +224,12 @@ func variablesIn(spec workspace.Request) []string {
 		}
 	case workspace.BodyBinary:
 		add(spec.Body.FilePath)
+	case workspace.BodyGraphQL:
+		if gql := spec.Body.GraphQL; gql != nil {
+			add(gql.Query)
+			add(gql.Variables)
+			add(gql.Operation)
+		}
 	}
 	return out
 }

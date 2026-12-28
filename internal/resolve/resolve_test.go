@@ -157,6 +157,15 @@ func TestRequestUndefinedVariable(t *testing.T) {
 		{"multipart file", workspace.Request{URL: "https://example.com/", Body: workspace.Body{Mode: workspace.BodyMultipart, Multipart: []workspace.MultipartPart{
 			{Enabled: true, Kind: "file", Name: "file", FilePath: "{{missing}}"},
 		}}}, "multipart field 1 file path"},
+		{"graphql query", workspace.Request{URL: "https://example.com/", Body: workspace.Body{Mode: workspace.BodyGraphQL, GraphQL: &workspace.GraphQLBody{
+			Query: "{{missing}}",
+		}}}, "GraphQL query"},
+		{"graphql variables", workspace.Request{URL: "https://example.com/", Body: workspace.Body{Mode: workspace.BodyGraphQL, GraphQL: &workspace.GraphQLBody{
+			Variables: `{"id":"{{missing}}"}`,
+		}}}, "GraphQL variables"},
+		{"graphql operation", workspace.Request{URL: "https://example.com/", Body: workspace.Body{Mode: workspace.BodyGraphQL, GraphQL: &workspace.GraphQLBody{
+			Operation: "{{missing}}",
+		}}}, "GraphQL operation name"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -172,6 +181,34 @@ func TestRequestUndefinedVariable(t *testing.T) {
 				t.Errorf("error = %q, want variable name", err)
 			}
 		})
+	}
+}
+
+func TestRequestResolvesGraphQLBodyWithoutAliasing(t *testing.T) {
+	original := &workspace.GraphQLBody{
+		Query:     "query Q($id: ID!) { user(id: $id) { name } }",
+		Variables: `{"id": "{{userId}}"}`,
+		Operation: "{{op}}",
+	}
+	spec := workspace.Request{
+		URL:  "https://{{host}}/graphql",
+		Body: workspace.Body{Mode: workspace.BodyGraphQL, GraphQL: original},
+	}
+	resolved, err := Request(spec, map[string]string{"host": "api.example.com", "userId": "42", "op": "Q"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resolved.URL != "https://api.example.com/graphql" {
+		t.Errorf("URL = %q", resolved.URL)
+	}
+	if resolved.Body.GraphQL == original {
+		t.Fatal("resolution aliased the input GraphQL body")
+	}
+	if resolved.Body.GraphQL.Variables != `{"id": "42"}` || resolved.Body.GraphQL.Operation != "Q" {
+		t.Errorf("resolved GraphQL = %+v", resolved.Body.GraphQL)
+	}
+	if original.Variables != `{"id": "{{userId}}"}` || original.Operation != "{{op}}" {
+		t.Errorf("resolution mutated the input GraphQL body: %+v", original)
 	}
 }
 

@@ -192,6 +192,18 @@ func postmanBody(body workspace.Body) map[string]any {
 			"raw":     body.Text,
 			"options": map[string]any{"raw": map[string]any{"language": language}},
 		}
+	case workspace.BodyGraphQL:
+		gql := workspace.GraphQLBody{}
+		if body.GraphQL != nil {
+			gql = *body.GraphQL
+		}
+		return map[string]any{
+			"mode": "graphql",
+			"graphql": map[string]any{
+				"query":     gql.Query,
+				"variables": gql.Variables,
+			},
+		}
 	case workspace.BodyForm:
 		return map[string]any{"mode": "urlencoded", "urlencoded": postmanKVs(body.Form)}
 	case workspace.BodyMultipart:

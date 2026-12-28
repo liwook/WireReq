@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/liwook/WireReq/internal/graphql"
 	"github.com/liwook/WireReq/internal/httpengine"
 	"github.com/liwook/WireReq/internal/logging"
 	"github.com/liwook/WireReq/internal/workspace"
@@ -236,6 +237,10 @@ func formatSendError(err error) string {
 		return locales.Msg0247()
 	case errors.Is(err, httpengine.ErrUnsupportedBody):
 		return locales.Msg0248()
+	case errors.Is(err, graphql.ErrEmptyQuery):
+		return locales.Msg0516()
+	case errors.Is(err, graphql.ErrInvalidVariables):
+		return locales.Msg0517()
 	case errors.Is(err, fs.ErrNotExist):
 		return locales.Msg0249()
 	case strings.Contains(err.Error(), "has no file path"):

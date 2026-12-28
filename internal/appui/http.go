@@ -12,7 +12,7 @@ import (
 
 var httpMethods = []string{"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"}
 
-var bodyModeOptions = []string{bodyJSON, bodyText, bodyForm, bodyMultipart, bodyBinary, bodyNone}
+var bodyModeOptions = []string{bodyJSON, bodyGraphQL, bodyText, bodyForm, bodyMultipart, bodyBinary, bodyNone}
 
 func enabledKVRows(list *kvList) int {
 	n := 0
@@ -169,6 +169,8 @@ func (a *App) httpBodyPanel(req *request) ui.Element {
 				ui.Box().Style(editorFrameStyle).Children(func() {
 					editor.View(req.body).Style(s.Width(s.Fill), s.Height(s.Fill))
 				})
+			case bodyGraphQL:
+				a.graphQLBodyPanel(req)
 			case bodyForm:
 				a.formBodyPanel(req)
 			case bodyMultipart:
@@ -188,7 +190,30 @@ func (a *App) bodyModeChanged(req *request) {
 		req.body.Buffer.SetLanguage(editor.LanguageNamed("JSON"))
 		return
 	}
+	if req.bodyMode.Peek() == bodyGraphQL {
+		req.method.Set("POST")
+	}
 	req.body.Buffer.SetLanguage(nil)
+}
+
+func (a *App) graphQLBodyPanel(req *request) ui.Element {
+	panel := ui.Column().Style(panelFillStyle)
+	panel.Children(func() {
+		ui.Row().Style(bodyToolbarStyle).Children(func() {
+			ui.Text(locales.Msg0513).Style(bodyModeLabelStyle)
+			ui.Spacer()
+			ui.TextInput(req.gqlOperation).Placeholder(locales.Msg0515()).Label(locales.Msg0515()).
+				Style(s.Width(260))
+		})
+		ui.Box().Style(editorFrameStyle).Children(func() {
+			editor.View(req.gqlQuery).Style(s.Width(s.Fill), s.Height(s.Fill))
+		})
+		ui.Text(locales.Msg0514).Style(bodyModeLabelStyle)
+		ui.Box().Style(gqlVarsFrameStyle).Children(func() {
+			editor.View(req.gqlVariables).Style(s.Width(s.Fill), s.Height(s.Fill))
+		})
+	})
+	return panel
 }
 
 func (a *App) formBodyPanel(req *request) {

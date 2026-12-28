@@ -187,6 +187,11 @@ func copyRequest(request workspace.Request) workspace.Request {
 		out.ResponseVariants[i].Redirects = slices.Clone(request.ResponseVariants[i].Redirects)
 		out.ResponseVariants[i].Body = sanitizeText(request.ResponseVariants[i].Body)
 	}
+	if request.Body.GraphQL != nil {
+		gql := *request.Body.GraphQL
+		gql.Variables = sanitizeText(gql.Variables)
+		out.Body.GraphQL = &gql
+	}
 	out.Auth.Token = sanitizeSensitive(request.Auth.Token, "token")
 	out.Auth.Password = sanitizeSensitive(request.Auth.Password, "password")
 	out.Auth.APIKeyValue = sanitizeSensitive(request.Auth.APIKeyValue, "apiKey")

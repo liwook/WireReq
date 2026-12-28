@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -283,6 +284,73 @@ func TestCLIHelpIncludesEmbeddedGuideAndAgentRule(t *testing.T) {
 	}
 	if len(res.Data.Commands) != 5 {
 		t.Errorf("commands=%v", res.Data.Commands)
+	}
+}
+
+func TestCLIGraphQL(t *testing.T) {
+	var gotBody string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		gotBody = string(raw)
+		_, _ = w.Write([]byte(`{"data":{"hello":"Ada"}}`))
+	}))
+	defer server.Close()
+
+	dir := t.TempDir()
+	st, err := store.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ws := workspace.Workspace{
+		SchemaVersion: workspace.SchemaVersion,
+		Nodes: []workspace.Node{{
+			ID: "col-1", Kind: workspace.NodeCollection, Name: "默认集合",
+			Children: []workspace.Node{{
+				ID: "gql-1", Kind: workspace.NodeRequest, Name: "Say Hello",
+				Request: &workspace.Request{
+					ID: "gql-1", Name: "Say Hello", Kind: workspace.KindHTTP,
+					Method: "POST", URL: "http://{{host}}/graphql",
+					Headers: []workspace.KV{{Enabled: true, Key: "Content-Type", Value: "application/json"}},
+					Body: workspace.Body{Mode: workspace.BodyGraphQL, GraphQL: &workspace.GraphQLBody{
+						Query:     "query Q($name: String) { hello(name: $name) }",
+						Variables: `{"name": "{{name}}"}`,
+						Operation: "Q",
+					}},
+				},
+			}},
+		}},
+		Environments: []workspace.Environment{{
+			ID: "env-1", Name: "dev",
+			Variables: []workspace.Variable{
+				{Name: "host", Value: strings.TrimPrefix(server.URL, "http://")},
+				{Name: "name", Value: "Ada"},
+			},
+		}},
+		ActiveEnvironment: "env-1",
+	}
+	if err := st.Save(ws); err != nil {
+		t.Fatal(err)
+	}
+
+	code, res, _ := runCLI("schema", "gql-1", "--data-dir", dir)
+	if code != 0 || res["ok"] != true {
+		t.Fatalf("schema code=%d res=%v", code, res)
+	}
+	vars := res["data"].(map[string]any)["variables"].([]any)
+	if !strings.Contains(fmt.Sprint(vars), "name") {
+		t.Errorf("schema variables = %v", vars)
+	}
+
+	code, res, _ = runCLI("send", "gql-1", "--data-dir", dir)
+	if code != 0 || res["ok"] != true {
+		t.Fatalf("send code=%d res=%v", code, res)
+	}
+	wantBody := `{"operationName":"Q","query":"query Q($name: String) { hello(name: $name) }","variables":{"name":"Ada"}}`
+	if gotBody != wantBody {
+		t.Errorf("sent body = %s, want %s", gotBody, wantBody)
+	}
+	if got := res["data"].(map[string]any)["body"]; got != `{"data":{"hello":"Ada"}}` {
+		t.Errorf("response body = %v", got)
 	}
 }
 

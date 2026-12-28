@@ -23,6 +23,7 @@ const (
 	BodyForm      BodyMode = "form"
 	BodyMultipart BodyMode = "multipart"
 	BodyBinary    BodyMode = "binary"
+	BodyGraphQL   BodyMode = "graphql"
 )
 
 // AuthType is the authentication scheme of an HTTP request.
@@ -144,6 +145,15 @@ type SensitiveValue struct {
 	SecretRef string `json:"secretRef,omitempty"`
 }
 
+// GraphQLBody holds the parts of a GraphQL operation sent as an HTTP JSON
+// request body. Variables is kept as JSON text so environment templates can
+// be interpolated before the payload is assembled.
+type GraphQLBody struct {
+	Query     string `json:"query,omitempty"`
+	Variables string `json:"variables,omitempty"`
+	Operation string `json:"operationName,omitempty"`
+}
+
 // Body is the request body and its encoding.
 type Body struct {
 	Mode      BodyMode        `json:"mode"`
@@ -151,6 +161,7 @@ type Body struct {
 	Form      []KV            `json:"form,omitempty"`
 	Multipart []MultipartPart `json:"multipart,omitempty"`
 	FilePath  string          `json:"filePath,omitempty"`
+	GraphQL   *GraphQLBody    `json:"graphql,omitempty"`
 }
 
 // MultipartPart is one text or file part of a multipart/form-data body.

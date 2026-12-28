@@ -129,6 +129,9 @@ func TestDefaultBodyContentTypes(t *testing.T) {
 		wantBody string
 	}{
 		{name: "json", body: workspace.Body{Mode: workspace.BodyJSON, Text: `{"a":1}`}, wantType: "application/json", wantBody: `{"a":1}`},
+		{name: "graphql", body: workspace.Body{Mode: workspace.BodyGraphQL, GraphQL: &workspace.GraphQLBody{
+			Query: "{ hello }", Variables: `{"id": "42"}`, Operation: "Get",
+		}}, wantType: "application/json", wantBody: `{"operationName":"Get","query":"{ hello }","variables":{"id":"42"}}`},
 		{name: "text", body: workspace.Body{Mode: workspace.BodyText, Text: "hello"}, wantType: "text/plain; charset=utf-8", wantBody: "hello"},
 		{name: "none", body: workspace.Body{Mode: workspace.BodyNone}, wantType: "", wantBody: ""},
 	}

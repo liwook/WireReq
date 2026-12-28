@@ -1075,5 +1075,13 @@
   "msg0509": "发送 HTTP 请求",
   "msg0510": "查看完整用法与规则",
   "msg0511": "复制实际 URL",
-  "msg0512": "已复制实际 URL"
+  "msg0512": "已复制实际 URL",
+  "msg0513": "GraphQL 查询",
+  "msg0514": "GraphQL 变量",
+  "msg0515": "GraphQL 操作名称（可选）",
+  "msg0516": "GraphQL 查询不能为空",
+  "msg0517": "GraphQL 变量必须是合法的 JSON 对象",
+  "msg0518": "GraphQL 请求",
+  "msg0519": "输入 GraphQL 查询语句",
+  "msg0520": "输入 JSON 对象格式的变量"
 }
