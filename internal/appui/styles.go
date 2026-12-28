@@ -287,7 +287,7 @@ var (
 	responseStatusBarStyle = s.Of(
 		s.Width(s.Fill), s.Padding(10, 16), s.Align(s.Center), s.Gap(10),
 		s.Background(s.Palette.Surface),
-		s.BorderWidth(1, 0, 1, 0), s.BorderColor(s.Palette.BorderStrong),
+		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.BorderStrong),
 	)
 	statusTextStyle         = s.Of(fontSize(fontSizeSubheading), s.FontWeight(s.Semibold))
 	responseMetaStyle       = s.Of(fontSize(fontSizeSmall), s.TextColor(secondaryTextColor), s.SingleLine(true), s.MinWidth(0))
