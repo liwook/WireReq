@@ -122,6 +122,8 @@ func decodeWorkspace(raw []byte) (workspace.Workspace, error) {
 	switch {
 	case header.SchemaVersion == 0 || header.SchemaVersion == 1:
 		return workspace.DecodeV1(raw)
+	case header.SchemaVersion == 2:
+		return workspace.DecodeV2(raw)
 	case header.SchemaVersion > workspace.SchemaVersion:
 		return workspace.Workspace{}, fmt.Errorf("%w: %d", ErrUnsupportedVersion, header.SchemaVersion)
 	case header.SchemaVersion < workspace.SchemaVersion:

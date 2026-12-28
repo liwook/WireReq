@@ -305,4 +305,41 @@ func TestV2WorkspaceLoadsDirectly(t *testing.T) {
 	if len(res.Workspace.Nodes) != 1 || firstRequest(res.Workspace).ID != "req_1" {
 		t.Fatalf("v2 workspace = %+v", res.Workspace)
 	}
+	if res.Workspace.SchemaVersion != workspace.SchemaVersion {
+		t.Errorf("schema version = %d, want %d", res.Workspace.SchemaVersion, workspace.SchemaVersion)
+	}
+}
+
+func TestV3WorkspaceWithGRPCLoadsAndSaves(t *testing.T) {
+	dir := t.TempDir()
+	s, _ := Open(dir)
+	ws := testWorkspace()
+	ws.Nodes[0].Children = append(ws.Nodes[0].Children, workspace.Node{
+		ID: "grpc_1", Kind: workspace.NodeRequest, Name: "SayHello",
+		Request: &workspace.Request{
+			ID: "grpc_1", Name: "SayHello", Kind: workspace.KindGRPC,
+			GRPC: &workspace.GRPCRequest{
+				Address: "localhost:50051", ProtoSource: workspace.ProtoReflection,
+				Service: "helloworld.Greeter", Method: "SayHello",
+				MessageJSON: `{"name":"Ada"}`,
+				Metadata:    []workspace.KV{{Enabled: true, Key: "x-token", Value: "{{TOKEN}}"}},
+			},
+		},
+	})
+	ws.Session = workspace.Session{Mode: "grpc", GRPCTabs: []workspace.SessionTab{{RequestID: "grpc_1"}}, GRPCSelected: 0}
+	if err := s.Save(ws); err != nil {
+		t.Fatal(err)
+	}
+	res, err := s.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Workspace.SchemaVersion != 3 || len(res.Workspace.Nodes[0].Children) != 2 {
+		t.Fatalf("loaded v3 workspace = %+v", res.Workspace)
+	}
+	grpcReq := res.Workspace.Nodes[0].Children[1].Request
+	if grpcReq.Kind != workspace.KindGRPC || grpcReq.GRPC == nil || grpcReq.GRPC.MessageJSON != `{"name":"Ada"}` ||
+		len(grpcReq.GRPC.Metadata) != 1 || res.Workspace.Session.Mode != "grpc" || len(res.Workspace.Session.GRPCTabs) != 1 {
+		t.Fatalf("gRPC fields did not survive save/load: %+v / %+v", grpcReq, res.Workspace.Session)
+	}
 }

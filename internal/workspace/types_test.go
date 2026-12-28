@@ -189,6 +189,29 @@ func TestDecodeV1IsIdempotentAcrossReencode(t *testing.T) {
 	}
 }
 
+func TestDecodeV2MigratesSchemaVersionAndKeepsNodes(t *testing.T) {
+	raw := []byte(`{"schemaVersion":2,"nodes":[{"id":"col_1","kind":"collection","name":"C","children":[{"id":"req_1","kind":"request","name":"R","request":{"id":"req_1","name":"R","kind":"grpc","url":"","grpc":{"address":"localhost:50051","service":"helloworld.Greeter","method":"SayHello","messageJson":"{\"name\":\"Ada\"}"}}}]}],"session":{"mode":"http","httpTabs":[{"requestId":"req_1"}]},"environments":[]}`)
+	ws, err := DecodeV2(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ws.SchemaVersion != 3 {
+		t.Errorf("schemaVersion = %d, want 3", ws.SchemaVersion)
+	}
+	if len(ws.Nodes) != 1 || len(ws.Nodes[0].Children) != 1 {
+		t.Fatalf("nodes = %+v", ws.Nodes)
+	}
+	got := ws.Nodes[0].Children[0].Request
+	if got.Kind != KindGRPC || got.GRPC == nil || got.GRPC.Address != "localhost:50051" ||
+		got.GRPC.Service != "helloworld.Greeter" || got.GRPC.Method != "SayHello" ||
+		got.GRPC.MessageJSON != `{"name":"Ada"}` {
+		t.Fatalf("gRPC request = %+v", got)
+	}
+	if len(ws.Session.HTTPTabs) != 1 || ws.Session.HTTPTabs[0].RequestID != "req_1" {
+		t.Errorf("session = %+v", ws.Session)
+	}
+}
+
 func TestNewID(t *testing.T) {
 	a, b := NewID("req"), NewID("req")
 	if a == b {

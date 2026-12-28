@@ -3,7 +3,7 @@ package workspace
 import "time"
 
 // SchemaVersion is the version of the persisted workspace layout.
-const SchemaVersion = 2
+const SchemaVersion = 3
 
 // Kind is the protocol a request speaks.
 type Kind string
@@ -11,6 +11,15 @@ type Kind string
 const (
 	KindHTTP      Kind = "http"
 	KindWebSocket Kind = "websocket"
+	KindGRPC      Kind = "grpc"
+)
+
+// ProtoSource tells where a gRPC request gets its Protobuf descriptors.
+type ProtoSource string
+
+const (
+	ProtoReflection ProtoSource = "reflection"
+	ProtoFiles      ProtoSource = "files"
 )
 
 // BodyMode is the encoding of an HTTP request body.
@@ -108,12 +117,30 @@ type Session struct {
 	Mode         string       `json:"mode,omitempty"`
 	HTTPTabs     []SessionTab `json:"httpTabs,omitempty"`
 	WSTabs       []SessionTab `json:"wsTabs,omitempty"`
+	GRPCTabs     []SessionTab `json:"grpcTabs,omitempty"`
 	HTTPSelected int          `json:"httpSelected,omitempty"`
 	WSSelected   int          `json:"wsSelected,omitempty"`
+	GRPCSelected int          `json:"grpcSelected,omitempty"`
 }
 
-// Request is an HTTP or WebSocket request. Fields that belong to the other
-// protocol are left empty.
+// GRPCRequest is a gRPC call configuration. MessageJSON is kept as text so
+// environment templates can be interpolated before protojson decoding.
+type GRPCRequest struct {
+	Address          string      `json:"address"`
+	TLS              bool        `json:"tls,omitempty"`
+	SkipTLSVerify    bool        `json:"skipTlsVerify,omitempty"`
+	CACertPath       string      `json:"caCertPath,omitempty"`
+	ProtoSource      ProtoSource `json:"protoSource,omitempty"`
+	ProtoFiles       []string    `json:"protoFiles,omitempty"`
+	ProtoImportPaths []string    `json:"protoImportPaths,omitempty"`
+	Service          string      `json:"service,omitempty"`
+	Method           string      `json:"method,omitempty"`
+	MessageJSON      string      `json:"messageJson,omitempty"`
+	Metadata         []KV        `json:"metadata,omitempty"`
+}
+
+// Request is an HTTP, WebSocket, or gRPC request. Fields that belong to the
+// other protocols are left empty.
 type Request struct {
 	ID               string            `json:"id"`
 	Name             string            `json:"name"`
@@ -126,6 +153,7 @@ type Request struct {
 	Body             Body              `json:"body"`
 	Auth             Auth              `json:"auth"`
 	Subprotocol      string            `json:"subprotocol,omitempty"`
+	GRPC             *GRPCRequest      `json:"grpc,omitempty"`
 	ResponseVariants []ResponseVariant `json:"responseVariants,omitempty"`
 }
 
