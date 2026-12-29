@@ -6943,3 +6943,63 @@ func Msg0554() string {
 func (msgs Messages) Msg0554() string {
 	return Catalog.Format(msgs.locale, "msg0554", nil)
 }
+
+// Msg0555 says "Proto 信息"
+// in the language the app shows.
+func Msg0555() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0555() })
+}
+
+// Msg0555 says "Proto 信息"
+// in the language of msgs.
+func (msgs Messages) Msg0555() string {
+	return Catalog.Format(msgs.locale, "msg0555", nil)
+}
+
+// Msg0556 says "Package 名称"
+// in the language the app shows.
+func Msg0556() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0556() })
+}
+
+// Msg0556 says "Package 名称"
+// in the language of msgs.
+func (msgs Messages) Msg0556() string {
+	return Catalog.Format(msgs.locale, "msg0556", nil)
+}
+
+// Msg0557 says "Proto 数据源"
+// in the language the app shows.
+func Msg0557() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0557() })
+}
+
+// Msg0557 says "Proto 数据源"
+// in the language of msgs.
+func (msgs Messages) Msg0557() string {
+	return Catalog.Format(msgs.locale, "msg0557", nil)
+}
+
+// Msg0558 says "类型"
+// in the language the app shows.
+func Msg0558() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0558() })
+}
+
+// Msg0558 says "类型"
+// in the language of msgs.
+func (msgs Messages) Msg0558() string {
+	return Catalog.Format(msgs.locale, "msg0558", nil)
+}
+
+// Msg0559 says "路径"
+// in the language the app shows.
+func Msg0559() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0559() })
+}
+
+// Msg0559 says "路径"
+// in the language of msgs.
+func (msgs Messages) Msg0559() string {
+	return Catalog.Format(msgs.locale, "msg0559", nil)
+}

@@ -553,5 +553,10 @@
   "msg0551": "Available when server reflection is enabled.",
   "msg0552": "Configure Proto",
   "msg0553": "OK",
-  "msg0554": "Only file paths are saved; contents are read at runtime and never written to the workspace"
+  "msg0554": "Only file paths are saved; contents are read at runtime and never written to the workspace",
+  "msg0555": "Proto Info",
+  "msg0556": "Package Name",
+  "msg0557": "Proto Source",
+  "msg0558": "Type",
+  "msg0559": "Path"
 }

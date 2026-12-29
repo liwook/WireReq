@@ -110,6 +110,17 @@ func (a *App) grpcProtoPanel(req *request) ui.Element {
 		}
 		return value
 	}
+	packageName := func() string {
+		methods := req.grpcMethods.Get()
+		if len(methods) == 0 {
+			return ""
+		}
+		svc := methods[0].Service
+		if i := strings.LastIndex(svc, "."); i > 0 {
+			return svc[:i]
+		}
+		return svc
+	}
 	statusHint := func() string {
 		if req.grpcLoading.Get() {
 			return locales.Msg0537()
@@ -129,23 +140,48 @@ func (a *App) grpcProtoPanel(req *request) ui.Element {
 		return locales.Msg0538()
 	}
 	return ui.Column().Style(panelFillStyle).Children(func() {
-		ui.Row().Style(bodyToolbarStyle).Children(func() {
-			ui.Text(locales.Msg0526).Style(bodyModeLabelStyle)
-			ui.Text(func() string {
-				if req.grpcProtoSrc.Get() == protoFiles {
-					return locales.Msg0546()
-				}
-				return locales.Msg0547()
-			}).Style(bodyModeLabelStyle)
-			ui.Text(func() string {
-				if req.grpcProtoSrc.Get() == protoFiles {
-					return strings.Join(splitCSV(req.grpcProtoFiles.Get()), ", ")
-				}
-				return req.grpcAddress.Get()
-			}).Style(responseMetaStyle, s.Grow(1), s.MinWidth(0)).Selectable()
-			ui.Button(locales.Msg0552()).Label(locales.Msg0552()).
-				Tooltip(locales.Msg0552()).
-				OnClick(func() { a.openGRPCProtoDialog(req) }).Style(responseLiveButtonStyle)
+		ui.Box().Style(grpcInfoCardStyle).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
+				ui.Text(locales.Msg0555).Style(s.FontWeight(s.Semibold))
+				ui.Row().Style(bodyToolbarStyle).Children(func() {
+					ui.Text(locales.Msg0556).Style(bodyModeLabelStyle)
+					ui.Text(packageName).Style(grpcInfoChipStyle)
+				})
+			})
+		})
+		ui.Box().Style(grpcInfoCardStyle).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
+				ui.Row().Style(bodyToolbarStyle).Children(func() {
+					ui.Text(locales.Msg0557).Style(s.FontWeight(s.Semibold))
+					ui.Spacer()
+					ui.Button(locales.Msg0552()).Label(locales.Msg0552()).
+						Tooltip(locales.Msg0552()).
+						OnClick(func() { a.openGRPCProtoDialog(req) }).Style(responseLiveButtonStyle)
+				})
+				ui.Row().Style(bodyToolbarStyle).Children(func() {
+					ui.Text(locales.Msg0558).Style(bodyModeLabelStyle)
+					ui.Text(func() string {
+						if req.grpcProtoSrc.Get() == protoFiles {
+							return locales.Msg0546()
+						}
+						return locales.Msg0547()
+					}).Style(grpcInfoChipStyle)
+				})
+				ui.Row().Style(bodyToolbarStyle).Children(func() {
+					ui.Text(func() string {
+						if req.grpcProtoSrc.Get() == protoFiles {
+							return locales.Msg0559()
+						}
+						return locales.Msg0550()
+					}).Style(bodyModeLabelStyle)
+					ui.Text(func() string {
+						if req.grpcProtoSrc.Get() == protoFiles {
+							return strings.Join(splitCSV(req.grpcProtoFiles.Get()), ", ")
+						}
+						return req.grpcAddress.Get()
+					}).Style(grpcInfoChipStyle, s.Grow(1), s.MinWidth(0)).Selectable()
+				})
+			})
 		})
 		ui.Row().Style(bodyToolbarStyle).Children(func() {
 			ui.Text(locales.Msg0531).Style(bodyModeLabelStyle)

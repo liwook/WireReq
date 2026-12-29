@@ -268,6 +268,15 @@ var (
 		s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(8),
 		s.Overflow(s.Clip),
 	)
+	grpcInfoCardStyle = s.Of(
+		s.Width(s.Fill), s.Padding(12, 14), s.Gap(8),
+		s.Background(s.Palette.Background),
+		s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(8),
+	)
+	grpcInfoChipStyle = s.Of(
+		s.Padding(3, 9), s.Radius(4), fontSize(fontSizeSmall),
+		s.Background(s.Palette.Surface), s.TextColor(s.Palette.Text),
+	)
 	gqlEditorFrameStyle = s.Of(
 		s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0),
 		s.Background(s.Palette.Background),
