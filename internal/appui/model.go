@@ -550,25 +550,27 @@ type request struct {
 	wsCancel      context.CancelFunc
 	wsSeq         int
 
-	grpcSection     *ui.Signal[int]
-	grpcAddress     *ui.Signal[string]
-	grpcTLS         *ui.Signal[bool]
-	grpcSkipTLS     *ui.Signal[bool]
-	grpcCACert      *ui.Signal[string]
-	grpcProtoSrc    *ui.Signal[string]
-	grpcProtoFiles  *ui.Signal[string]
-	grpcImportPaths *ui.Signal[string]
-	grpcService     *ui.Signal[string]
-	grpcMethod      *ui.Signal[string]
-	grpcFullMethod  *ui.Signal[string]
-	grpcMessage     *editor.State
-	grpcMetadata    *kvList
-	grpcMethods     *ui.Signal[[]grpcengine.Method]
-	grpcLoadErr     *ui.Signal[string]
-	grpcLoading     *ui.Signal[bool]
-	grpcCalling     *ui.Signal[bool]
-	grpcCancel      context.CancelFunc
-	grpcSeq         int
+	grpcSection        *ui.Signal[int]
+	grpcAddress        *ui.Signal[string]
+	grpcReflectionAddr *ui.Signal[string]
+	grpcSecurity       *ui.Signal[string]
+	grpcTLS            *ui.Signal[bool]
+	grpcSkipTLS        *ui.Signal[bool]
+	grpcCACert         *ui.Signal[string]
+	grpcProtoSrc       *ui.Signal[string]
+	grpcProtoFiles     *ui.Signal[string]
+	grpcImportPaths    *ui.Signal[string]
+	grpcService        *ui.Signal[string]
+	grpcMethod         *ui.Signal[string]
+	grpcFullMethod     *ui.Signal[string]
+	grpcMessage        *editor.State
+	grpcMetadata       *kvList
+	grpcMethods        *ui.Signal[[]grpcengine.Method]
+	grpcLoadErr        *ui.Signal[string]
+	grpcLoading        *ui.Signal[bool]
+	grpcCalling        *ui.Signal[bool]
+	grpcCancel         context.CancelFunc
+	grpcSeq            int
 }
 
 func requestFromModel(m workspace.Request) *request {
@@ -630,66 +632,68 @@ func requestFromModel(m workspace.Request) *request {
 		fullMethod = grpcModel.Service + "/" + grpcModel.Method
 	}
 	req := &request{
-		id:              m.ID,
-		kind:            kind,
-		name:            ui.NewSignal(name),
-		method:          ui.NewSignal(method),
-		url:             ui.NewSignal(m.URL),
-		params:          newKVList(m.ID+"-param", m.QueryParams),
-		headers:         newKVList(m.ID+"-header", m.Headers),
-		section:         ui.NewSignal(0),
-		paramsTab:       ui.NewSignal(0),
-		pathParams:      newKVList(m.ID+"-path", m.PathParams),
-		bodyMode:        ui.NewSignal(bodyMode),
-		body:            &editor.State{Buffer: bodyBuf, Font: editor.Font{Size: editorFontSize()}, SoftWrap: true, Label: locales.Msg0214()},
-		gqlQuery:        &editor.State{Buffer: gqlQueryBuf, Font: editor.Font{Size: editorFontSize()}, SoftWrap: true, Label: locales.Msg0513(), Placeholder: locales.Msg0519()},
-		gqlVariables:    &editor.State{Buffer: gqlVarsBuf, Font: editor.Font{Size: editorFontSize()}, SoftWrap: true, Label: locales.Msg0514(), Placeholder: locales.Msg0520()},
-		gqlOperation:    ui.NewSignal(gql.Operation),
-		gqlSplit:        ui.NewSignal(float32(65)),
-		form:            newKVList(m.ID+"-form", m.Body.Form),
-		multipart:       newMultipartList(m.ID+"-multipart", m.Body.Multipart),
-		binaryPath:      ui.NewSignal(m.Body.FilePath),
-		authType:        ui.NewSignal(authTypeFromWorkspace(m.Auth.Type)),
-		authToken:       ui.NewSignal(m.Auth.Token.Value),
-		authUsername:    ui.NewSignal(m.Auth.Username),
-		authPassword:    ui.NewSignal(m.Auth.Password.Value),
-		authAPIKeyName:  ui.NewSignal(m.Auth.APIKeyName),
-		authAPIKeyValue: ui.NewSignal(m.Auth.APIKeyValue.Value),
-		authAPIKeyIn:    ui.NewSignal(apiKeyLocationFromWorkspace(m.Auth.APIKeyIn)),
-		authError:       ui.NewSignal(""),
-		responseTab:     ui.NewSignal(0),
-		live:            ui.NewSignal[*responseVariant](nil),
-		sending:         ui.NewSignal(false),
-		sendErr:         ui.NewSignal(""),
-		showLive:        ui.NewSignal(false),
-		wsSection:       ui.NewSignal(0),
-		subprotocol:     ui.NewSignal(m.Subprotocol),
-		messages:        ui.NewSignalFunc([]*wsMessage{}, nil),
-		compose:         ui.NewSignal(""),
-		composeType:     ui.NewSignal(composeText),
-		wsBinaryPath:    ui.NewSignal(""),
-		wsState:         ui.NewSignal(wsDisconnected),
-		wsError:         ui.NewSignal(""),
-		wsCloseCode:     ui.NewSignal(0),
-		wsCloseReason:   ui.NewSignal(""),
-		wsSending:       ui.NewSignal(false),
-		grpcSection:     ui.NewSignal(0),
-		grpcAddress:     ui.NewSignal(grpcModel.Address),
-		grpcTLS:         ui.NewSignal(grpcModel.TLS),
-		grpcSkipTLS:     ui.NewSignal(grpcModel.SkipTLSVerify),
-		grpcCACert:      ui.NewSignal(grpcModel.CACertPath),
-		grpcProtoSrc:    ui.NewSignal(protoSrc),
-		grpcProtoFiles:  ui.NewSignal(strings.Join(grpcModel.ProtoFiles, ", ")),
-		grpcImportPaths: ui.NewSignal(strings.Join(grpcModel.ProtoImportPaths, ", ")),
-		grpcService:     ui.NewSignal(grpcModel.Service),
-		grpcMethod:      ui.NewSignal(grpcModel.Method),
-		grpcFullMethod:  ui.NewSignal(fullMethod),
-		grpcMessage:     &editor.State{Buffer: grpcMsgBuf, Font: editor.Font{Size: editorFontSize()}, SoftWrap: true, Label: locales.Msg0532(), Placeholder: "{}"},
-		grpcMetadata:    newKVList(m.ID+"-grpc-md", grpcModel.Metadata),
-		grpcMethods:     ui.NewSignalFunc([]grpcengine.Method{}, nil),
-		grpcLoadErr:     ui.NewSignal(""),
-		grpcLoading:     ui.NewSignal(false),
-		grpcCalling:     ui.NewSignal(false),
+		id:                 m.ID,
+		kind:               kind,
+		name:               ui.NewSignal(name),
+		method:             ui.NewSignal(method),
+		url:                ui.NewSignal(m.URL),
+		params:             newKVList(m.ID+"-param", m.QueryParams),
+		headers:            newKVList(m.ID+"-header", m.Headers),
+		section:            ui.NewSignal(0),
+		paramsTab:          ui.NewSignal(0),
+		pathParams:         newKVList(m.ID+"-path", m.PathParams),
+		bodyMode:           ui.NewSignal(bodyMode),
+		body:               &editor.State{Buffer: bodyBuf, Font: editor.Font{Size: editorFontSize()}, SoftWrap: true, Label: locales.Msg0214()},
+		gqlQuery:           &editor.State{Buffer: gqlQueryBuf, Font: editor.Font{Size: editorFontSize()}, SoftWrap: true, Label: locales.Msg0513(), Placeholder: locales.Msg0519()},
+		gqlVariables:       &editor.State{Buffer: gqlVarsBuf, Font: editor.Font{Size: editorFontSize()}, SoftWrap: true, Label: locales.Msg0514(), Placeholder: locales.Msg0520()},
+		gqlOperation:       ui.NewSignal(gql.Operation),
+		gqlSplit:           ui.NewSignal(float32(65)),
+		form:               newKVList(m.ID+"-form", m.Body.Form),
+		multipart:          newMultipartList(m.ID+"-multipart", m.Body.Multipart),
+		binaryPath:         ui.NewSignal(m.Body.FilePath),
+		authType:           ui.NewSignal(authTypeFromWorkspace(m.Auth.Type)),
+		authToken:          ui.NewSignal(m.Auth.Token.Value),
+		authUsername:       ui.NewSignal(m.Auth.Username),
+		authPassword:       ui.NewSignal(m.Auth.Password.Value),
+		authAPIKeyName:     ui.NewSignal(m.Auth.APIKeyName),
+		authAPIKeyValue:    ui.NewSignal(m.Auth.APIKeyValue.Value),
+		authAPIKeyIn:       ui.NewSignal(apiKeyLocationFromWorkspace(m.Auth.APIKeyIn)),
+		authError:          ui.NewSignal(""),
+		responseTab:        ui.NewSignal(0),
+		live:               ui.NewSignal[*responseVariant](nil),
+		sending:            ui.NewSignal(false),
+		sendErr:            ui.NewSignal(""),
+		showLive:           ui.NewSignal(false),
+		wsSection:          ui.NewSignal(0),
+		subprotocol:        ui.NewSignal(m.Subprotocol),
+		messages:           ui.NewSignalFunc([]*wsMessage{}, nil),
+		compose:            ui.NewSignal(""),
+		composeType:        ui.NewSignal(composeText),
+		wsBinaryPath:       ui.NewSignal(""),
+		wsState:            ui.NewSignal(wsDisconnected),
+		wsError:            ui.NewSignal(""),
+		wsCloseCode:        ui.NewSignal(0),
+		wsCloseReason:      ui.NewSignal(""),
+		wsSending:          ui.NewSignal(false),
+		grpcSection:        ui.NewSignal(0),
+		grpcAddress:        ui.NewSignal(grpcModel.Address),
+		grpcReflectionAddr: ui.NewSignal(grpcModel.ReflectionAddress),
+		grpcSecurity:       ui.NewSignal(securityMode(grpcModel.TLS)),
+		grpcTLS:            ui.NewSignal(grpcModel.TLS),
+		grpcSkipTLS:        ui.NewSignal(grpcModel.SkipTLSVerify),
+		grpcCACert:         ui.NewSignal(grpcModel.CACertPath),
+		grpcProtoSrc:       ui.NewSignal(protoSrc),
+		grpcProtoFiles:     ui.NewSignal(strings.Join(grpcModel.ProtoFiles, ", ")),
+		grpcImportPaths:    ui.NewSignal(strings.Join(grpcModel.ProtoImportPaths, ", ")),
+		grpcService:        ui.NewSignal(grpcModel.Service),
+		grpcMethod:         ui.NewSignal(grpcModel.Method),
+		grpcFullMethod:     ui.NewSignal(fullMethod),
+		grpcMessage:        &editor.State{Buffer: grpcMsgBuf, Font: editor.Font{Size: editorFontSize()}, SoftWrap: true, Label: locales.Msg0532(), Placeholder: "{}"},
+		grpcMetadata:       newKVList(m.ID+"-grpc-md", grpcModel.Metadata),
+		grpcMethods:        ui.NewSignalFunc([]grpcengine.Method{}, nil),
+		grpcLoadErr:        ui.NewSignal(""),
+		grpcLoading:        ui.NewSignal(false),
+		grpcCalling:        ui.NewSignal(false),
 	}
 	if kind == modeWS {
 		req.bodyMode.Set(bodyNone)
@@ -750,17 +754,18 @@ func (r *request) toWorkspace() workspace.Request {
 		out.Method = ""
 		out.Body = workspace.Body{}
 		out.GRPC = &workspace.GRPCRequest{
-			Address:          r.grpcAddress.Get(),
-			TLS:              r.grpcTLS.Get(),
-			SkipTLSVerify:    r.grpcSkipTLS.Get(),
-			CACertPath:       r.grpcCACert.Get(),
-			ProtoSource:      workspace.ProtoSource(r.grpcProtoSrc.Get()),
-			ProtoFiles:       splitCSV(r.grpcProtoFiles.Get()),
-			ProtoImportPaths: splitCSV(r.grpcImportPaths.Get()),
-			Service:          r.grpcService.Get(),
-			Method:           r.grpcMethod.Get(),
-			MessageJSON:      r.grpcMessage.Buffer.String(),
-			Metadata:         r.grpcMetadata.toWorkspace(),
+			Address:           r.grpcAddress.Get(),
+			ReflectionAddress: r.grpcReflectionAddr.Get(),
+			TLS:               r.grpcTLS.Get(),
+			SkipTLSVerify:     r.grpcSkipTLS.Get(),
+			CACertPath:        r.grpcCACert.Get(),
+			ProtoSource:       workspace.ProtoSource(r.grpcProtoSrc.Get()),
+			ProtoFiles:        splitCSV(r.grpcProtoFiles.Get()),
+			ProtoImportPaths:  splitCSV(r.grpcImportPaths.Get()),
+			Service:           r.grpcService.Get(),
+			Method:            r.grpcMethod.Get(),
+			MessageJSON:       r.grpcMessage.Buffer.String(),
+			Metadata:          r.grpcMetadata.toWorkspace(),
 		}
 	}
 	for _, variant := range r.variants.Get() {

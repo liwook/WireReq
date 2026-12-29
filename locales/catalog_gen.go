@@ -7003,3 +7003,15 @@ func Msg0559() string {
 func (msgs Messages) Msg0559() string {
 	return Catalog.Format(msgs.locale, "msg0559", nil)
 }
+
+// Msg0560 says "为空时使用调用地址"
+// in the language the app shows.
+func Msg0560() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0560() })
+}
+
+// Msg0560 says "为空时使用调用地址"
+// in the language of msgs.
+func (msgs Messages) Msg0560() string {
+	return Catalog.Format(msgs.locale, "msg0560", nil)
+}

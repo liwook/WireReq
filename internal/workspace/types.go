@@ -126,17 +126,18 @@ type Session struct {
 // GRPCRequest is a gRPC call configuration. MessageJSON is kept as text so
 // environment templates can be interpolated before protojson decoding.
 type GRPCRequest struct {
-	Address          string      `json:"address"`
-	TLS              bool        `json:"tls,omitempty"`
-	SkipTLSVerify    bool        `json:"skipTlsVerify,omitempty"`
-	CACertPath       string      `json:"caCertPath,omitempty"`
-	ProtoSource      ProtoSource `json:"protoSource,omitempty"`
-	ProtoFiles       []string    `json:"protoFiles,omitempty"`
-	ProtoImportPaths []string    `json:"protoImportPaths,omitempty"`
-	Service          string      `json:"service,omitempty"`
-	Method           string      `json:"method,omitempty"`
-	MessageJSON      string      `json:"messageJson,omitempty"`
-	Metadata         []KV        `json:"metadata,omitempty"`
+	Address           string      `json:"address"`
+	ReflectionAddress string      `json:"reflectionAddress,omitempty"`
+	TLS               bool        `json:"tls,omitempty"`
+	SkipTLSVerify     bool        `json:"skipTlsVerify,omitempty"`
+	CACertPath        string      `json:"caCertPath,omitempty"`
+	ProtoSource       ProtoSource `json:"protoSource,omitempty"`
+	ProtoFiles        []string    `json:"protoFiles,omitempty"`
+	ProtoImportPaths  []string    `json:"protoImportPaths,omitempty"`
+	Service           string      `json:"service,omitempty"`
+	Method            string      `json:"method,omitempty"`
+	MessageJSON       string      `json:"messageJson,omitempty"`
+	Metadata          []KV        `json:"metadata,omitempty"`
 }
 
 // Request is an HTTP, WebSocket, or gRPC request. Fields that belong to the

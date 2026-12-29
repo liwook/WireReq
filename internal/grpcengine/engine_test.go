@@ -223,6 +223,42 @@ func TestValidationAndResponseLimit(t *testing.T) {
 	}
 }
 
+func TestReflectionAddressSeparateFromInvokeAddress(t *testing.T) {
+	listen := func(reflect bool) string {
+		lis, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		srv := grpc.NewServer()
+		grpc_health_v1.RegisterHealthServer(srv, &testHealthServer{})
+		if reflect {
+			reflection.Register(srv)
+		}
+		go func() { _ = srv.Serve(lis) }()
+		t.Cleanup(func() { srv.Stop(); _ = lis.Close() })
+		return lis.Addr().String()
+	}
+	invokeAddr := listen(false)
+	reflectionAddr := listen(true)
+
+	client := New(Options{})
+	spec := &workspace.GRPCRequest{
+		Address:           invokeAddr,
+		ReflectionAddress: reflectionAddr,
+		ProtoSource:       workspace.ProtoReflection,
+		Service:           "grpc.health.v1.Health",
+		Method:            "Check",
+		MessageJSON:       `{"service":"demo"}`,
+	}
+	resp, err := client.Invoke(context.Background(), spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != 0 || !strings.Contains(string(resp.Body), "SERVING") {
+		t.Fatalf("response = %+v", resp)
+	}
+}
+
 func TestStreamingMethodRejected(t *testing.T) {
 	dir, _ := writeProto(t, "stream.proto", streamProto)
 	client := New(Options{})

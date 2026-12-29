@@ -123,11 +123,15 @@ func filesFromProto(g *workspace.GRPCRequest) ([]*desc.FileDescriptor, error) {
 }
 
 func filesFromReflection(ctx context.Context, g *workspace.GRPCRequest, extra []grpc.DialOption) ([]*desc.FileDescriptor, error) {
+	target := g.ReflectionAddress
+	if strings.TrimSpace(target) == "" {
+		target = g.Address
+	}
 	opts, err := dialOptions(g, extra)
 	if err != nil {
 		return nil, err
 	}
-	conn, err := grpc.NewClient(dialTarget(g.Address), opts...)
+	conn, err := grpc.NewClient(dialTarget(target), opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -160,7 +164,7 @@ func filesFromReflection(ctx context.Context, g *workspace.GRPCRequest, extra []
 
 func cacheKey(g *workspace.GRPCRequest) string {
 	return strings.Join([]string{
-		g.Address, fmt.Sprintf("%t/%t/%s", g.TLS, g.SkipTLSVerify, g.CACertPath),
+		g.Address, g.ReflectionAddress, fmt.Sprintf("%t/%t/%s", g.TLS, g.SkipTLSVerify, g.CACertPath),
 		string(g.ProtoSource), strings.Join(g.ProtoFiles, ","), strings.Join(g.ProtoImportPaths, ","),
 	}, "|")
 }

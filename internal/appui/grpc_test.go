@@ -173,7 +173,7 @@ func TestGRPCProtoDialogAndCombinedMethod(t *testing.T) {
 		t.Errorf("dialog OK button overflows panel: button=%+v dialog=%+v", okBounds, dialogBounds)
 	}
 	app.grpcProtoURLDraft.Set("127.0.0.1:50051")
-	app.grpcProtoTLSDraft.Set(true)
+	app.grpcProtoSecurityDraft.Set(grpcTLSMode)
 	tt.Frame()
 	if err := tt.Click("确定"); err != nil {
 		t.Fatal(err)
@@ -182,12 +182,53 @@ func TestGRPCProtoDialogAndCombinedMethod(t *testing.T) {
 	if app.grpcProtoOpen.Peek() {
 		t.Fatal("proto dialog did not close")
 	}
-	if req.grpcProtoSrc.Get() != protoReflection || req.grpcAddress.Get() != "127.0.0.1:50051" || !req.grpcTLS.Get() {
-		t.Fatalf("applied proto = %q %q tls=%v", req.grpcProtoSrc.Get(), req.grpcAddress.Get(), req.grpcTLS.Get())
+	if req.grpcProtoSrc.Get() != protoReflection || req.grpcReflectionAddr.Get() != "127.0.0.1:50051" ||
+		req.grpcAddress.Get() != "" || !req.grpcTLS.Get() || req.grpcSecurity.Get() != grpcTLSMode {
+		t.Fatalf("applied proto = %q reflection=%q address=%q tls=%v security=%q",
+			req.grpcProtoSrc.Get(), req.grpcReflectionAddr.Get(), req.grpcAddress.Get(), req.grpcTLS.Get(), req.grpcSecurity.Get())
 	}
 	req.grpcFullMethod.Set("demo.DemoService/UnaryEcho")
 	if req.grpcService.Peek() != "demo.DemoService" || req.grpcMethod.Peek() != "UnaryEcho" {
 		t.Errorf("split method = %q / %q", req.grpcService.Peek(), req.grpcMethod.Peek())
+	}
+}
+
+func TestGRPCProtoDialogValidation(t *testing.T) {
+	app, tt := newEmptyTestApp(t)
+	app.newRequest(modeGRPC)
+	tt.Frame()
+	if err := tt.Click("Proto 来源"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click("配置 Proto"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click("导入文件"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click("确定"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !app.grpcProtoOpen.Peek() || app.grpcProtoErr.Get() == "" {
+		t.Fatalf("empty file config should stay open with an error: open=%v err=%q", app.grpcProtoOpen.Peek(), app.grpcProtoErr.Get())
+	}
+	if err := tt.Click("使用服务器反射"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if app.grpcProtoErr.Get() != "" {
+		t.Errorf("switching tabs should clear the error: %q", app.grpcProtoErr.Get())
+	}
+	if err := tt.Click("确定"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !app.grpcProtoOpen.Peek() || app.grpcProtoErr.Get() == "" {
+		t.Fatalf("empty reflection config should stay open with an error: open=%v err=%q", app.grpcProtoOpen.Peek(), app.grpcProtoErr.Get())
 	}
 }
 

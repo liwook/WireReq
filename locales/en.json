@@ -558,5 +558,6 @@
   "msg0556": "Package Name",
   "msg0557": "Proto Source",
   "msg0558": "Type",
-  "msg0559": "Path"
+  "msg0559": "Path",
+  "msg0560": "Leave empty to use the invoke address"
 }

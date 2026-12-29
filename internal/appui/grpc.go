@@ -20,6 +20,25 @@ import (
 	"google.golang.org/grpc/status"
 )
 
+const (
+	grpcPlain   = "plain"
+	grpcTLSMode = "tls"
+)
+
+func securityMode(tls bool) string {
+	if tls {
+		return grpcTLSMode
+	}
+	return grpcPlain
+}
+
+func securityLabel(value string) string {
+	if value == grpcTLSMode {
+		return "gRPC TLS"
+	}
+	return "gRPC"
+}
+
 func (a *App) grpcWorkspace(req *request) {
 	ui.SplitVertical(a.requestHeight,
 		func() { a.grpcRequest(req) },
@@ -36,6 +55,9 @@ func (a *App) grpcRequest(req *request) {
 			req.grpcMethod.Set(method)
 		}
 	})
+	ui.Watch(req.grpcSecurity.Get, func(value, _ string) {
+		req.grpcTLS.Set(value == grpcTLSMode)
+	})
 	// Load methods for already-configured requests when their tab opens.
 	ui.Current().After(0, func() {
 		if len(req.grpcMethods.Peek()) == 0 && !req.grpcLoading.Peek() {
@@ -47,7 +69,8 @@ func (a *App) grpcRequest(req *request) {
 			neutralBadge(func() string { return "gRPC" })
 			ui.TextInput(req.grpcAddress).Placeholder(locales.Msg0522()).Label(locales.Msg0522()).
 				Style(requestURLStyle)
-			ui.Checkbox(req.grpcTLS, locales.Msg0523()).Style(s.NoShrink(true))
+			ui.SelectNamed(req.grpcSecurity, []string{grpcPlain, grpcTLSMode}, securityLabel).
+				Label(locales.Msg0523()).Style(s.Width(104), s.NoShrink(true))
 			ui.Show(func() bool { return !req.grpcCalling.Get() },
 				func() {
 					ui.PrimaryButton(locales.Msg0536).Label(locales.Msg0536()).
@@ -177,6 +200,9 @@ func (a *App) grpcProtoPanel(req *request) ui.Element {
 					ui.Text(func() string {
 						if req.grpcProtoSrc.Get() == protoFiles {
 							return strings.Join(splitCSV(req.grpcProtoFiles.Get()), ", ")
+						}
+						if addr := strings.TrimSpace(req.grpcReflectionAddr.Get()); addr != "" {
+							return addr
 						}
 						return req.grpcAddress.Get()
 					}).Style(grpcInfoChipStyle, s.Grow(1), s.MinWidth(0)).Selectable()
