@@ -538,7 +538,7 @@
   "msg0536": "Invoke",
   "msg0537": "Loading methods…",
   "msg0538": "No methods found; check the address or Proto source",
-  "msg0539": "For client-streaming methods, enter a JSON array or multiple JSON objects, one per message",
+  "msg0539": "For client-streaming methods, send messages one by one and click End Stream when finished",
   "msg0540": "Skipped {p0, number} gRPC requests",
   "msg0541": "Choose Files",
   "msg0542": "Choose Directory",
@@ -564,5 +564,8 @@
   "msg0562": "Unary",
   "msg0563": "Server Stream",
   "msg0564": "Client Stream",
-  "msg0565": "Bidi Stream"
+  "msg0565": "Bidi Stream",
+  "msg0566": "Send current message",
+  "msg0567": "End Stream",
+  "msg0568": "Clear input after sending"
 }

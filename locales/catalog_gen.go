@@ -6752,13 +6752,13 @@ func (msgs Messages) Msg0538() string {
 	return Catalog.Format(msgs.locale, "msg0538", nil)
 }
 
-// Msg0539 says "客户端流式方法可填写 JSON 数组或多条 JSON 对象，每条对应一次发送"
+// Msg0539 says "客户端流式方法可逐条发送消息，发送完毕后点「结束流」获取响应"
 // in the language the app shows.
 func Msg0539() string {
 	return i18n.Say(func(l string) string { return In(l).Msg0539() })
 }
 
-// Msg0539 says "客户端流式方法可填写 JSON 数组或多条 JSON 对象，每条对应一次发送"
+// Msg0539 says "客户端流式方法可逐条发送消息，发送完毕后点「结束流」获取响应"
 // in the language of msgs.
 func (msgs Messages) Msg0539() string {
 	return Catalog.Format(msgs.locale, "msg0539", nil)
@@ -7074,4 +7074,40 @@ func Msg0565() string {
 // in the language of msgs.
 func (msgs Messages) Msg0565() string {
 	return Catalog.Format(msgs.locale, "msg0565", nil)
+}
+
+// Msg0566 says "发送当前消息"
+// in the language the app shows.
+func Msg0566() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0566() })
+}
+
+// Msg0566 says "发送当前消息"
+// in the language of msgs.
+func (msgs Messages) Msg0566() string {
+	return Catalog.Format(msgs.locale, "msg0566", nil)
+}
+
+// Msg0567 says "结束流"
+// in the language the app shows.
+func Msg0567() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0567() })
+}
+
+// Msg0567 says "结束流"
+// in the language of msgs.
+func (msgs Messages) Msg0567() string {
+	return Catalog.Format(msgs.locale, "msg0567", nil)
+}
+
+// Msg0568 says "发送后清空输入"
+// in the language the app shows.
+func Msg0568() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0568() })
+}
+
+// Msg0568 says "发送后清空输入"
+// in the language of msgs.
+func (msgs Messages) Msg0568() string {
+	return Catalog.Format(msgs.locale, "msg0568", nil)
 }
