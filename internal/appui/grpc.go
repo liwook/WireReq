@@ -472,6 +472,8 @@ func formatGRPCError(err error) string {
 		return locales.Msg0538()
 	case errors.Is(err, grpcengine.ErrInvalidMessage):
 		return locales.Msg0517()
+	case status.Code(err) == codes.Unavailable:
+		return locales.Msg0561()
 	default:
 		return err.Error()
 	}

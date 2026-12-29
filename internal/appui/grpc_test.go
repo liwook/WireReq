@@ -16,8 +16,11 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 	"github.com/liwook/WireReq/internal/grpcengine"
 	"github.com/liwook/WireReq/internal/workspace"
+	"github.com/liwook/WireReq/locales"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/health/grpc_health_v1"
+	"google.golang.org/grpc/status"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/reflection"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -345,6 +348,17 @@ func (s *grpcEchoServer) serverStream(_ any, stream grpc.ServerStream) error {
 func TestGRPCMethodBadgeHasColor(t *testing.T) {
 	if methodColor("GRPC") == s.Palette.TextMuted {
 		t.Fatal("gRPC badge falls back to muted text color")
+	}
+}
+
+func TestFormatGRPCErrorConnectionHint(t *testing.T) {
+	raw := `connection error: desc = "transport: Error while dialing: dial tcp [::1]:50051: connectex: No connection could be made"`
+	got := formatGRPCError(status.Error(codes.Unavailable, raw))
+	if got != locales.In("zh-Hans").Msg0561() && got != locales.In("en").Msg0561() {
+		t.Errorf("expected pure localized message, got %q", got)
+	}
+	if strings.Contains(got, "rpc error") || strings.Contains(got, "connectex") {
+		t.Errorf("raw English error leaked into localized message: %q", got)
 	}
 }
 

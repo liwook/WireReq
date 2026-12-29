@@ -7015,3 +7015,15 @@ func Msg0560() string {
 func (msgs Messages) Msg0560() string {
 	return Catalog.Format(msgs.locale, "msg0560", nil)
 }
+
+// Msg0561 says "无法连接 gRPC 服务，请确认服务已启动、地址/端口及 TLS 设置正确（localhost 可改用 127.0.0…"
+// in the language the app shows.
+func Msg0561() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0561() })
+}
+
+// Msg0561 says "无法连接 gRPC 服务，请确认服务已启动、地址/端口及 TLS 设置正确（localhost 可改用 127.0.0…"
+// in the language of msgs.
+func (msgs Messages) Msg0561() string {
+	return Catalog.Format(msgs.locale, "msg0561", nil)
+}
