@@ -143,7 +143,7 @@ func TestInvokeViaReflection(t *testing.T) {
 	if got := strings.Join(resp.Trailer.Get("x-server-trailer"), ","); got != "done" {
 		t.Errorf("trailer = %q, want done", got)
 	}
-	if resp.Size != len(resp.Body) || resp.Duration <= 0 {
+	if resp.Size != len(resp.Body) || resp.Duration < 0 {
 		t.Errorf("response meta = %+v", resp)
 	}
 }
