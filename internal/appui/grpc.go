@@ -35,12 +35,7 @@ func (a *App) grpcRequest(req *request) {
 			neutralBadge(func() string { return "gRPC" })
 			ui.TextInput(req.grpcAddress).Placeholder(locales.Msg0522()).Label(locales.Msg0522()).
 				Style(requestURLStyle)
-			ui.Checkbox(req.grpcTLS, "").Label(locales.Msg0523()).
-				Style(s.Gap(4), s.NoShrink(true))
-			ui.Show(func() bool { return req.grpcTLS.Get() }, func() {
-				ui.Checkbox(req.grpcSkipTLS, "").Label(locales.Msg0524()).
-					Style(s.Gap(4), s.NoShrink(true))
-			})
+			ui.Checkbox(req.grpcTLS, locales.Msg0523()).Style(s.NoShrink(true))
 			ui.Show(func() bool { return !req.grpcCalling.Get() },
 				func() {
 					ui.PrimaryButton(locales.Msg0536).Label(locales.Msg0536()).
@@ -55,7 +50,8 @@ func (a *App) grpcRequest(req *request) {
 		})
 
 		ui.Show(func() bool {
-			return req.grpcLoadErr.Get() != "" && strings.TrimSpace(req.grpcAddress.Get()) != ""
+			return req.grpcLoadErr.Get() != "" &&
+				(req.grpcProtoSrc.Get() == protoFiles || strings.TrimSpace(req.grpcAddress.Get()) != "")
 		}, func() {
 			ui.Box().Style(wsErrorBarStyle).Children(func() {
 				ui.Text(req.grpcLoadErr).Style(wsErrorTextStyle).Selectable()
@@ -105,7 +101,37 @@ func (a *App) grpcProtoPanel(req *request) ui.Element {
 		}
 		return out
 	}
+	methodLabel := func(value string) string {
+		for _, m := range req.grpcMethods.Peek() {
+			if m.Service == req.grpcService.Peek() && m.Name == value {
+				if m.IsStreaming {
+					return value + " (Stream)"
+				}
+				return value + " (Unary)"
+			}
+		}
+		return value
+	}
+	statusHint := func() string {
+		if req.grpcLoading.Get() {
+			return locales.Msg0537()
+		}
+		if count := len(req.grpcMethods.Get()); count > 0 {
+			return fmt.Sprintf("%d", count)
+		}
+		if req.grpcLoadErr.Get() != "" {
+			return ""
+		}
+		if req.grpcProtoSrc.Get() == protoFiles && len(splitCSV(req.grpcProtoFiles.Get())) == 0 {
+			return locales.Msg0544()
+		}
+		if strings.TrimSpace(req.grpcAddress.Get()) == "" {
+			return locales.Msg0543()
+		}
+		return locales.Msg0538()
+	}
 	return ui.Column().Style(panelFillStyle).Children(func() {
+		// Row 1: source, reload, service, method and a compact status hint.
 		ui.Row().Style(bodyToolbarStyle).Children(func() {
 			ui.Text(locales.Msg0526).Style(bodyModeLabelStyle)
 			ui.SelectNamed(req.grpcProtoSrc, []string{protoReflection, protoFiles}, func(v string) string {
@@ -113,95 +139,83 @@ func (a *App) grpcProtoPanel(req *request) ui.Element {
 					return locales.Msg0528()
 				}
 				return locales.Msg0527()
-			}).Label(locales.Msg0526()).Style(s.Width(160)).
+			}).Label(locales.Msg0526()).Style(s.Width(150)).
 				OnChange(func() { a.loadGRPCMethods(req) })
 			ui.Button(locales.Msg0529()).Label(locales.Msg0529()).
+				Tooltip(locales.Msg0529()).
 				OnClick(func() { a.loadGRPCMethods(req) }).Style(responseLiveButtonStyle)
 			ui.Spacer()
-			ui.Text(func() string {
-				if req.grpcLoading.Get() {
-					return locales.Msg0537()
-				}
-				count := len(req.grpcMethods.Get())
-				if count > 0 {
-					return fmt.Sprintf("%d", count)
-				}
-				if req.grpcLoadErr.Get() != "" {
-					return ""
-				}
-				if req.grpcProtoSrc.Get() == protoFiles {
-					if len(splitCSV(req.grpcProtoFiles.Get())) == 0 {
-						return locales.Msg0544()
-					}
-					return locales.Msg0538()
-				}
-				if strings.TrimSpace(req.grpcAddress.Get()) == "" {
-					return locales.Msg0543()
-				}
-				return locales.Msg0538()
-			}).Style(responseMetaStyle)
-		})
-
-		ui.Show(func() bool { return req.grpcProtoSrc.Get() == protoFiles }, func() {
-			ui.Row().Style(bodyToolbarStyle).Children(func() {
-				ui.TextInput(req.grpcProtoFiles).Placeholder(locales.Msg0534()).Label(locales.Msg0534()).
-					Style(s.Grow(1), s.MinWidth(0))
-				ui.Button(locales.Msg0541()).Label(locales.Msg0541()).
-					Tooltip(locales.Msg0541()).
-					OnClick(func() {
-						a.pickGRPCPaths(req.grpcProtoFiles, mygo.OpenDialogOptions{
-							Title:    locales.Msg0541(),
-							Filters:  []mygo.FileFilter{{Name: "Protobuf", Extensions: []string{"proto"}}},
-							Multiple: true,
-						})
-						a.loadGRPCMethods(req)
-					}).Style(responseLiveButtonStyle)
-				ui.TextInput(req.grpcImportPaths).Placeholder(locales.Msg0535()).Label(locales.Msg0535()).
-					Style(s.Grow(1), s.MinWidth(0))
-				ui.Button(locales.Msg0542()).Label(locales.Msg0542()).
-					Tooltip(locales.Msg0542()).
-					OnClick(func() {
-						a.pickGRPCPaths(req.grpcImportPaths, mygo.OpenDialogOptions{
-							Title:     locales.Msg0542(),
-							Directory: true,
-							Multiple:  true,
-						})
-						a.loadGRPCMethods(req)
-					}).Style(responseLiveButtonStyle)
-			})
-		})
-		ui.Show(func() bool { return req.grpcTLS.Get() }, func() {
-			ui.Row().Style(bodyToolbarStyle).Children(func() {
-				ui.TextInput(req.grpcCACert).Placeholder(locales.Msg0525()).Label(locales.Msg0525()).
-					Style(s.Grow(1), s.MinWidth(0))
-				ui.Button(locales.Msg0541()).Label(locales.Msg0541()).
-					Tooltip(locales.Msg0541()).
-					OnClick(func() {
-						a.pickGRPCPaths(req.grpcCACert, mygo.OpenDialogOptions{
-							Title:   locales.Msg0541(),
-							Filters: []mygo.FileFilter{{Name: "CA Certificate", Extensions: []string{"pem", "crt", "cer"}}},
-						})
-					}).Style(responseLiveButtonStyle)
-			})
-		})
-
-		ui.Row().Style(bodyToolbarStyle).Children(func() {
 			ui.Text(locales.Msg0530).Style(bodyModeLabelStyle)
 			ui.SelectNamed(req.grpcService, services, func(v string) string { return v }).
-				Label(locales.Msg0530()).Style(s.Width(260), s.MinWidth(0))
+				Label(locales.Msg0530()).Style(s.Width(220), s.MinWidth(0))
 			ui.Text(locales.Msg0531).Style(bodyModeLabelStyle)
-			ui.SelectNamed(req.grpcMethod, methods, func(v string) string { return v }).
+			ui.SelectNamed(req.grpcMethod, methods, methodLabel).
 				Label(locales.Msg0531()).Style(s.Width(200), s.MinWidth(0))
-			ui.Show(func() bool {
-				for _, m := range req.grpcMethods.Get() {
-					if m.Service == req.grpcService.Get() && m.Name == req.grpcMethod.Get() {
-						return m.IsStreaming
-					}
-				}
-				return false
-			}, func() {
-				ui.Text(locales.Msg0539).Style(fieldErrorStyle)
+			ui.Text(statusHint).Style(responseMetaStyle)
+		})
+
+		// Row 2: local proto paths, shown only for local files.
+		ui.Show(func() bool { return req.grpcProtoSrc.Get() == protoFiles }, func() {
+			ui.Row().Style(bodyToolbarStyle).Children(func() {
+				ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(6)).Children(func() {
+					ui.TextInput(req.grpcProtoFiles).Placeholder(locales.Msg0534()).Label(locales.Msg0534()).
+						Style(s.Grow(1), s.MinWidth(0))
+					ui.Button(locales.Msg0541()).Label(locales.Msg0541()).
+						Tooltip(locales.Msg0541()).
+						OnClick(func() {
+							a.pickGRPCPaths(req.grpcProtoFiles, mygo.OpenDialogOptions{
+								Title:    locales.Msg0541(),
+								Filters:  []mygo.FileFilter{{Name: "Protobuf", Extensions: []string{"proto"}}},
+								Multiple: true,
+							})
+							a.loadGRPCMethods(req)
+						}).Style(responseLiveButtonStyle)
+				})
+				ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(6)).Children(func() {
+					ui.TextInput(req.grpcImportPaths).Placeholder(locales.Msg0535()).Label(locales.Msg0535()).
+						Style(s.Grow(1), s.MinWidth(0))
+					ui.Button(locales.Msg0542()).Label(locales.Msg0542()).
+						Tooltip(locales.Msg0542()).
+						OnClick(func() {
+							a.pickGRPCPaths(req.grpcImportPaths, mygo.OpenDialogOptions{
+								Title:     locales.Msg0542(),
+								Directory: true,
+								Multiple:  true,
+							})
+							a.loadGRPCMethods(req)
+						}).Style(responseLiveButtonStyle)
+				})
 			})
+		})
+
+		// Row 3: TLS options, shown only when TLS is enabled.
+		ui.Show(func() bool { return req.grpcTLS.Get() }, func() {
+			ui.Row().Style(bodyToolbarStyle).Children(func() {
+				ui.Checkbox(req.grpcSkipTLS, locales.Msg0524()).Style(s.NoShrink(true))
+				ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(6)).Children(func() {
+					ui.TextInput(req.grpcCACert).Placeholder(locales.Msg0525()).Label(locales.Msg0525()).
+						Style(s.Grow(1), s.MinWidth(0))
+					ui.Button(locales.Msg0541()).Label(locales.Msg0541()).
+						Tooltip(locales.Msg0541()).
+						OnClick(func() {
+							a.pickGRPCPaths(req.grpcCACert, mygo.OpenDialogOptions{
+								Title:   locales.Msg0541(),
+								Filters: []mygo.FileFilter{{Name: "CA Certificate", Extensions: []string{"pem", "crt", "cer"}}},
+							})
+						}).Style(responseLiveButtonStyle)
+				})
+			})
+		})
+
+		ui.Show(func() bool {
+			for _, m := range req.grpcMethods.Get() {
+				if m.Service == req.grpcService.Get() && m.Name == req.grpcMethod.Get() {
+					return m.IsStreaming
+				}
+			}
+			return false
+		}, func() {
+			ui.Text(locales.Msg0539).Style(fieldErrorStyle)
 		})
 	})
 }
