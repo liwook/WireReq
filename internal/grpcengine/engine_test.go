@@ -498,3 +498,84 @@ func TestTimeoutAndCancellation(t *testing.T) {
 		t.Fatalf("cancel err = %v", err)
 	}
 }
+
+func TestInteractiveStreamSession(t *testing.T) {
+	opts, addr, dir := newEchoServer(t)
+	client := New(Options{DialOptions: opts})
+	spec := func(method string) *workspace.GRPCRequest {
+		return &workspace.GRPCRequest{
+			Address:          addr,
+			ProtoSource:      workspace.ProtoFiles,
+			ProtoFiles:       []string{"echo.proto"},
+			ProtoImportPaths: []string{dir},
+			Service:          "demo.Echo",
+			Method:           method,
+		}
+	}
+	if _, err := client.OpenStream(context.Background(), spec("Unary")); !errors.Is(err, ErrNotClientStream) {
+		t.Fatalf("OpenStream(unary) err = %v, want ErrNotClientStream", err)
+	}
+
+	session, err := client.OpenStream(context.Background(), spec("ClientStream"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := session.SendMessage(`{"message":`); !errors.Is(err, ErrInvalidMessage) {
+		t.Errorf("SendMessage(invalid) err = %v, want ErrInvalidMessage", err)
+	}
+	recv := make(chan string, 8)
+	done := make(chan error, 1)
+	go func() {
+		done <- session.RecvLoop(func(chunk []byte) { recv <- string(chunk) })
+	}()
+	for _, text := range []string{`{"message":"a"}`, `{"message":"b"}`} {
+		if _, err := session.SendMessage(text); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := session.CloseSend(); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatalf("client stream recv = %v", err)
+	}
+	got := <-recv
+	if !strings.Contains(got, "collected:a,b") {
+		t.Errorf("client stream response = %q", got)
+	}
+	if session.Header().Get("x-echo-header")[0] != "yes" || session.Trailer().Get("x-echo-trailer")[0] != "done" {
+		t.Errorf("client stream metadata header=%v trailer=%v", session.Header(), session.Trailer())
+	}
+	session.Close()
+
+	bidi, err := client.OpenStream(context.Background(), spec("BidiStream"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() {
+		done <- bidi.RecvLoop(func(chunk []byte) { recv <- string(chunk) })
+	}()
+	for _, tc := range []struct{ send, expect string }{
+		{`{"message":"first"}`, `echo:first`},
+		{`{"message":"second"}`, `echo:second`},
+	} {
+		if _, err := bidi.SendMessage(tc.send); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case reply := <-recv:
+			if !strings.Contains(reply, tc.expect) {
+				t.Errorf("bidi reply for %s = %q, want %q", tc.send, reply, tc.expect)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatal("timed out waiting for bidi reply")
+		}
+	}
+	if err := bidi.CloseSend(); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatalf("bidi recv = %v", err)
+	}
+	bidi.Close()
+}

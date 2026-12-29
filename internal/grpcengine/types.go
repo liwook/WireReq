@@ -14,8 +14,9 @@ var (
 	ErrEmptyAddress      = errors.New("grpcengine: address is empty")
 	ErrMissingMethod     = errors.New("grpcengine: service or method is empty")
 	ErrNoDescriptors     = errors.New("grpcengine: no proto descriptors")
-	ErrMethodNotFound = errors.New("grpcengine: method not found")
-	ErrInvalidMessage = errors.New("grpcengine: invalid request message")
+	ErrMethodNotFound  = errors.New("grpcengine: method not found")
+	ErrInvalidMessage  = errors.New("grpcengine: invalid request message")
+	ErrNotClientStream = errors.New("grpcengine: method does not stream from the client")
 )
 
 // StreamType describes the streaming direction of an RPC method.

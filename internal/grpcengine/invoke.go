@@ -332,3 +332,136 @@ func responseFromCall(callErr error, header, trailer metadata.MD, body []byte, d
 		Truncated:  truncated,
 	}, nil
 }
+
+// StreamSession is an interactive client-streaming or bidirectional gRPC call.
+type StreamSession struct {
+	stream        grpc.ClientStream
+	input, output protoreflect.MessageDescriptor
+	cancel        context.CancelFunc
+	conn          *grpc.ClientConn
+}
+
+// OpenStream opens an interactive stream for a client-streaming or
+// bidirectional method. Call SendMessage for each request message, CloseSend
+// when no more messages will be sent, and RecvLoop to read responses.
+func (c *Client) OpenStream(ctx context.Context, g *workspace.GRPCRequest) (*StreamSession, error) {
+	if g == nil || strings.TrimSpace(g.Address) == "" {
+		return nil, ErrEmptyAddress
+	}
+	if strings.TrimSpace(g.Service) == "" || strings.TrimSpace(g.Method) == "" {
+		return nil, ErrMissingMethod
+	}
+	files, err := c.resolver.Files(ctx, g, c.opts.DialOptions)
+	if err != nil {
+		return nil, err
+	}
+	md, err := findMethod(files, g.Service, g.Method)
+	if err != nil {
+		return nil, err
+	}
+	if !md.IsStreamingClient() {
+		return nil, fmt.Errorf("%w: %s", ErrNotClientStream, md.FullName())
+	}
+	opts, err := dialOptions(g, c.opts.DialOptions)
+	if err != nil {
+		return nil, err
+	}
+	conn, err := grpc.NewClient(dialTarget(g.Address), opts...)
+	if err != nil {
+		return nil, err
+	}
+	runCtx, runCancel := context.WithCancel(ctx)
+	cancel := runCancel
+	if c.opts.Timeout > 0 {
+		var timeoutCancel context.CancelFunc
+		runCtx, timeoutCancel = context.WithTimeout(runCtx, c.opts.Timeout)
+		cancel = func() { timeoutCancel(); runCancel() }
+	}
+	outgoing := metadata.New(nil)
+	for _, row := range g.Metadata {
+		if row.Enabled && row.Key != "" {
+			outgoing.Append(row.Key, row.Value)
+		}
+	}
+	if len(outgoing) > 0 {
+		runCtx = metadata.NewOutgoingContext(runCtx, outgoing)
+	}
+	stream, err := conn.NewStream(runCtx, &grpc.StreamDesc{
+		StreamName:    string(md.Name()),
+		ClientStreams: true,
+		ServerStreams: md.IsStreamingServer(),
+	}, "/"+g.Service+"/"+g.Method)
+	if err != nil {
+		cancel()
+		_ = conn.Close()
+		return nil, err
+	}
+	return &StreamSession{
+		stream: stream,
+		input:  md.Input(),
+		output: md.Output(),
+		cancel: cancel,
+		conn:   conn,
+	}, nil
+}
+
+// SendMessage sends one JSON-encoded request message and returns its compact
+// JSON representation for display.
+func (s *StreamSession) SendMessage(text string) (string, error) {
+	msg := dynamicpb.NewMessage(s.input)
+	if err := protojson.Unmarshal([]byte(strings.TrimSpace(text)), msg); err != nil {
+		return "", fmt.Errorf("%w: %v", ErrInvalidMessage, err)
+	}
+	if err := s.stream.SendMsg(msg); err != nil {
+		return "", err
+	}
+	data, err := protojson.MarshalOptions{EmitUnpopulated: true}.Marshal(msg)
+	if err != nil {
+		return "", fmt.Errorf("grpcengine: encode request message: %w", err)
+	}
+	return string(data), nil
+}
+
+// RecvLoop reads response messages until EOF or an error, calling onMessage
+// for each received message as compact JSON with a trailing newline.
+func (s *StreamSession) RecvLoop(onMessage func([]byte)) error {
+	for {
+		resp := dynamicpb.NewMessage(s.output)
+		err := s.stream.RecvMsg(resp)
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if onMessage != nil {
+			data, err := protojson.MarshalOptions{EmitUnpopulated: true}.Marshal(resp)
+			if err != nil {
+				return fmt.Errorf("grpcengine: encode response: %w", err)
+			}
+			onMessage(append(data, '\n'))
+		}
+	}
+}
+
+// CloseSend signals that no more request messages will be sent.
+func (s *StreamSession) CloseSend() error { return s.stream.CloseSend() }
+
+// Header returns response headers, available after the stream completes.
+func (s *StreamSession) Header() metadata.MD {
+	h, _ := s.stream.Header()
+	return h
+}
+
+// Trailer returns response trailers, available after the stream completes.
+func (s *StreamSession) Trailer() metadata.MD { return s.stream.Trailer() }
+
+// Close cancels the stream and releases its connection.
+func (s *StreamSession) Close() {
+	if s.cancel != nil {
+		s.cancel()
+	}
+	if s.conn != nil {
+		_ = s.conn.Close()
+	}
+}
