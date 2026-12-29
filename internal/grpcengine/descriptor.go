@@ -230,15 +230,30 @@ func listMethods(files []*desc.FileDescriptor) []Method {
 					continue
 				}
 				seen[path] = true
+				stream := streamType(m)
 				out = append(out, Method{
 					Service:     sname,
 					Name:        string(m.Name()),
 					FullName:    path,
-					IsStreaming: m.IsStreamingClient() || m.IsStreamingServer(),
+					IsStreaming: stream != StreamUnary,
+					Stream:      stream,
 				})
 			}
 		}
 	})
 	sort.Slice(out, func(i, j int) bool { return out[i].FullName < out[j].FullName })
 	return out
+}
+
+func streamType(m protoreflect.MethodDescriptor) StreamType {
+	switch {
+	case m.IsStreamingClient() && m.IsStreamingServer():
+		return StreamBidi
+	case m.IsStreamingClient():
+		return StreamClient
+	case m.IsStreamingServer():
+		return StreamServer
+	default:
+		return StreamUnary
+	}
 }

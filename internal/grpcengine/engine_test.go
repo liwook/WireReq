@@ -2,7 +2,10 @@ package grpcengine
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"net"
 	"os"
 	"path/filepath"
@@ -18,6 +21,10 @@ import (
 	"google.golang.org/grpc/reflection"
 	"google.golang.org/grpc/status"
 	"google.golang.org/grpc/test/bufconn"
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/types/dynamicpb"
 )
 
 const healthProto = `syntax = "proto3";
@@ -38,12 +45,18 @@ service Health {
 }
 `
 
-const streamProto = `syntax = "proto3";
-package grpc.health.v1;
-message HealthCheckRequest { string service = 1; }
-message HealthCheckResponse { string status = 1; }
-service HealthStream {
-  rpc Watch(HealthCheckRequest) returns (stream HealthCheckResponse);
+const echoProto = `syntax = "proto3";
+package demo;
+message EchoRequest {
+  string message = 1;
+  int32 count = 2;
+}
+message EchoResponse { string message = 1; }
+service Echo {
+  rpc Unary(EchoRequest) returns (EchoResponse);
+  rpc ServerStream(EchoRequest) returns (stream EchoResponse);
+  rpc ClientStream(stream EchoRequest) returns (EchoResponse);
+  rpc BidiStream(stream EchoRequest) returns (stream EchoResponse);
 }
 `
 
@@ -259,19 +272,214 @@ func TestReflectionAddressSeparateFromInvokeAddress(t *testing.T) {
 	}
 }
 
-func TestStreamingMethodRejected(t *testing.T) {
-	dir, _ := writeProto(t, "stream.proto", streamProto)
-	client := New(Options{})
-	spec := &workspace.GRPCRequest{
-		Address:          "localhost:1",
-		ProtoSource:      workspace.ProtoFiles,
-		ProtoFiles:       []string{"stream.proto"},
-		ProtoImportPaths: []string{dir},
-		Service:          "grpc.health.v1.HealthStream",
-		Method:           "Watch",
+type echoServer struct {
+	in, out protoreflect.MessageDescriptor
+}
+
+func (s *echoServer) response(text string) proto.Message {
+	msg := dynamicpb.NewMessage(s.out)
+	if err := protojson.Unmarshal([]byte(fmt.Sprintf(`{"message":%q}`, text)), msg); err != nil {
+		panic(err)
 	}
-	if _, err := client.Invoke(context.Background(), spec); !errors.Is(err, ErrUnsupportedStream) {
-		t.Fatalf("err = %v, want ErrUnsupportedStream", err)
+	return msg
+}
+
+func (s *echoServer) requestText(m proto.Message) (string, int32) {
+	raw, err := protojson.Marshal(m)
+	if err != nil {
+		panic(err)
+	}
+	var req struct {
+		Message string `json:"message"`
+		Count   int32  `json:"count"`
+	}
+	if err := json.Unmarshal(raw, &req); err != nil {
+		panic(err)
+	}
+	return req.Message, req.Count
+}
+
+func (s *echoServer) unary(_ any, ctx context.Context, dec func(any) error, _ grpc.UnaryServerInterceptor) (any, error) {
+	req := dynamicpb.NewMessage(s.in)
+	if err := dec(req); err != nil {
+		return nil, err
+	}
+	text, _ := s.requestText(req)
+	_ = grpc.SendHeader(ctx, metadata.Pairs("x-echo-header", "yes"))
+	grpc.SetTrailer(ctx, metadata.Pairs("x-echo-trailer", "done"))
+	if text == "denied" {
+		return nil, status.Error(codes.PermissionDenied, "no access")
+	}
+	return s.response("echo:" + text), nil
+}
+
+func (s *echoServer) serverStream(_ any, stream grpc.ServerStream) error {
+	req := dynamicpb.NewMessage(s.in)
+	if err := stream.RecvMsg(req); err != nil {
+		return err
+	}
+	text, count := s.requestText(req)
+	if count <= 0 {
+		count = 2
+	}
+	_ = stream.SendHeader(metadata.Pairs("x-echo-header", "yes"))
+	for i := int32(0); i < count; i++ {
+		if err := stream.SendMsg(s.response(fmt.Sprintf("echo:%s:%d", text, i))); err != nil {
+			return err
+		}
+	}
+	stream.SetTrailer(metadata.Pairs("x-echo-trailer", "done"))
+	return nil
+}
+
+func (s *echoServer) clientStream(_ any, stream grpc.ServerStream) error {
+	var parts []string
+	for {
+		req := dynamicpb.NewMessage(s.in)
+		err := stream.RecvMsg(req)
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return err
+		}
+		text, _ := s.requestText(req)
+		parts = append(parts, text)
+	}
+	_ = stream.SendHeader(metadata.Pairs("x-echo-header", "yes"))
+	stream.SetTrailer(metadata.Pairs("x-echo-trailer", "done"))
+	return stream.SendMsg(s.response("collected:" + strings.Join(parts, ",")))
+}
+
+func (s *echoServer) bidiStream(_ any, stream grpc.ServerStream) error {
+	_ = stream.SendHeader(metadata.Pairs("x-echo-header", "yes"))
+	for {
+		req := dynamicpb.NewMessage(s.in)
+		err := stream.RecvMsg(req)
+		if errors.Is(err, io.EOF) {
+			stream.SetTrailer(metadata.Pairs("x-echo-trailer", "done"))
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		text, _ := s.requestText(req)
+		if err := stream.SendMsg(s.response("echo:" + text)); err != nil {
+			return err
+		}
+	}
+}
+
+func newEchoServer(t *testing.T) ([]grpc.DialOption, string, string) {
+	t.Helper()
+	dir, _ := writeProto(t, "echo.proto", echoProto)
+	files, err := filesFromProto(&workspace.GRPCRequest{ProtoFiles: []string{"echo.proto"}, ProtoImportPaths: []string{dir}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := files[0].UnwrapFile().Services().ByName("Echo")
+	echo := &echoServer{in: svc.Methods().ByName("Unary").Input(), out: svc.Methods().ByName("Unary").Output()}
+	buf := bufconn.Listen(1 << 20)
+	srv := grpc.NewServer()
+	srv.RegisterService(&grpc.ServiceDesc{
+		ServiceName: "demo.Echo",
+		HandlerType: (*interface{})(nil),
+		Methods:     []grpc.MethodDesc{{MethodName: "Unary", Handler: echo.unary}},
+		Streams: []grpc.StreamDesc{
+			{StreamName: "ServerStream", Handler: echo.serverStream, ServerStreams: true},
+			{StreamName: "ClientStream", Handler: echo.clientStream, ClientStreams: true},
+			{StreamName: "BidiStream", Handler: echo.bidiStream, ClientStreams: true, ServerStreams: true},
+		},
+	}, echo)
+	go func() { _ = srv.Serve(buf) }()
+	t.Cleanup(func() {
+		srv.Stop()
+		_ = buf.Close()
+	})
+	dialer := grpc.WithContextDialer(func(ctx context.Context, _ string) (net.Conn, error) {
+		return buf.DialContext(ctx)
+	})
+	return []grpc.DialOption{dialer}, "passthrough:///bufnet", dir
+}
+
+func TestStreamingInvoke(t *testing.T) {
+	opts, addr, dir := newEchoServer(t)
+	client := New(Options{DialOptions: opts})
+	spec := func(method, message string) *workspace.GRPCRequest {
+		return &workspace.GRPCRequest{
+			Address:          addr,
+			ProtoSource:      workspace.ProtoFiles,
+			ProtoFiles:       []string{"echo.proto"},
+			ProtoImportPaths: []string{dir},
+			Service:          "demo.Echo",
+			Method:           method,
+			MessageJSON:      message,
+		}
+	}
+	methods, err := client.Methods(context.Background(), spec("Unary", ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantStreams := map[string]StreamType{
+		"demo.Echo/Unary":        StreamUnary,
+		"demo.Echo/ServerStream": StreamServer,
+		"demo.Echo/ClientStream": StreamClient,
+		"demo.Echo/BidiStream":   StreamBidi,
+	}
+	if len(methods) != len(wantStreams) {
+		t.Fatalf("methods = %d, want %d", len(methods), len(wantStreams))
+	}
+	for _, m := range methods {
+		if want, ok := wantStreams[m.FullName]; !ok || m.Stream != want || m.IsStreaming != (want != StreamUnary) {
+			t.Errorf("method %q = %+v, want stream %v", m.FullName, m, want)
+		}
+	}
+
+	cases := []struct {
+		name, method, message string
+		chunks                int
+		contains              []string
+	}{
+		{"unary", "Unary", `{"message":"hi"}`, 1, []string{`echo:hi`}},
+		{"server stream", "ServerStream", `{"message":"hi","count":3}`, 3, []string{`echo:hi:0`, `echo:hi:1`, `echo:hi:2`}},
+		{"client stream", "ClientStream", `[{"message":"a"},{"message":"b"}]`, 1, []string{`collected:a,b`}},
+		{"bidi stream", "BidiStream", `{"message":"a"}` + "\n" + `{"message":"b"}`, 2, []string{`echo:a`, `echo:b`}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var got []string
+			resp, err := client.InvokeStream(context.Background(), spec(tc.method, tc.message), func(chunk []byte) {
+				got = append(got, string(chunk))
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if resp.StatusCode != 0 || resp.StatusText != "OK" {
+				t.Fatalf("status = %d %q", resp.StatusCode, resp.StatusText)
+			}
+			if len(got) != tc.chunks {
+				t.Errorf("chunks = %d, want %d: %q", len(got), tc.chunks, got)
+			}
+			for _, want := range tc.contains {
+				if !strings.Contains(string(resp.Body), want) {
+					t.Errorf("body %q missing %q", resp.Body, want)
+				}
+			}
+			if resp.Header.Get("x-echo-header")[0] != "yes" || resp.Trailer.Get("x-echo-trailer")[0] != "done" {
+				t.Errorf("metadata header=%v trailer=%v", resp.Header, resp.Trailer)
+			}
+		})
+	}
+
+	resp, err := client.Invoke(context.Background(), spec("Unary", `{"message":"denied"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != int(codes.PermissionDenied) || resp.StatusText != "no access" {
+		t.Errorf("status = %d %q, want PermissionDenied", resp.StatusCode, resp.StatusText)
+	}
+	if _, err := client.Invoke(context.Background(), spec("ClientStream", `[{"message":`)); !errors.Is(err, ErrInvalidMessage) {
+		t.Errorf("err = %v, want ErrInvalidMessage", err)
 	}
 }
 

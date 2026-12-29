@@ -1,4 +1,4 @@
-// Package grpcengine executes gRPC unary calls with Protobuf descriptors
+// Package grpcengine executes gRPC calls with Protobuf descriptors
 // loaded from server reflection or local .proto files.
 package grpcengine
 
@@ -14,10 +14,32 @@ var (
 	ErrEmptyAddress      = errors.New("grpcengine: address is empty")
 	ErrMissingMethod     = errors.New("grpcengine: service or method is empty")
 	ErrNoDescriptors     = errors.New("grpcengine: no proto descriptors")
-	ErrMethodNotFound    = errors.New("grpcengine: method not found")
-	ErrUnsupportedStream = errors.New("grpcengine: streaming methods are not supported")
-	ErrInvalidMessage    = errors.New("grpcengine: invalid request message")
+	ErrMethodNotFound = errors.New("grpcengine: method not found")
+	ErrInvalidMessage = errors.New("grpcengine: invalid request message")
 )
+
+// StreamType describes the streaming direction of an RPC method.
+type StreamType int
+
+const (
+	StreamUnary StreamType = iota
+	StreamServer
+	StreamClient
+	StreamBidi
+)
+
+func (s StreamType) String() string {
+	switch s {
+	case StreamServer:
+		return "Server Stream"
+	case StreamClient:
+		return "Client Stream"
+	case StreamBidi:
+		return "Bidi Stream"
+	default:
+		return "Unary"
+	}
+}
 
 const (
 	// DefaultTimeout is used when Options.Timeout is zero.
@@ -41,9 +63,11 @@ type Method struct {
 	Name        string
 	FullName    string
 	IsStreaming bool
+	Stream      StreamType
 }
 
-// Response is the outcome of one unary gRPC call.
+// Response is the outcome of one gRPC call. For streaming calls, Body holds
+// the response messages in order as newline-delimited JSON objects.
 type Response struct {
 	StatusCode int
 	StatusText string
