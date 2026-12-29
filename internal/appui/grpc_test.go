@@ -2,6 +2,8 @@ package appui
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"net"
 	"os"
 	"path/filepath"
@@ -12,10 +14,16 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
+	"github.com/liwook/WireReq/internal/grpcengine"
 	"github.com/liwook/WireReq/internal/workspace"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/health/grpc_health_v1"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/reflection"
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/types/dynamicpb"
 )
 
 func TestGRPCNewRequestAndPersistence(t *testing.T) {
@@ -283,8 +291,170 @@ func (s *grpcHealthServer) Check(_ context.Context, _ *grpc_health_v1.HealthChec
 	return &grpc_health_v1.HealthCheckResponse{Status: grpc_health_v1.HealthCheckResponse_SERVING}, nil
 }
 
+const grpcEchoProto = `syntax = "proto3";
+package demo;
+message EchoRequest { string message = 1; }
+message EchoResponse { string message = 1; }
+service Echo {
+  rpc Unary(EchoRequest) returns (EchoResponse);
+  rpc ServerStream(EchoRequest) returns (stream EchoResponse);
+}
+`
+
+type grpcEchoServer struct {
+	in, out protoreflect.MessageDescriptor
+}
+
+func (s *grpcEchoServer) message(text string) proto.Message {
+	msg := dynamicpb.NewMessage(s.out)
+	if err := protojson.Unmarshal([]byte(fmt.Sprintf(`{"message":%q}`, text)), msg); err != nil {
+		panic(err)
+	}
+	return msg
+}
+
+func (s *grpcEchoServer) text(m proto.Message) string {
+	raw, err := protojson.Marshal(m)
+	if err != nil {
+		panic(err)
+	}
+	var req struct {
+		Message string `json:"message"`
+	}
+	if err := json.Unmarshal(raw, &req); err != nil {
+		panic(err)
+	}
+	return req.Message
+}
+
+func (s *grpcEchoServer) serverStream(_ any, stream grpc.ServerStream) error {
+	req := dynamicpb.NewMessage(s.in)
+	if err := stream.RecvMsg(req); err != nil {
+		return err
+	}
+	_ = stream.SendHeader(metadata.Pairs("x-stream", "yes"))
+	for _, part := range []string{"one", "two", "three"} {
+		if err := stream.SendMsg(s.message(s.text(req) + ":" + part)); err != nil {
+			return err
+		}
+	}
+	stream.SetTrailer(metadata.Pairs("x-trailer", "done"))
+	return nil
+}
+
 func TestGRPCMethodBadgeHasColor(t *testing.T) {
 	if methodColor("GRPC") == s.Palette.TextMuted {
 		t.Fatal("gRPC badge falls back to muted text color")
+	}
+}
+
+func TestGRPCServerStreamInvokeViaLocalServer(t *testing.T) {
+	dir := t.TempDir()
+	protoPath := filepath.Join(dir, "echo.proto")
+	if err := os.WriteFile(protoPath, []byte(grpcEchoProto), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	files, err := grpcengine.New(grpcengine.Options{}).Resolver().Files(context.Background(), &workspace.GRPCRequest{
+		ProtoSource: workspace.ProtoFiles,
+		ProtoFiles:  []string{protoPath},
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := files[0].UnwrapFile().Services().ByName("Echo")
+	echo := &grpcEchoServer{
+		in:  svc.Methods().ByName("Unary").Input(),
+		out: svc.Methods().ByName("Unary").Output(),
+	}
+	lis, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := grpc.NewServer()
+	srv.RegisterService(&grpc.ServiceDesc{
+		ServiceName: "demo.Echo",
+		HandlerType: (*interface{})(nil),
+		Streams: []grpc.StreamDesc{
+			{StreamName: "ServerStream", Handler: echo.serverStream, ServerStreams: true},
+		},
+	}, echo)
+	go func() { _ = srv.Serve(lis) }()
+	t.Cleanup(func() { srv.Stop(); _ = lis.Close() })
+
+	app, tt := newEmptyTestApp(t)
+	app.newRequest(modeGRPC)
+	req := app.grpcActive.Peek()
+	req.grpcAddress.Set(lis.Addr().String())
+	tt.Frame()
+	if err := tt.Click("Proto 来源"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click("配置 Proto"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click("导入文件"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	app.grpcProtoFilesDraft.Set(protoPath)
+	tt.Frame()
+	if err := tt.Click("确定"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	waitForUI(t, tt, "load streaming methods", func() bool {
+		return !req.grpcLoading.Peek() && len(req.grpcMethods.Peek()) > 0
+	})
+	methods := req.grpcMethods.Peek()
+	if len(methods) < 2 {
+		t.Fatalf("methods = %+v", methods)
+	}
+	if got := grpcMethodLabel(methods, "demo.Echo/ServerStream"); got != "demo.Echo/ServerStream (Server Stream)" {
+		t.Errorf("stream label = %q", got)
+	}
+	if got := grpcMethodLabel(methods, "demo.Echo/Unary"); got != "demo.Echo/Unary (Unary)" {
+		t.Errorf("unary label = %q", got)
+	}
+	var uiText []string
+	for _, info := range tt.AccessAll() {
+		uiText = append(uiText, info.Name)
+	}
+	if strings.Contains(strings.Join(uiText, "|"), "仅支持一元") {
+		t.Errorf("obsolete unary-only warning still shown")
+	}
+	req.grpcFullMethod.Set("demo.Echo/ServerStream")
+	req.grpcMessage.Buffer.Edit(editor.Edit{Start: 0, End: req.grpcMessage.Buffer.Len(), Text: `{"message":"hi"}`})
+	tt.Frame()
+	if err := tt.Click("调用"); err != nil {
+		t.Fatal(err)
+	}
+	waitForUI(t, tt, "grpc server stream", func() bool {
+		return !req.grpcCalling.Peek() && (req.live.Peek() != nil || req.sendErr.Peek() != "")
+	})
+	if err := req.sendErr.Peek(); err != "" {
+		t.Fatalf("invoke error = %q", err)
+	}
+	live := req.live.Peek()
+	if live == nil || live.status != 0 {
+		t.Fatalf("live response = %+v", live)
+	}
+	for _, want := range []string{"hi:one", "hi:two", "hi:three"} {
+		if !strings.Contains(live.body, want) {
+			t.Errorf("body %q missing %q", live.body, want)
+		}
+	}
+	foundHeader, foundTrailer := false, false
+	for _, kv := range live.headers {
+		if kv.Key == "x-stream" && kv.Value == "yes" {
+			foundHeader = true
+		}
+		if kv.Key == "Trailer: x-trailer" && kv.Value == "done" {
+			foundTrailer = true
+		}
+	}
+	if !foundHeader || !foundTrailer {
+		t.Errorf("metadata missing: header=%v trailer=%v", foundHeader, foundTrailer)
 	}
 }

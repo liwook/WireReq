@@ -6752,13 +6752,13 @@ func (msgs Messages) Msg0538() string {
 	return Catalog.Format(msgs.locale, "msg0538", nil)
 }
 
-// Msg0539 says "仅支持一元（Unary）方法"
+// Msg0539 says "客户端流式方法可填写 JSON 数组或多条 JSON 对象，每条对应一次发送"
 // in the language the app shows.
 func Msg0539() string {
 	return i18n.Say(func(l string) string { return In(l).Msg0539() })
 }
 
-// Msg0539 says "仅支持一元（Unary）方法"
+// Msg0539 says "客户端流式方法可填写 JSON 数组或多条 JSON 对象，每条对应一次发送"
 // in the language of msgs.
 func (msgs Messages) Msg0539() string {
 	return Catalog.Format(msgs.locale, "msg0539", nil)

@@ -113,6 +113,15 @@ func (a *App) grpcMessagePanel(req *request) ui.Element {
 	})
 }
 
+func grpcMethodLabel(methods []grpcengine.Method, value string) string {
+	for _, m := range methods {
+		if m.FullName == value {
+			return value + " (" + m.Stream.String() + ")"
+		}
+	}
+	return value
+}
+
 func (a *App) grpcProtoPanel(req *request) ui.Element {
 	fullMethods := func() []string {
 		var out []string
@@ -122,15 +131,7 @@ func (a *App) grpcProtoPanel(req *request) ui.Element {
 		return out
 	}
 	fullMethodLabel := func(value string) string {
-		for _, m := range req.grpcMethods.Peek() {
-			if m.FullName == value {
-				if m.IsStreaming {
-					return value + " (Stream)"
-				}
-				return value + " (Unary)"
-			}
-		}
-		return value
+		return grpcMethodLabel(req.grpcMethods.Peek(), value)
 	}
 	packageName := func() string {
 		methods := req.grpcMethods.Get()
@@ -217,12 +218,12 @@ func (a *App) grpcProtoPanel(req *request) ui.Element {
 		ui.Show(func() bool {
 			for _, m := range req.grpcMethods.Get() {
 				if m.FullName == req.grpcFullMethod.Get() {
-					return m.IsStreaming
+					return m.Stream == grpcengine.StreamClient || m.Stream == grpcengine.StreamBidi
 				}
 			}
 			return false
 		}, func() {
-			ui.Text(locales.Msg0539).Style(fieldErrorStyle)
+			ui.Text(locales.Msg0539()).Style(responseMetaStyle)
 		})
 	})
 }
@@ -356,8 +357,33 @@ func (a *App) invokeGRPC(req *request) {
 	req.live.Set(nil)
 	req.sendErr.Set("")
 	c := ui.Current()
+	var (
+		streamed     *responseVariant
+		pendingBytes int
+		lastPost     time.Time
+	)
 	go func() {
-		resp, err := a.grpcClient.Invoke(ctx, spec.GRPC)
+		resp, err := a.grpcClient.InvokeStream(ctx, spec.GRPC, func(chunk []byte) {
+			if streamed == nil {
+				streamed = newStreamResponseVariant(fmt.Sprintf("grpc-live-%d", seq), 0, "application/json", "", nil)
+			}
+			streamed.appendBody(string(chunk))
+			pendingBytes += len(chunk)
+			now := time.Now()
+			if lastPost.IsZero() || pendingBytes >= 32<<10 || now.Sub(lastPost) >= 50*time.Millisecond {
+				pendingBytes = 0
+				lastPost = now
+				live := streamed
+				c.Post(func() {
+					if req.grpcSeq != seq {
+						return
+					}
+					req.live.Set(live)
+					req.sendErr.Set("")
+					req.showLive.Set(true)
+				})
+			}
+		})
 		cancel()
 		c.Post(func() {
 			if req.grpcSeq != seq {
@@ -367,6 +393,7 @@ func (a *App) invokeGRPC(req *request) {
 			req.grpcCalling.Set(false)
 			req.sending.Set(false)
 			if err != nil {
+				req.live.Set(nil)
 				req.sendErr.Set(formatGRPCError(err))
 				return
 			}
@@ -441,8 +468,6 @@ func formatGRPCError(err error) string {
 		return locales.Msg0241()
 	case errors.Is(err, context.DeadlineExceeded) || status.Code(err) == codes.DeadlineExceeded:
 		return locales.Msg0242()
-	case errors.Is(err, grpcengine.ErrUnsupportedStream):
-		return locales.Msg0539()
 	case errors.Is(err, grpcengine.ErrNoDescriptors), errors.Is(err, grpcengine.ErrMethodNotFound):
 		return locales.Msg0538()
 	case errors.Is(err, grpcengine.ErrInvalidMessage):
