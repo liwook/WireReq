@@ -4,12 +4,15 @@
 
 ### 新功能
 
-- 新增 gRPC 工作区：支持服务端反射（`grpc.reflection.v1` / `v1alpha` 自动回退）与本地 `.proto` 文件（含 import 路径）两种 Proto 来源，自动发现并缓存服务与方法；支持一元（Unary）调用、请求消息 JSON、Metadata、TLS / 跳过证书校验 / CA 证书，以及响应状态码与 Header / Trailer 展示。
+- 新增 gRPC 工作区：支持服务端反射（`grpc.reflection.v1` / `v1alpha` 自动回退）与本地 `.proto` 文件（含依赖目录）两种 Proto 来源，反射地址可与调用地址分开配置；自动发现并缓存服务与方法，方法以下拉形式按 `Service/Method` 展示并标注 `(Unary)` / `(Stream)`。
+- 支持一元（Unary）调用、请求消息 JSON、Metadata、TLS / 跳过证书校验 / CA 证书，以及响应状态码与 Header / Trailer 展示；Proto 配置通过「添加 Proto」弹窗完成，主界面以「Proto 信息 / Proto 数据源」卡片展示当前配置，仅保存文件路径，运行时读取而不写入工作区。
 - gRPC 请求纳入 headless CLI：`list`、`get`、`schema`、`send` 均可识别并发送；新增 `--proto <file>`、`--proto-path <dir>`、`--reflection`、`--plaintext`，鉴权字段会映射为 gRPC metadata，密钥仍只通过 `--env-var` 显式注入。
 - 新建菜单新增「gRPC 请求」，集合侧栏以 `GRPC` 标识，搜索支持 `GRPC` 关键字。
 
 ### 优化
 
+- 地址栏左侧采用 `gRPC / gRPC TLS` 紧凑下拉切换明文与 TLS；本地文件选择器只读选择 `.proto` 文件与依赖目录。
+- 修复 Windows 下 `localhost` 优先解析到 IPv6 `::1` 时 gRPC 退避约 11 秒的问题，改用系统 Happy Eyeballs 后约 14 ms。
 - 更新 CLI 说明与 Agent 规则，明确 `send` 支持 HTTP / GraphQL / gRPC，WebSocket 请在 GUI 中使用。
 - 工作区 schema 升级到 v3，v2 文件加载时自动迁移，无需手动处理。
 
