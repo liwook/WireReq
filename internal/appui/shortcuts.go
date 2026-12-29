@@ -54,7 +54,11 @@ func (a *App) sendActiveRequest() {
 		}
 		return
 	case modeGRPC:
-		a.invokeGRPC(req)
+		if req.grpcStreaming.Peek() {
+			a.sendGRPCStreamMessage(req)
+		} else {
+			a.invokeGRPC(req)
+		}
 		return
 	}
 	if req.sending.Peek() {

@@ -3,7 +3,9 @@ package appui
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"path/filepath"
@@ -20,9 +22,9 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/health/grpc_health_v1"
-	"google.golang.org/grpc/status"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/reflection"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -301,6 +303,8 @@ message EchoResponse { string message = 1; }
 service Echo {
   rpc Unary(EchoRequest) returns (EchoResponse);
   rpc ServerStream(EchoRequest) returns (stream EchoResponse);
+  rpc ClientStream(stream EchoRequest) returns (EchoResponse);
+  rpc BidiStream(stream EchoRequest) returns (stream EchoResponse);
 }
 `
 
@@ -343,6 +347,42 @@ func (s *grpcEchoServer) serverStream(_ any, stream grpc.ServerStream) error {
 	}
 	stream.SetTrailer(metadata.Pairs("x-trailer", "done"))
 	return nil
+}
+
+func (s *grpcEchoServer) clientStream(_ any, stream grpc.ServerStream) error {
+	var parts []string
+	for {
+		req := dynamicpb.NewMessage(s.in)
+		err := stream.RecvMsg(req)
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return err
+		}
+		parts = append(parts, s.text(req))
+	}
+	_ = stream.SendHeader(metadata.Pairs("x-stream", "yes"))
+	stream.SetTrailer(metadata.Pairs("x-trailer", "done"))
+	return stream.SendMsg(s.message("collected:" + strings.Join(parts, ",")))
+}
+
+func (s *grpcEchoServer) bidiStream(_ any, stream grpc.ServerStream) error {
+	_ = stream.SendHeader(metadata.Pairs("x-stream", "yes"))
+	for {
+		req := dynamicpb.NewMessage(s.in)
+		err := stream.RecvMsg(req)
+		if errors.Is(err, io.EOF) {
+			stream.SetTrailer(metadata.Pairs("x-trailer", "done"))
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if err := stream.SendMsg(s.message("echo:" + s.text(req))); err != nil {
+			return err
+		}
+	}
 }
 
 func TestGRPCMethodBadgeHasColor(t *testing.T) {
@@ -498,60 +538,9 @@ func TestGRPCProtoInfoChipsFitContent(t *testing.T) {
 }
 
 func TestGRPCServerStreamInvokeViaLocalServer(t *testing.T) {
-	dir := t.TempDir()
-	protoPath := filepath.Join(dir, "echo.proto")
-	if err := os.WriteFile(protoPath, []byte(grpcEchoProto), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	files, err := grpcengine.New(grpcengine.Options{}).Resolver().Files(context.Background(), &workspace.GRPCRequest{
-		ProtoSource: workspace.ProtoFiles,
-		ProtoFiles:  []string{protoPath},
-	}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	svc := files[0].UnwrapFile().Services().ByName("Echo")
-	echo := &grpcEchoServer{
-		in:  svc.Methods().ByName("Unary").Input(),
-		out: svc.Methods().ByName("Unary").Output(),
-	}
-	lis, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	srv := grpc.NewServer()
-	srv.RegisterService(&grpc.ServiceDesc{
-		ServiceName: "demo.Echo",
-		HandlerType: (*interface{})(nil),
-		Streams: []grpc.StreamDesc{
-			{StreamName: "ServerStream", Handler: echo.serverStream, ServerStreams: true},
-		},
-	}, echo)
-	go func() { _ = srv.Serve(lis) }()
-	t.Cleanup(func() { srv.Stop(); _ = lis.Close() })
-
-	app, tt := newEmptyTestApp(t)
-	app.newRequest(modeGRPC)
-	req := app.grpcActive.Peek()
-	req.grpcAddress.Set(lis.Addr().String())
-	tt.Frame()
-	if err := tt.Click("Proto 来源"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if err := tt.Click("配置 Proto"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if err := tt.Click("导入文件"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	app.grpcProtoFilesDraft.Set(protoPath)
-	tt.Frame()
-	if err := tt.Click("确定"); err != nil {
-		t.Fatal(err)
-	}
+	addr, protoPath := newGRPCEchoTestServer(t)
+	_, tt, req := newGRPCLocalProtoRequest(t, protoPath)
+	req.grpcAddress.Set(addr)
 	tt.Frame()
 	waitForUI(t, tt, "load streaming methods", func() bool {
 		return !req.grpcLoading.Peek() && len(req.grpcMethods.Peek()) > 0
@@ -560,6 +549,8 @@ func TestGRPCServerStreamInvokeViaLocalServer(t *testing.T) {
 	if len(methods) < 2 {
 		t.Fatalf("methods = %+v", methods)
 	}
+	req.grpcFullMethod.Set("demo.Echo/ServerStream")
+	tt.Frame()
 	if got := selectedGRPCMethod(req); got == nil || got.Stream != grpcengine.StreamServer {
 		t.Errorf("selected method = %+v, want ServerStream", got)
 	}
@@ -608,3 +599,198 @@ func TestGRPCServerStreamInvokeViaLocalServer(t *testing.T) {
 		t.Errorf("metadata missing: header=%v trailer=%v", foundHeader, foundTrailer)
 	}
 }
+
+func newGRPCEchoTestServer(t *testing.T) (string, string) {
+	t.Helper()
+	dir := t.TempDir()
+	protoPath := filepath.Join(dir, "echo.proto")
+	if err := os.WriteFile(protoPath, []byte(grpcEchoProto), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	files, err := grpcengine.New(grpcengine.Options{}).Resolver().Files(context.Background(), &workspace.GRPCRequest{
+		ProtoSource: workspace.ProtoFiles,
+		ProtoFiles:  []string{protoPath},
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := files[0].UnwrapFile().Services().ByName("Echo")
+	echo := &grpcEchoServer{
+		in:  svc.Methods().ByName("Unary").Input(),
+		out: svc.Methods().ByName("Unary").Output(),
+	}
+	lis, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := grpc.NewServer()
+	srv.RegisterService(&grpc.ServiceDesc{
+		ServiceName: "demo.Echo",
+		HandlerType: (*interface{})(nil),
+		Streams: []grpc.StreamDesc{
+			{StreamName: "ServerStream", Handler: echo.serverStream, ServerStreams: true},
+			{StreamName: "ClientStream", Handler: echo.clientStream, ClientStreams: true},
+			{StreamName: "BidiStream", Handler: echo.bidiStream, ClientStreams: true, ServerStreams: true},
+		},
+	}, echo)
+	go func() { _ = srv.Serve(lis) }()
+	t.Cleanup(func() { srv.Stop(); _ = lis.Close() })
+	return lis.Addr().String(), protoPath
+}
+
+func newGRPCLocalProtoRequest(t *testing.T, protoPath string) (*App, *ui.Tester, *request) {
+	t.Helper()
+	app, tt := newEmptyTestApp(t)
+	app.newRequest(modeGRPC)
+	req := app.grpcActive.Peek()
+	tt.Frame()
+	if err := tt.Click("Proto 来源"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click("配置 Proto"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click("导入文件"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	app.grpcProtoFilesDraft.Set(protoPath)
+	tt.Frame()
+	if err := tt.Click("确定"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	waitForUI(t, tt, "load local proto methods", func() bool {
+		return !req.grpcLoading.Peek() && len(req.grpcMethods.Peek()) > 0
+	})
+	return app, tt, req
+}
+
+func setGRPCMessage(req *request, text string) {
+	req.grpcMessage.Buffer.Edit(editor.Edit{Start: 0, End: req.grpcMessage.Buffer.Len(), Text: text})
+}
+
+func TestGRPCClientStreamSessionViaLocalServer(t *testing.T) {
+	addr, protoPath := newGRPCEchoTestServer(t)
+	_, tt, req := newGRPCLocalProtoRequest(t, protoPath)
+	req.grpcAddress.Set(addr)
+	req.grpcFullMethod.Set("demo.Echo/ClientStream")
+	setGRPCMessage(req, `{"message":"a"}`)
+	tt.Frame()
+	if err := tt.Click("调用"); err != nil {
+		t.Fatal(err)
+	}
+	waitForUI(t, tt, "start client stream", func() bool { return req.grpcStreaming.Peek() })
+	req.grpcSection.Set(0)
+	tt.Frame()
+	if !req.grpcClearAfterSend.Peek() {
+		t.Fatal("clear-after-send should be enabled by default")
+	}
+	for i, tc := range []struct{ send, expect string }{
+		{`{"message":"a"}`, `"message":"a"`},
+		{`{"message":"b"}`, `"message":"b"`},
+	} {
+		if i == 1 {
+			if err := tt.Click(locales.Msg0568()); err != nil {
+				t.Fatal(err)
+			}
+			tt.Frame()
+			if req.grpcClearAfterSend.Peek() {
+				t.Fatal("clear-after-send checkbox did not toggle off")
+			}
+		}
+		setGRPCMessage(req, tc.send)
+		tt.Frame()
+		if err := tt.Click("发送"); err != nil {
+			t.Fatal(err)
+		}
+		want := tc.expect
+		waitForUI(t, tt, "send client stream message", func() bool {
+			live := req.live.Peek()
+			return live != nil && live.ed != nil && strings.Contains(live.ed.Buffer.String(), "↑") &&
+				strings.Contains(live.ed.Buffer.String(), want)
+		})
+		if got := req.grpcMessage.Buffer.String(); (got == "") != req.grpcClearAfterSend.Peek() {
+			t.Errorf("clear-after-send=%v, editor = %q", req.grpcClearAfterSend.Peek(), got)
+		}
+	}
+	if err := tt.Click("结束流"); err != nil {
+		t.Fatal(err)
+	}
+	waitForUI(t, tt, "finish client stream", func() bool {
+		return !req.grpcStreaming.Peek() && req.live.Peek() != nil
+	})
+	live := req.live.Peek()
+	if live.status != 0 || !strings.Contains(live.body, "collected:a,b") {
+		t.Fatalf("client stream response = %+v", live)
+	}
+	if strings.Count(live.body, "↑") != 2 || strings.Count(live.body, "↓") != 1 {
+		t.Errorf("timeline = %q, want 2 sent and 1 received", live.body)
+	}
+}
+
+func TestGRPCBidiStreamSessionViaLocalServer(t *testing.T) {
+	addr, protoPath := newGRPCEchoTestServer(t)
+	_, tt, req := newGRPCLocalProtoRequest(t, protoPath)
+	req.grpcAddress.Set(addr)
+	req.grpcFullMethod.Set("demo.Echo/BidiStream")
+	tt.Frame()
+	if err := tt.Click("调用"); err != nil {
+		t.Fatal(err)
+	}
+	waitForUI(t, tt, "start bidi stream", func() bool { return req.grpcStreaming.Peek() })
+	req.grpcSection.Set(0)
+	tt.Frame()
+	for _, tc := range []struct{ send, expect string }{
+		{`{"message":"first"}`, "echo:first"},
+		{`{"message":"second"}`, "echo:second"},
+	} {
+		setGRPCMessage(req, tc.send)
+		tt.Frame()
+		if err := tt.Click("发送"); err != nil {
+			t.Fatal(err)
+		}
+		waitForUI(t, tt, "bidi round trip", func() bool {
+			live := req.live.Peek()
+			return live != nil && live.ed != nil && strings.Contains(live.ed.Buffer.String(), tc.expect)
+		})
+		if !req.grpcStreaming.Peek() {
+			t.Fatal("bidi session ended before End Stream")
+		}
+	}
+	if err := tt.Click("结束流"); err != nil {
+		t.Fatal(err)
+	}
+	waitForUI(t, tt, "finish bidi stream", func() bool {
+		return !req.grpcStreaming.Peek() && req.live.Peek() != nil
+	})
+	live := req.live.Peek()
+	if live.status != 0 || strings.Count(live.body, "↑") != 2 || strings.Count(live.body, "↓") != 2 {
+		t.Errorf("bidi timeline = %+v", live)
+	}
+}
+
+func TestGRPCStreamSessionCancel(t *testing.T) {
+	addr, protoPath := newGRPCEchoTestServer(t)
+	_, tt, req := newGRPCLocalProtoRequest(t, protoPath)
+	req.grpcAddress.Set(addr)
+	req.grpcFullMethod.Set("demo.Echo/BidiStream")
+	tt.Frame()
+	if err := tt.Click("调用"); err != nil {
+		t.Fatal(err)
+	}
+	waitForUI(t, tt, "start bidi stream", func() bool { return req.grpcStreaming.Peek() })
+	if err := tt.Click("取消"); err != nil {
+		t.Fatal(err)
+	}
+	if req.grpcStreaming.Peek() || req.grpcCalling.Peek() {
+		t.Fatal("stream session still active after cancel")
+	}
+	if got := req.sendErr.Peek(); got != locales.Msg0241() {
+		t.Errorf("cancel error = %q", got)
+	}
+}
+
+

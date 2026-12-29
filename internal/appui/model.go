@@ -571,6 +571,10 @@ type request struct {
 	grpcCalling        *ui.Signal[bool]
 	grpcCancel         context.CancelFunc
 	grpcSeq            int
+	grpcStreaming      *ui.Signal[bool]
+	grpcStreamEnding   *ui.Signal[bool]
+	grpcClearAfterSend *ui.Signal[bool]
+	grpcStream         *grpcStreamState
 }
 
 func requestFromModel(m workspace.Request) *request {
@@ -694,6 +698,9 @@ func requestFromModel(m workspace.Request) *request {
 		grpcLoadErr:        ui.NewSignal(""),
 		grpcLoading:        ui.NewSignal(false),
 		grpcCalling:        ui.NewSignal(false),
+		grpcStreaming:      ui.NewSignal(false),
+		grpcStreamEnding:   ui.NewSignal(false),
+		grpcClearAfterSend: ui.NewSignal(true),
 	}
 	if kind == modeWS {
 		req.bodyMode.Set(bodyNone)

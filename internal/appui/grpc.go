@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -24,6 +26,16 @@ const (
 	grpcPlain   = "plain"
 	grpcTLSMode = "tls"
 )
+
+type grpcStreamState struct {
+	mu       sync.Mutex
+	session  *grpcengine.StreamSession
+	cancel   context.CancelFunc
+	live     *responseVariant
+	timeline strings.Builder
+	seq      int
+	start    time.Time
+}
 
 func securityMode(tls bool) string {
 	if tls {
@@ -109,6 +121,19 @@ func (a *App) grpcMessagePanel(req *request) ui.Element {
 	return ui.Column().Style(panelFillStyle).Children(func() {
 		ui.Box().Style(editorFrameStyle).Children(func() {
 			editor.View(req.grpcMessage).Style(s.Width(s.Fill), s.Height(s.Fill))
+		})
+		ui.Show(func() bool { return req.grpcStreaming.Get() }, func() {
+			ui.Row().Style(bodyToolbarStyle).Children(func() {
+				ui.Spacer()
+				ui.Checkbox(req.grpcClearAfterSend, locales.Msg0568())
+				ui.Show(func() bool { return !req.grpcStreamEnding.Get() }, func() {
+					ui.Button(locales.Msg0567()).Label(locales.Msg0567()).
+						OnClick(func() { a.endGRPCStream(req) }).Style(requestSendStyle)
+				})
+				ui.PrimaryButton(locales.Msg0072()).Label(locales.Msg0072()).
+					Tooltip(shortcutTooltip(locales.Msg0566(), ui.Cmd, ui.KeyEnter)).
+					OnClick(func() { a.sendGRPCStreamMessage(req) }).Style(requestSendStyle)
+			})
 		})
 	})
 }
@@ -365,6 +390,11 @@ func (a *App) invokeGRPC(req *request) {
 		req.sendErr.Set(msg)
 		return
 	}
+	if m := selectedGRPCMethod(req); m != nil &&
+		(m.Stream == grpcengine.StreamClient || m.Stream == grpcengine.StreamBidi) {
+		a.startGRPCStream(req, spec)
+		return
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	req.grpcSeq++
 	seq := req.grpcSeq
@@ -420,7 +450,162 @@ func (a *App) invokeGRPC(req *request) {
 	}()
 }
 
+func (a *App) startGRPCStream(req *request, spec workspace.Request) {
+	ctx, cancel := context.WithCancel(context.Background())
+	session, err := a.grpcClient.OpenStream(ctx, spec.GRPC)
+	if err != nil {
+		cancel()
+		req.grpcLoadErr.Set("")
+		req.live.Set(nil)
+		req.showLive.Set(true)
+		req.sendErr.Set(formatGRPCError(err))
+		return
+	}
+	req.grpcSeq++
+	seq := req.grpcSeq
+	live := newStreamResponseVariant(fmt.Sprintf("grpc-live-%d", seq), 0, "text/plain", "", nil)
+	st := &grpcStreamState{
+		session: session,
+		cancel:  cancel,
+		live:    live,
+		seq:     seq,
+		start:   time.Now(),
+	}
+	req.grpcStream = st
+	req.grpcSection.Set(0)
+	req.grpcStreamEnding.Set(false)
+	req.grpcStreaming.Set(true)
+	req.grpcCalling.Set(true)
+	req.sending.Set(false)
+	req.showLive.Set(true)
+	req.live.Set(live)
+	req.sendErr.Set("")
+	c := ui.Current()
+	go func() {
+		callErr := session.RecvLoop(func(chunk []byte) {
+			a.grpcStreamAppend(st, "↓ ", string(chunk))
+			c.Post(func() {})
+		})
+		header, trailer := session.Header(), session.Trailer()
+		duration := time.Since(st.start)
+		c.Post(func() { a.finishGRPCStream(req, st, callErr, header, trailer, duration) })
+	}()
+}
+
+func (a *App) grpcStreamAppend(st *grpcStreamState, prefix, text string) {
+	line := prefix + strings.TrimSpace(text) + "\n"
+	st.mu.Lock()
+	st.timeline.WriteString(line)
+	st.live.appendBody(line)
+	st.mu.Unlock()
+}
+
+func (a *App) sendGRPCStreamMessage(req *request) {
+	st := req.grpcStream
+	if st == nil || !req.grpcStreaming.Peek() || req.grpcStreamEnding.Peek() {
+		return
+	}
+	text := req.grpcMessage.Buffer.String()
+	if strings.TrimSpace(text) == "" {
+		return
+	}
+	c := ui.Current()
+	session := st.session
+	go func() {
+		sent, err := session.SendMessage(text)
+		c.Post(func() {
+			if req.grpcStream != st {
+				return
+			}
+			if err != nil {
+				a.grpcStreamAppend(st, "! ", formatGRPCError(err))
+				c.Post(func() {})
+				return
+			}
+			a.grpcStreamAppend(st, "↑ ", sent)
+			if req.grpcClearAfterSend.Get() {
+				req.grpcMessage.Buffer.Edit(editor.Edit{Start: 0, End: req.grpcMessage.Buffer.Len(), Text: ""})
+			}
+			req.sendErr.Set("")
+			c.Post(func() {})
+		})
+	}()
+}
+
+func (a *App) endGRPCStream(req *request) {
+	st := req.grpcStream
+	if st == nil || req.grpcStreamEnding.Peek() {
+		return
+	}
+	req.grpcStreamEnding.Set(true)
+	go func() { _ = st.session.CloseSend() }()
+}
+
+func (a *App) finishGRPCStream(req *request, st *grpcStreamState, callErr error, header, trailer metadata.MD, duration time.Duration) {
+	if req.grpcStream != st {
+		return
+	}
+	req.grpcStream = nil
+	req.grpcStreaming.Set(false)
+	req.grpcStreamEnding.Set(false)
+	req.grpcCalling.Set(false)
+	st.cancel()
+	st.session.Close()
+	statusCode := 0
+	statusText := "OK"
+	if callErr != nil && !errors.Is(callErr, io.EOF) {
+		if errors.Is(callErr, context.Canceled) || status.Code(callErr) == codes.Canceled {
+			req.live.Set(nil)
+			req.sendErr.Set(locales.Msg0241())
+			return
+		}
+		if errors.Is(callErr, context.DeadlineExceeded) || status.Code(callErr) == codes.DeadlineExceeded {
+			req.live.Set(nil)
+			req.sendErr.Set(formatGRPCError(callErr))
+			return
+		}
+		if s, ok := status.FromError(callErr); ok {
+			statusCode = int(s.Code())
+			statusText = fmt.Sprintf("%d %s", statusCode, s.Code().String())
+		} else {
+			req.live.Set(nil)
+			req.sendErr.Set(formatGRPCError(callErr))
+			return
+		}
+	}
+	st.mu.Lock()
+	body := st.timeline.String()
+	st.mu.Unlock()
+	variant := newResponseVariant(workspace.ResponseVariant{
+		ID:          fmt.Sprintf("grpc-live-%d", st.seq),
+		Status:      statusCode,
+		DurationMS:  int(duration / time.Millisecond),
+		Size:        len(body),
+		ContentType: "text/plain",
+		Headers:     append(grpcMetadataKVs(header, ""), grpcMetadataKVs(trailer, "Trailer: ")...),
+		Body:        body,
+	})
+	variant.statusText = statusText
+	variant.live = true
+	req.live.Set(variant)
+	req.sendErr.Set("")
+	req.showLive.Set(true)
+}
+
 func (a *App) cancelGRPC(req *request) {
+	if st := req.grpcStream; st != nil {
+		req.grpcStream = nil
+		req.grpcStreaming.Set(false)
+		req.grpcStreamEnding.Set(false)
+		req.grpcCalling.Set(false)
+		req.sending.Set(false)
+		st.cancel()
+		st.session.Close()
+		req.live.Set(nil)
+		req.sendErr.Set(locales.Msg0241())
+		req.showLive.Set(true)
+		return
+	}
 	if !req.grpcCalling.Peek() {
 		return
 	}
