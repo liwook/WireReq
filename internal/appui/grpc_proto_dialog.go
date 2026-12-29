@@ -47,7 +47,7 @@ func (a *App) applyGRPCProtoDialog() {
 
 func (a *App) grpcProtoDialog() {
 	ui.Dialog(a.grpcProtoOpen, func(_ ui.Element) {
-		ui.Column().Style(s.Width(560), s.Gap(12), s.Padding(4)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Gap(12)).Children(func() {
 			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center)).Children(func() {
 				ui.Text(locales.Msg0545).Style(envManagerTitleStyle)
 				ui.Spacer()
@@ -59,7 +59,7 @@ func (a *App) grpcProtoDialog() {
 			ui.Show(func() bool { return a.grpcProtoTab.Get() == 0 }, func() {
 				ui.Column().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
 					ui.Text(locales.Msg0526).Style(bodyModeLabelStyle)
-					ui.Row().Style(bodyToolbarStyle).Children(func() {
+					ui.Row().Style(bodyToolbarStyle, s.MinWidth(0)).Children(func() {
 						ui.TextInput(a.grpcProtoFilesDraft).Placeholder(locales.Msg0534()).Label(locales.Msg0534()).
 							Style(s.Grow(1), s.MinWidth(0))
 						ui.Button(locales.Msg0541()).Label(locales.Msg0541()).
@@ -73,7 +73,7 @@ func (a *App) grpcProtoDialog() {
 							}).Style(responseLiveButtonStyle)
 					})
 					ui.Text(locales.Msg0548).Style(bodyModeLabelStyle)
-					ui.Row().Style(bodyToolbarStyle).Children(func() {
+					ui.Row().Style(bodyToolbarStyle, s.MinWidth(0)).Children(func() {
 						ui.TextInput(a.grpcProtoDirsDraft).Placeholder(locales.Msg0535()).Label(locales.Msg0535()).
 							Style(s.Grow(1), s.MinWidth(0))
 						ui.Button(locales.Msg0549()).Label(locales.Msg0549()).
@@ -93,7 +93,7 @@ func (a *App) grpcProtoDialog() {
 			ui.Show(func() bool { return a.grpcProtoTab.Get() == 1 }, func() {
 				ui.Column().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
 					ui.Text(locales.Msg0550).Style(bodyModeLabelStyle)
-					ui.Row().Style(bodyToolbarStyle).Children(func() {
+					ui.Row().Style(bodyToolbarStyle, s.MinWidth(0)).Children(func() {
 						ui.TextInput(a.grpcProtoURLDraft).Placeholder(locales.Msg0522()).Label(locales.Msg0550()).
 							Style(s.Grow(1), s.MinWidth(0))
 						ui.Checkbox(a.grpcProtoTLSDraft, locales.Msg0523()).Style(s.NoShrink(true))
@@ -102,7 +102,7 @@ func (a *App) grpcProtoDialog() {
 						})
 					})
 					ui.Show(func() bool { return a.grpcProtoTLSDraft.Get() }, func() {
-						ui.Row().Style(bodyToolbarStyle).Children(func() {
+						ui.Row().Style(bodyToolbarStyle, s.MinWidth(0)).Children(func() {
 							ui.TextInput(a.grpcProtoCADraft).Placeholder(locales.Msg0525()).Label(locales.Msg0525()).
 								Style(s.Grow(1), s.MinWidth(0))
 							ui.Button(locales.Msg0541()).Label(locales.Msg0541()).

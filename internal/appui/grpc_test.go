@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 	"github.com/liwook/WireReq/internal/workspace"
 	"google.golang.org/grpc"
@@ -151,6 +152,18 @@ func TestGRPCProtoDialogAndCombinedMethod(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
+	var dialogBounds, okBounds ui.Rect
+	for _, info := range tt.AccessAll() {
+		if info.Role == ui.RoleDialog {
+			dialogBounds = info.Bounds
+		}
+		if info.Name == "确定" {
+			okBounds = info.Bounds
+		}
+	}
+	if dialogBounds.W > 0 && okBounds.W > 0 && okBounds.X+okBounds.W > dialogBounds.X+dialogBounds.W {
+		t.Errorf("dialog OK button overflows panel: button=%+v dialog=%+v", okBounds, dialogBounds)
+	}
 	app.grpcProtoURLDraft.Set("127.0.0.1:50051")
 	app.grpcProtoTLSDraft.Set(true)
 	tt.Frame()
