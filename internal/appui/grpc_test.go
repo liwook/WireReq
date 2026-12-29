@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 	"github.com/liwook/WireReq/internal/workspace"
@@ -280,4 +281,10 @@ type grpcHealthServer struct {
 
 func (s *grpcHealthServer) Check(_ context.Context, _ *grpc_health_v1.HealthCheckRequest) (*grpc_health_v1.HealthCheckResponse, error) {
 	return &grpc_health_v1.HealthCheckResponse{Status: grpc_health_v1.HealthCheckResponse_SERVING}, nil
+}
+
+func TestGRPCMethodBadgeHasColor(t *testing.T) {
+	if methodColor("GRPC") == s.Palette.TextMuted {
+		t.Fatal("gRPC badge falls back to muted text color")
+	}
 }

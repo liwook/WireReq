@@ -43,6 +43,8 @@ func methodColor(method string) s.Color {
 		return s.LightDark(s.Hex("#0d9488"), s.Hex("#2dd4bf"))
 	case "GQL":
 		return s.LightDark(s.Hex("#7c3aed"), s.Hex("#a78bfa"))
+	case "GRPC":
+		return s.LightDark(s.Hex("#4f46e5"), s.Hex("#818cf8"))
 	default:
 		return s.Palette.TextMuted
 	}
