@@ -543,5 +543,15 @@
   "msg0541": "Choose Files",
   "msg0542": "Choose Directory",
   "msg0543": "Enter the server address first",
-  "msg0544": "Select .proto files"
+  "msg0544": "Select .proto files",
+  "msg0545": "Add Proto",
+  "msg0546": "Import File",
+  "msg0547": "Use Server Reflection",
+  "msg0548": "Dependency Directories",
+  "msg0549": "Add Directory",
+  "msg0550": "Server URL",
+  "msg0551": "Available when server reflection is enabled.",
+  "msg0552": "Configure Proto",
+  "msg0553": "OK",
+  "msg0554": "Only file paths are saved; contents are read at runtime and never written to the workspace"
 }

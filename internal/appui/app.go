@@ -176,6 +176,15 @@ type App struct {
 	wsActive   *ui.Memo[*request]
 	grpcActive *ui.Memo[*request]
 
+	grpcProtoOpen       *ui.Signal[bool]
+	grpcProtoTab        *ui.Signal[int]
+	grpcProtoFilesDraft *ui.Signal[string]
+	grpcProtoDirsDraft  *ui.Signal[string]
+	grpcProtoURLDraft   *ui.Signal[string]
+	grpcProtoTLSDraft   *ui.Signal[bool]
+	grpcProtoSkipDraft  *ui.Signal[bool]
+	grpcProtoCADraft    *ui.Signal[string]
+
 	filteredTree    *ui.Memo[[]*treeNode]
 	filteredHistory *ui.Memo[[]*historyEntry]
 
@@ -359,6 +368,14 @@ func New(opts Options) (*App, error) {
 		noCacheHeaders:        ui.NewSignal(ws.Preferences.NoCacheHeaders),
 		onWindowClose:         ui.NewSignal(normalizeOnWindowClose(ws.Preferences.OnWindowClose)),
 		density:               ui.NewSignal(normalizeDensity(ws.Preferences.Density)),
+		grpcProtoOpen:         ui.NewSignal(false),
+		grpcProtoTab:          ui.NewSignal(0),
+		grpcProtoFilesDraft:   ui.NewSignal(""),
+		grpcProtoDirsDraft:    ui.NewSignal(""),
+		grpcProtoURLDraft:     ui.NewSignal(""),
+		grpcProtoTLSDraft:     ui.NewSignal(false),
+		grpcProtoSkipDraft:    ui.NewSignal(false),
+		grpcProtoCADraft:      ui.NewSignal(""),
 	}
 	if len(opts.AppIcon) > 0 {
 		if icon, err := ui.DecodeBitmapScaled(opts.AppIcon, 64); err == nil {
@@ -621,6 +638,7 @@ func (a *App) View() {
 	a.preferencesDialog()
 	a.settingsDialog()
 	a.shortcutsDialog()
+	a.grpcProtoDialog()
 	a.updateNoticeDialog()
 	a.updateDialog()
 }

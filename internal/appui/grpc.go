@@ -30,6 +30,12 @@ func (a *App) grpcWorkspace(req *request) {
 }
 
 func (a *App) grpcRequest(req *request) {
+	ui.Watch(req.grpcFullMethod.Get, func(value, _ string) {
+		if service, method, ok := strings.Cut(value, "/"); ok {
+			req.grpcService.Set(service)
+			req.grpcMethod.Set(method)
+		}
+	})
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background)).Children(func() {
 		ui.Row().Style(requestBarStyle).Children(func() {
 			neutralBadge(func() string { return "gRPC" })
@@ -80,30 +86,16 @@ func (a *App) grpcMessagePanel(req *request) ui.Element {
 }
 
 func (a *App) grpcProtoPanel(req *request) ui.Element {
-	services := func() []string {
-		seen := map[string]bool{}
+	fullMethods := func() []string {
 		var out []string
 		for _, m := range req.grpcMethods.Peek() {
-			if !seen[m.Service] {
-				seen[m.Service] = true
-				out = append(out, m.Service)
-			}
-		}
-		sort.Strings(out)
-		return out
-	}
-	methods := func() []string {
-		var out []string
-		for _, m := range req.grpcMethods.Peek() {
-			if m.Service == req.grpcService.Peek() {
-				out = append(out, m.Name)
-			}
+			out = append(out, m.FullName)
 		}
 		return out
 	}
-	methodLabel := func(value string) string {
+	fullMethodLabel := func(value string) string {
 		for _, m := range req.grpcMethods.Peek() {
-			if m.Service == req.grpcService.Peek() && m.Name == value {
+			if m.FullName == value {
 				if m.IsStreaming {
 					return value + " (Stream)"
 				}
@@ -131,85 +123,36 @@ func (a *App) grpcProtoPanel(req *request) ui.Element {
 		return locales.Msg0538()
 	}
 	return ui.Column().Style(panelFillStyle).Children(func() {
-		// Row 1: source, reload, service, method and a compact status hint.
 		ui.Row().Style(bodyToolbarStyle).Children(func() {
 			ui.Text(locales.Msg0526).Style(bodyModeLabelStyle)
-			ui.SelectNamed(req.grpcProtoSrc, []string{protoReflection, protoFiles}, func(v string) string {
-				if v == protoFiles {
-					return locales.Msg0528()
+			ui.Text(func() string {
+				if req.grpcProtoSrc.Get() == protoFiles {
+					return locales.Msg0546()
 				}
-				return locales.Msg0527()
-			}).Label(locales.Msg0526()).Style(s.Width(150)).
-				OnChange(func() { a.loadGRPCMethods(req) })
+				return locales.Msg0547()
+			}).Style(bodyModeLabelStyle)
+			ui.Text(func() string {
+				if req.grpcProtoSrc.Get() == protoFiles {
+					return strings.Join(splitCSV(req.grpcProtoFiles.Get()), ", ")
+				}
+				return req.grpcAddress.Get()
+			}).Style(responseMetaStyle, s.Grow(1), s.MinWidth(0)).Selectable()
+			ui.Button(locales.Msg0552()).Label(locales.Msg0552()).
+				Tooltip(locales.Msg0552()).
+				OnClick(func() { a.openGRPCProtoDialog(req) }).Style(responseLiveButtonStyle)
+		})
+		ui.Row().Style(bodyToolbarStyle).Children(func() {
+			ui.Text(locales.Msg0531).Style(bodyModeLabelStyle)
+			ui.SelectNamed(req.grpcFullMethod, fullMethods, fullMethodLabel).
+				Label(locales.Msg0531()).Style(s.Width(420), s.MinWidth(0), s.MaxWidth(s.Fill))
 			ui.Button(locales.Msg0529()).Label(locales.Msg0529()).
 				Tooltip(locales.Msg0529()).
 				OnClick(func() { a.loadGRPCMethods(req) }).Style(responseLiveButtonStyle)
-			ui.Spacer()
-			ui.Text(locales.Msg0530).Style(bodyModeLabelStyle)
-			ui.SelectNamed(req.grpcService, services, func(v string) string { return v }).
-				Label(locales.Msg0530()).Style(s.Width(220), s.MinWidth(0))
-			ui.Text(locales.Msg0531).Style(bodyModeLabelStyle)
-			ui.SelectNamed(req.grpcMethod, methods, methodLabel).
-				Label(locales.Msg0531()).Style(s.Width(200), s.MinWidth(0))
 			ui.Text(statusHint).Style(responseMetaStyle)
 		})
-
-		// Row 2: local proto paths, shown only for local files.
-		ui.Show(func() bool { return req.grpcProtoSrc.Get() == protoFiles }, func() {
-			ui.Row().Style(bodyToolbarStyle).Children(func() {
-				ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(6)).Children(func() {
-					ui.TextInput(req.grpcProtoFiles).Placeholder(locales.Msg0534()).Label(locales.Msg0534()).
-						Style(s.Grow(1), s.MinWidth(0))
-					ui.Button(locales.Msg0541()).Label(locales.Msg0541()).
-						Tooltip(locales.Msg0541()).
-						OnClick(func() {
-							a.pickGRPCPaths(req.grpcProtoFiles, mygo.OpenDialogOptions{
-								Title:    locales.Msg0541(),
-								Filters:  []mygo.FileFilter{{Name: "Protobuf", Extensions: []string{"proto"}}},
-								Multiple: true,
-							})
-							a.loadGRPCMethods(req)
-						}).Style(responseLiveButtonStyle)
-				})
-				ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(6)).Children(func() {
-					ui.TextInput(req.grpcImportPaths).Placeholder(locales.Msg0535()).Label(locales.Msg0535()).
-						Style(s.Grow(1), s.MinWidth(0))
-					ui.Button(locales.Msg0542()).Label(locales.Msg0542()).
-						Tooltip(locales.Msg0542()).
-						OnClick(func() {
-							a.pickGRPCPaths(req.grpcImportPaths, mygo.OpenDialogOptions{
-								Title:     locales.Msg0542(),
-								Directory: true,
-								Multiple:  true,
-							})
-							a.loadGRPCMethods(req)
-						}).Style(responseLiveButtonStyle)
-				})
-			})
-		})
-
-		// Row 3: TLS options, shown only when TLS is enabled.
-		ui.Show(func() bool { return req.grpcTLS.Get() }, func() {
-			ui.Row().Style(bodyToolbarStyle).Children(func() {
-				ui.Checkbox(req.grpcSkipTLS, locales.Msg0524()).Style(s.NoShrink(true))
-				ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(6)).Children(func() {
-					ui.TextInput(req.grpcCACert).Placeholder(locales.Msg0525()).Label(locales.Msg0525()).
-						Style(s.Grow(1), s.MinWidth(0))
-					ui.Button(locales.Msg0541()).Label(locales.Msg0541()).
-						Tooltip(locales.Msg0541()).
-						OnClick(func() {
-							a.pickGRPCPaths(req.grpcCACert, mygo.OpenDialogOptions{
-								Title:   locales.Msg0541(),
-								Filters: []mygo.FileFilter{{Name: "CA Certificate", Extensions: []string{"pem", "crt", "cer"}}},
-							})
-						}).Style(responseLiveButtonStyle)
-				})
-			})
-		})
-
 		ui.Show(func() bool {
 			for _, m := range req.grpcMethods.Get() {
-				if m.Service == req.grpcService.Get() && m.Name == req.grpcMethod.Get() {
+				if m.FullName == req.grpcFullMethod.Get() {
 					return m.IsStreaming
 				}
 			}
@@ -304,9 +247,11 @@ func (a *App) loadGRPCMethods(req *request) {
 				if len(methods) > 0 {
 					req.grpcService.Set(methods[0].Service)
 					req.grpcMethod.Set(methods[0].Name)
+					req.grpcFullMethod.Set(methods[0].FullName)
 				} else {
 					req.grpcService.Set("")
 					req.grpcMethod.Set("")
+					req.grpcFullMethod.Set("")
 					req.grpcLoadErr.Set(locales.Msg0538())
 				}
 			}

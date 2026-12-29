@@ -131,6 +131,45 @@ service Pinger { rpc Ping(PingRequest) returns (PingResponse); }
 	}
 }
 
+func TestGRPCProtoDialogAndCombinedMethod(t *testing.T) {
+	app, tt := newEmptyTestApp(t)
+	app.newRequest(modeGRPC)
+	req := app.grpcActive.Peek()
+	tt.Frame()
+	if err := tt.Click("Proto 来源"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click("配置 Proto"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !app.grpcProtoOpen.Peek() {
+		t.Fatal("proto dialog did not open")
+	}
+	if err := tt.Click("使用服务器反射"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	app.grpcProtoURLDraft.Set("127.0.0.1:50051")
+	app.grpcProtoTLSDraft.Set(true)
+	tt.Frame()
+	if err := tt.Click("确定"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if app.grpcProtoOpen.Peek() {
+		t.Fatal("proto dialog did not close")
+	}
+	if req.grpcProtoSrc.Get() != protoReflection || req.grpcAddress.Get() != "127.0.0.1:50051" || !req.grpcTLS.Get() {
+		t.Fatalf("applied proto = %q %q tls=%v", req.grpcProtoSrc.Get(), req.grpcAddress.Get(), req.grpcTLS.Get())
+	}
+	req.grpcFullMethod.Set("demo.DemoService/UnaryEcho")
+	if req.grpcService.Peek() != "demo.DemoService" || req.grpcMethod.Peek() != "UnaryEcho" {
+		t.Errorf("split method = %q / %q", req.grpcService.Peek(), req.grpcMethod.Peek())
+	}
+}
+
 func TestGRPCPathPickerStoresPathsOnly(t *testing.T) {
 	app, _ := newEmptyTestApp(t)
 	app.openFile = func(opts mygo.OpenDialogOptions) ([]string, error) {

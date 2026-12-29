@@ -6823,3 +6823,123 @@ func Msg0544() string {
 func (msgs Messages) Msg0544() string {
 	return Catalog.Format(msgs.locale, "msg0544", nil)
 }
+
+// Msg0545 says "添加 Proto"
+// in the language the app shows.
+func Msg0545() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0545() })
+}
+
+// Msg0545 says "添加 Proto"
+// in the language of msgs.
+func (msgs Messages) Msg0545() string {
+	return Catalog.Format(msgs.locale, "msg0545", nil)
+}
+
+// Msg0546 says "导入文件"
+// in the language the app shows.
+func Msg0546() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0546() })
+}
+
+// Msg0546 says "导入文件"
+// in the language of msgs.
+func (msgs Messages) Msg0546() string {
+	return Catalog.Format(msgs.locale, "msg0546", nil)
+}
+
+// Msg0547 says "使用服务器反射"
+// in the language the app shows.
+func Msg0547() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0547() })
+}
+
+// Msg0547 says "使用服务器反射"
+// in the language of msgs.
+func (msgs Messages) Msg0547() string {
+	return Catalog.Format(msgs.locale, "msg0547", nil)
+}
+
+// Msg0548 says "依赖关系目录"
+// in the language the app shows.
+func Msg0548() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0548() })
+}
+
+// Msg0548 says "依赖关系目录"
+// in the language of msgs.
+func (msgs Messages) Msg0548() string {
+	return Catalog.Format(msgs.locale, "msg0548", nil)
+}
+
+// Msg0549 says "添加目录"
+// in the language the app shows.
+func Msg0549() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0549() })
+}
+
+// Msg0549 says "添加目录"
+// in the language of msgs.
+func (msgs Messages) Msg0549() string {
+	return Catalog.Format(msgs.locale, "msg0549", nil)
+}
+
+// Msg0550 says "服务器 URL"
+// in the language the app shows.
+func Msg0550() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0550() })
+}
+
+// Msg0550 says "服务器 URL"
+// in the language of msgs.
+func (msgs Messages) Msg0550() string {
+	return Catalog.Format(msgs.locale, "msg0550", nil)
+}
+
+// Msg0551 says "如果服务器启用了反射，则此功能可用。"
+// in the language the app shows.
+func Msg0551() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0551() })
+}
+
+// Msg0551 says "如果服务器启用了反射，则此功能可用。"
+// in the language of msgs.
+func (msgs Messages) Msg0551() string {
+	return Catalog.Format(msgs.locale, "msg0551", nil)
+}
+
+// Msg0552 says "配置 Proto"
+// in the language the app shows.
+func Msg0552() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0552() })
+}
+
+// Msg0552 says "配置 Proto"
+// in the language of msgs.
+func (msgs Messages) Msg0552() string {
+	return Catalog.Format(msgs.locale, "msg0552", nil)
+}
+
+// Msg0553 says "确定"
+// in the language the app shows.
+func Msg0553() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0553() })
+}
+
+// Msg0553 says "确定"
+// in the language of msgs.
+func (msgs Messages) Msg0553() string {
+	return Catalog.Format(msgs.locale, "msg0553", nil)
+}
+
+// Msg0554 says "仅保存文件路径，运行时读取，不写入工作区"
+// in the language the app shows.
+func Msg0554() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0554() })
+}
+
+// Msg0554 says "仅保存文件路径，运行时读取，不写入工作区"
+// in the language of msgs.
+func (msgs Messages) Msg0554() string {
+	return Catalog.Format(msgs.locale, "msg0554", nil)
+}

@@ -560,6 +560,7 @@ type request struct {
 	grpcImportPaths *ui.Signal[string]
 	grpcService     *ui.Signal[string]
 	grpcMethod      *ui.Signal[string]
+	grpcFullMethod  *ui.Signal[string]
 	grpcMessage     *editor.State
 	grpcMetadata    *kvList
 	grpcMethods     *ui.Signal[[]grpcengine.Method]
@@ -624,6 +625,10 @@ func requestFromModel(m workspace.Request) *request {
 	}
 	grpcMsgBuf := editor.NewBuffer(grpcModel.MessageJSON)
 	grpcMsgBuf.SetLanguage(editor.LanguageNamed("JSON"))
+	fullMethod := ""
+	if grpcModel.Service != "" && grpcModel.Method != "" {
+		fullMethod = grpcModel.Service + "/" + grpcModel.Method
+	}
 	req := &request{
 		id:              m.ID,
 		kind:            kind,
@@ -678,6 +683,7 @@ func requestFromModel(m workspace.Request) *request {
 		grpcImportPaths: ui.NewSignal(strings.Join(grpcModel.ProtoImportPaths, ", ")),
 		grpcService:     ui.NewSignal(grpcModel.Service),
 		grpcMethod:      ui.NewSignal(grpcModel.Method),
+		grpcFullMethod:  ui.NewSignal(fullMethod),
 		grpcMessage:     &editor.State{Buffer: grpcMsgBuf, Font: editor.Font{Size: editorFontSize()}, SoftWrap: true, Label: locales.Msg0532(), Placeholder: "{}"},
 		grpcMetadata:    newKVList(m.ID+"-grpc-md", grpcModel.Metadata),
 		grpcMethods:     ui.NewSignalFunc([]grpcengine.Method{}, nil),
