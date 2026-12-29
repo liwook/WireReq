@@ -254,8 +254,17 @@ func TestGRPCSecurityDropdownCompact(t *testing.T) {
 	if !ok {
 		t.Fatal("security select not found")
 	}
-	if info.Bounds.W < 70 || info.Bounds.H < 27 || info.Bounds.W > 120 {
-		t.Errorf("security select bounds = %+v, unexpected", info.Bounds)
+	if info.Bounds.W < 35 || info.Bounds.W > 80 || info.Bounds.H < 28 {
+		t.Errorf("security menu button bounds = %+v, expected compact label+chevron", info.Bounds)
+	}
+	if err := tt.Click("使用 TLS"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	for _, label := range []string{"gRPC", "gRPC TLS"} {
+		if mi, found := tt.AccessByRole(ui.RoleMenuItem, label); !found || mi.Bounds.H > 32 {
+			t.Errorf("menu item %q missing or too tall: %+v found=%v", label, mi, found)
+		}
 	}
 }
 
@@ -792,10 +801,3 @@ func TestGRPCStreamSessionCancel(t *testing.T) {
 		t.Errorf("cancel error = %q", got)
 	}
 }
-
-
-
-
-
-
-

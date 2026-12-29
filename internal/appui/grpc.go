@@ -81,20 +81,19 @@ func grpcSecuritySelector(value *ui.Signal[string]) ui.Element {
 }
 
 func grpcSecurityMenuButton(value *ui.Signal[string], icon *ui.SVG, label string, color s.Attr) {
-	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Padding(0, 6), s.Gap(2), color).Children(func() {
-		ui.Icon(icon).Style(s.Width(13), s.Height(13), s.NoShrink(true))
+	ui.Row().Style(s.Height(30), s.Align(s.Center), s.Padding(0, 8), s.Gap(4), color).Children(func() {
+		ui.Icon(icon).Style(s.Width(14), s.Height(14), s.NoShrink(true))
 		ui.PopoverMenuButton(label, func(m *ui.Menu) {
-			m.MaxWidth(136)
-			m.ItemStyle(s.Height(28), s.Padding(3, 8))
-			m.Item("gRPC").Icon(grpcLockOpenMenuIcon).Checked(value.Get() == grpcPlain).
+			m.Item("gRPC").Icon(grpcLockOpenMenuIcon).
 				OnClick(func() { value.Set(grpcPlain) })
-			m.Item("gRPC TLS").Icon(grpcLockClosedMenuIcon).Checked(value.Get() == grpcTLSMode).
+			m.Item("gRPC TLS").Icon(grpcLockClosedMenuIcon).
 				OnClick(func() { value.Set(grpcTLSMode) })
 		}, ui.PopoverMenuButtonOptions{
-			Item: s.Height(28),
-		}).Label(locales.Msg0523()).Style(s.Grow(1), s.MinWidth(0), s.Height(30),
-			s.Padding(0, 0), s.Background(s.Transparent), s.BorderWidth(0),
-			s.Hover(s.Background(accentStrong)), s.Hover(s.TextColor(s.Palette.AccentText)))
+			Panel: s.Of(s.MinWidth(0), s.Padding(4)),
+			Item: s.Of(s.Height(28), s.Padding(2, 8),
+				s.Hover(s.Background(s.Palette.SurfaceHover)), s.Hover(s.TextColor(s.Palette.Text))),
+		}).Label(locales.Msg0523()).Style(s.MinWidth(0), s.Height(30),
+			s.Justify(s.Start), s.Gap(3), s.Padding(0, 0), s.Background(s.Transparent), s.BorderWidth(0))
 	})
 }
 

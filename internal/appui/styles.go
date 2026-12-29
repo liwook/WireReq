@@ -172,7 +172,7 @@ var (
 		s.Radius(radiusSm), s.FontWeight(s.Semibold), fontSize(fontSizeSmall),
 	)
 	grpcSecurityStyle = s.Of(
-		s.Width(112), s.MinWidth(112), s.MaxWidth(s.Fill), s.Height(32), s.NoShrink(true),
+		s.Height(32), s.NoShrink(true),
 		s.Radius(radiusSm), s.FontWeight(s.Semibold), fontSize(fontSizeSmall),
 		s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
 	)
