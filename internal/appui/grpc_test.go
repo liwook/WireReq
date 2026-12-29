@@ -362,6 +362,72 @@ func TestFormatGRPCErrorConnectionHint(t *testing.T) {
 	}
 }
 
+func TestGRPCProtoInfoChipsFitContent(t *testing.T) {
+	dir := t.TempDir()
+	protoPath := filepath.Join(dir, "echo.proto")
+	if err := os.WriteFile(protoPath, []byte(grpcEchoProto), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	app, tt := newEmptyTestApp(t)
+	app.newRequest(modeGRPC)
+	tt.Frame()
+	if err := tt.Click("Proto 来源"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click("配置 Proto"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click("导入文件"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	app.grpcProtoFilesDraft.Set(protoPath)
+	tt.Frame()
+	if err := tt.Click("确定"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	waitForUI(t, tt, "load proto methods", func() bool {
+		req := app.grpcActive.Peek()
+		return !req.grpcLoading.Peek() && len(req.grpcMethods.Peek()) > 0
+	})
+	findBounds := func(name string) (ui.Rect, bool) {
+		for _, info := range tt.AccessAll() {
+			if info.Name == name {
+				return info.Bounds, true
+			}
+		}
+		return ui.Rect{}, false
+	}
+	if b, ok := findBounds("demo"); !ok || b.W > 120 {
+		t.Errorf("package chip bounds = %+v, found = %v; want compact width", b, ok)
+	}
+
+	if err := tt.Click("Proto 来源"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click("配置 Proto"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click("使用服务器反射"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	app.grpcProtoURLDraft.Set("localhost:50051")
+	tt.Frame()
+	if err := tt.Click("确定"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if b, ok := findBounds("localhost:50051"); !ok || b.W > 200 {
+		t.Errorf("server URL chip bounds = %+v, found = %v; want compact width", b, ok)
+	}
+}
+
 func TestGRPCServerStreamInvokeViaLocalServer(t *testing.T) {
 	dir := t.TempDir()
 	protoPath := filepath.Join(dir, "echo.proto")

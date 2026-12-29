@@ -168,7 +168,7 @@ func (a *App) grpcProtoPanel(req *request) ui.Element {
 				ui.Text(locales.Msg0555).Style(s.FontWeight(s.Semibold))
 				ui.Row().Style(bodyToolbarStyle).Children(func() {
 					ui.Text(locales.Msg0556).Style(bodyModeLabelStyle)
-					ui.Text(packageName).Style(grpcInfoChipStyle)
+					ui.Text(packageName).Style(grpcInfoChipStyle).Selectable()
 				})
 			})
 		})
@@ -205,7 +205,7 @@ func (a *App) grpcProtoPanel(req *request) ui.Element {
 							return addr
 						}
 						return req.grpcAddress.Get()
-					}).Style(grpcInfoChipStyle, s.Grow(1), s.MinWidth(0)).Selectable()
+					}).Style(grpcInfoChipStyle, s.MinWidth(0), s.MaxWidth(s.Fill)).Selectable()
 				})
 			})
 		})
