@@ -172,8 +172,9 @@ var (
 		s.Radius(radiusSm), s.FontWeight(s.Semibold), fontSize(fontSizeSmall),
 	)
 	grpcSecurityStyle = s.Of(
-		s.Width(88), s.MinWidth(88), s.MaxWidth(s.Fill), s.NoShrink(true),
+		s.Width(112), s.MinWidth(112), s.MaxWidth(s.Fill), s.Height(32), s.NoShrink(true),
 		s.Radius(radiusSm), s.FontWeight(s.Semibold), fontSize(fontSizeSmall),
+		s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
 	)
 	requestURLStyle                 = s.Of(s.Grow(1), s.MinWidth(0))
 	requestSendStyle                = s.Of(s.Height(32), s.Padding(6, 16), s.NoShrink(true))

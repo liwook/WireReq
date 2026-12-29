@@ -250,12 +250,12 @@ func TestGRPCSecurityDropdownCompact(t *testing.T) {
 	app, tt := newEmptyTestApp(t)
 	app.newRequest(modeGRPC)
 	tt.Frame()
-	info, ok := tt.AccessByRole(ui.RolePopUpButton, "使用 TLS")
+	info, ok := tt.AccessByRole(ui.RoleMenuButton, "使用 TLS")
 	if !ok {
 		t.Fatal("security select not found")
 	}
-	if info.Bounds.W > 100 {
-		t.Errorf("security select width = %v, want <= 100", info.Bounds.W)
+	if info.Bounds.W < 70 || info.Bounds.H < 27 || info.Bounds.W > 120 {
+		t.Errorf("security select bounds = %+v, unexpected", info.Bounds)
 	}
 }
 
@@ -792,5 +792,10 @@ func TestGRPCStreamSessionCancel(t *testing.T) {
 		t.Errorf("cancel error = %q", got)
 	}
 }
+
+
+
+
+
 
 

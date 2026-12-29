@@ -44,11 +44,58 @@ func securityMode(tls bool) string {
 	return grpcPlain
 }
 
-func securityLabel(value string) string {
-	if value == grpcTLSMode {
-		return "gRPC TLS"
+const (
+	grpcLockOpenSVG   = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/></svg>`
+	grpcLockClosedSVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`
+)
+
+var (
+	grpcLockOpenIcon       = ui.MustParseSVG([]byte(grpcLockOpenSVG))
+	grpcLockClosedIcon     = ui.MustParseSVG([]byte(grpcLockClosedSVG))
+	grpcLockOpenMenuIcon   = mustOwnColorMenuIcon(grpcLockOpenSVG)
+	grpcLockClosedMenuIcon = mustOwnColorMenuIcon(grpcLockClosedSVG)
+)
+
+func mustOwnColorMenuIcon(doc string) *mygo.MenuIcon {
+	icon, err := mygo.NewMenuIconSVG(ui.MustParseSVG([]byte(doc)), false)
+	if err != nil {
+		panic(err)
 	}
-	return "gRPC"
+	return icon
+}
+
+func grpcTLSColor() s.Color {
+	return s.LightDark(s.Hex("#16a34a"), s.Hex("#4ade80"))
+}
+
+func grpcSecuritySelector(value *ui.Signal[string]) ui.Element {
+	return ui.Box().Style(grpcSecurityStyle).Children(func() {
+		ui.Show(func() bool { return value.Get() == grpcTLSMode },
+			func() {
+				grpcSecurityMenuButton(value, grpcLockClosedIcon, "gRPCs", s.TextColor(grpcTLSColor()))
+			},
+			func() {
+				grpcSecurityMenuButton(value, grpcLockOpenIcon, "gRPC", s.Attr{})
+			})
+	})
+}
+
+func grpcSecurityMenuButton(value *ui.Signal[string], icon *ui.SVG, label string, color s.Attr) {
+	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Padding(0, 6), s.Gap(2), color).Children(func() {
+		ui.Icon(icon).Style(s.Width(13), s.Height(13), s.NoShrink(true))
+		ui.PopoverMenuButton(label, func(m *ui.Menu) {
+			m.MaxWidth(136)
+			m.ItemStyle(s.Height(28), s.Padding(3, 8))
+			m.Item("gRPC").Icon(grpcLockOpenMenuIcon).Checked(value.Get() == grpcPlain).
+				OnClick(func() { value.Set(grpcPlain) })
+			m.Item("gRPC TLS").Icon(grpcLockClosedMenuIcon).Checked(value.Get() == grpcTLSMode).
+				OnClick(func() { value.Set(grpcTLSMode) })
+		}, ui.PopoverMenuButtonOptions{
+			Item: s.Height(28),
+		}).Label(locales.Msg0523()).Style(s.Grow(1), s.MinWidth(0), s.Height(30),
+			s.Padding(0, 0), s.Background(s.Transparent), s.BorderWidth(0),
+			s.Hover(s.Background(accentStrong)), s.Hover(s.TextColor(s.Palette.AccentText)))
+	})
 }
 
 func (a *App) grpcWorkspace(req *request) {
@@ -78,8 +125,7 @@ func (a *App) grpcRequest(req *request) {
 	})
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background)).Children(func() {
 		ui.Row().Style(requestBarStyle).Children(func() {
-			ui.SelectNamed(req.grpcSecurity, []string{grpcPlain, grpcTLSMode}, securityLabel).
-				Label(locales.Msg0523()).Style(grpcSecurityStyle)
+			grpcSecuritySelector(req.grpcSecurity)
 			ui.TextInput(req.grpcAddress).Placeholder(locales.Msg0522()).Label(locales.Msg0522()).
 				Style(requestURLStyle)
 			ui.Show(func() bool { return !req.grpcCalling.Get() },
