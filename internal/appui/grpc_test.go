@@ -362,6 +362,75 @@ func TestFormatGRPCErrorConnectionHint(t *testing.T) {
 	}
 }
 
+func TestGRPCStreamTypeHintAndClientInputHint(t *testing.T) {
+	dir := t.TempDir()
+	protoPath := filepath.Join(dir, "stream.proto")
+	content := `syntax = "proto3";
+package demo;
+message Req { string message = 1; }
+message Resp { string message = 1; }
+service Stream {
+  rpc Unary(Req) returns (Resp);
+  rpc Collect(stream Req) returns (Resp);
+  rpc Chat(stream Req) returns (stream Resp);
+}
+`
+	if err := os.WriteFile(protoPath, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	app, tt := newEmptyTestApp(t)
+	app.newRequest(modeGRPC)
+	req := app.grpcActive.Peek()
+	tt.Frame()
+	if err := tt.Click("Proto 来源"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click("配置 Proto"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click("导入文件"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	app.grpcProtoFilesDraft.Set(protoPath)
+	tt.Frame()
+	if err := tt.Click("确定"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	waitForUI(t, tt, "load stream methods", func() bool {
+		return !req.grpcLoading.Peek() && len(req.grpcMethods.Peek()) > 0
+	})
+	hasText := func(want string) bool {
+		for _, info := range tt.AccessAll() {
+			if info.Name == want {
+				return true
+			}
+		}
+		return false
+	}
+	cases := []struct {
+		method, streamLabel, hint string
+		wantHint                  bool
+	}{
+		{"demo.Stream/Collect", locales.Msg0564(), locales.Msg0539(), true},
+		{"demo.Stream/Chat", locales.Msg0565(), locales.Msg0539(), true},
+		{"demo.Stream/Unary", locales.Msg0562(), locales.Msg0539(), false},
+	}
+	for _, tc := range cases {
+		req.grpcFullMethod.Set(tc.method)
+		tt.Frame()
+		if !hasText(tc.streamLabel) {
+			t.Errorf("%s: stream type %q not shown", tc.method, tc.streamLabel)
+		}
+		if got := hasText(tc.hint); got != tc.wantHint {
+			t.Errorf("%s: input hint shown = %v, want %v", tc.method, got, tc.wantHint)
+		}
+	}
+}
+
 func TestGRPCProtoInfoChipsFitContent(t *testing.T) {
 	dir := t.TempDir()
 	protoPath := filepath.Join(dir, "echo.proto")
@@ -491,18 +560,19 @@ func TestGRPCServerStreamInvokeViaLocalServer(t *testing.T) {
 	if len(methods) < 2 {
 		t.Fatalf("methods = %+v", methods)
 	}
-	if got := grpcMethodLabel(methods, "demo.Echo/ServerStream"); got != "demo.Echo/ServerStream (Server Stream)" {
-		t.Errorf("stream label = %q", got)
-	}
-	if got := grpcMethodLabel(methods, "demo.Echo/Unary"); got != "demo.Echo/Unary (Unary)" {
-		t.Errorf("unary label = %q", got)
+	if got := selectedGRPCMethod(req); got == nil || got.Stream != grpcengine.StreamServer {
+		t.Errorf("selected method = %+v, want ServerStream", got)
 	}
 	var uiText []string
 	for _, info := range tt.AccessAll() {
 		uiText = append(uiText, info.Name)
 	}
-	if strings.Contains(strings.Join(uiText, "|"), "仅支持一元") {
-		t.Errorf("obsolete unary-only warning still shown")
+	joined := strings.Join(uiText, "|")
+	if !strings.Contains(joined, grpcStreamLabel(grpcengine.StreamServer)) {
+		t.Errorf("stream type hint missing from UI: %s", joined)
+	}
+	if strings.Contains(joined, "(Server Stream)") || strings.Contains(joined, "仅支持一元") {
+		t.Errorf("obsolete label or warning still shown: %s", joined)
 	}
 	req.grpcFullMethod.Set("demo.Echo/ServerStream")
 	req.grpcMessage.Buffer.Edit(editor.Edit{Start: 0, End: req.grpcMessage.Buffer.Len(), Text: `{"message":"hi"}`})

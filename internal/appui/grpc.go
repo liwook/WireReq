@@ -113,13 +113,28 @@ func (a *App) grpcMessagePanel(req *request) ui.Element {
 	})
 }
 
-func grpcMethodLabel(methods []grpcengine.Method, value string) string {
-	for _, m := range methods {
-		if m.FullName == value {
-			return value + " (" + m.Stream.String() + ")"
+func selectedGRPCMethod(req *request) *grpcengine.Method {
+	value := req.grpcFullMethod.Get()
+	methods := req.grpcMethods.Get()
+	for i := range methods {
+		if methods[i].FullName == value {
+			return &methods[i]
 		}
 	}
-	return value
+	return nil
+}
+
+func grpcStreamLabel(stream grpcengine.StreamType) string {
+	switch stream {
+	case grpcengine.StreamServer:
+		return locales.Msg0563()
+	case grpcengine.StreamClient:
+		return locales.Msg0564()
+	case grpcengine.StreamBidi:
+		return locales.Msg0565()
+	default:
+		return locales.Msg0562()
+	}
 }
 
 func (a *App) grpcProtoPanel(req *request) ui.Element {
@@ -129,9 +144,6 @@ func (a *App) grpcProtoPanel(req *request) ui.Element {
 			out = append(out, m.FullName)
 		}
 		return out
-	}
-	fullMethodLabel := func(value string) string {
-		return grpcMethodLabel(req.grpcMethods.Peek(), value)
 	}
 	packageName := func() string {
 		methods := req.grpcMethods.Get()
@@ -211,19 +223,25 @@ func (a *App) grpcProtoPanel(req *request) ui.Element {
 		})
 		ui.Row().Style(bodyToolbarStyle).Children(func() {
 			ui.Text(locales.Msg0531).Style(bodyModeLabelStyle)
-			ui.SelectNamed(req.grpcFullMethod, fullMethods, fullMethodLabel).
+			ui.SelectNamed(req.grpcFullMethod, fullMethods, func(value string) string { return value }).
 				Label(locales.Msg0531()).Style(s.Grow(1), s.MinWidth(0), s.MaxWidth(560))
 			ui.Text(statusHint).Style(responseMetaStyle)
 		})
-		ui.Show(func() bool {
-			for _, m := range req.grpcMethods.Get() {
-				if m.FullName == req.grpcFullMethod.Get() {
-					return m.Stream == grpcengine.StreamClient || m.Stream == grpcengine.StreamBidi
-				}
-			}
-			return false
-		}, func() {
-			ui.Text(locales.Msg0539()).Style(responseMetaStyle)
+		ui.Show(func() bool { return selectedGRPCMethod(req) != nil }, func() {
+			ui.Row().Style(bodyToolbarStyle).Children(func() {
+				ui.Text(func() string {
+					if m := selectedGRPCMethod(req); m != nil {
+						return grpcStreamLabel(m.Stream)
+					}
+					return ""
+				}).Style(grpcInfoChipStyle)
+				ui.Show(func() bool {
+					m := selectedGRPCMethod(req)
+					return m != nil && (m.Stream == grpcengine.StreamClient || m.Stream == grpcengine.StreamBidi)
+				}, func() {
+					ui.Text(locales.Msg0539()).Style(responseMetaStyle)
+				})
+			})
 		})
 	})
 }

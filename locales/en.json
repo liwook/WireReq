@@ -560,5 +560,9 @@
   "msg0558": "Type",
   "msg0559": "Path",
   "msg0560": "Leave empty to use the invoke address",
-  "msg0561": "Cannot connect to the gRPC server; check that it is running and the address/port and TLS settings are correct (try 127.0.0.1 instead of localhost)"
+  "msg0561": "Cannot connect to the gRPC server; check that it is running and the address/port and TLS settings are correct (try 127.0.0.1 instead of localhost)",
+  "msg0562": "Unary",
+  "msg0563": "Server Stream",
+  "msg0564": "Client Stream",
+  "msg0565": "Bidi Stream"
 }

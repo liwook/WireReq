@@ -7027,3 +7027,51 @@ func Msg0561() string {
 func (msgs Messages) Msg0561() string {
 	return Catalog.Format(msgs.locale, "msg0561", nil)
 }
+
+// Msg0562 says "一元"
+// in the language the app shows.
+func Msg0562() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0562() })
+}
+
+// Msg0562 says "一元"
+// in the language of msgs.
+func (msgs Messages) Msg0562() string {
+	return Catalog.Format(msgs.locale, "msg0562", nil)
+}
+
+// Msg0563 says "服务器流"
+// in the language the app shows.
+func Msg0563() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0563() })
+}
+
+// Msg0563 says "服务器流"
+// in the language of msgs.
+func (msgs Messages) Msg0563() string {
+	return Catalog.Format(msgs.locale, "msg0563", nil)
+}
+
+// Msg0564 says "客户端流"
+// in the language the app shows.
+func Msg0564() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0564() })
+}
+
+// Msg0564 says "客户端流"
+// in the language of msgs.
+func (msgs Messages) Msg0564() string {
+	return Catalog.Format(msgs.locale, "msg0564", nil)
+}
+
+// Msg0565 says "双向流"
+// in the language the app shows.
+func Msg0565() string {
+	return i18n.Say(func(l string) string { return In(l).Msg0565() })
+}
+
+// Msg0565 says "双向流"
+// in the language of msgs.
+func (msgs Messages) Msg0565() string {
+	return Catalog.Format(msgs.locale, "msg0565", nil)
+}
