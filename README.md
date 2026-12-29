@@ -46,7 +46,7 @@ The OpenAPI import dialog:
 
 - **HTTP:** common methods, path and query parameters, headers, JSON/text/form/multipart/binary bodies, Bearer/Basic/API-key authentication, cancellation, redirects, cookies, raw streaming for chunked/SSE responses, and response inspection.
 - **GraphQL:** a dedicated new-request entry or the GraphQL body mode on an existing HTTP request, with separate Query, Variables (JSON), and Operation Name editors; reuses HTTP auth, environment interpolation, response inspection, history, and CLI `send`; supports Postman Collection `graphql` body import/export as well as cURL and OpenAPI export.
-- **gRPC:** a dedicated gRPC workspace with descriptors from server reflection (v1 / v1alpha fallback) or local `.proto` files, method discovery, unary calls, JSON request messages, Metadata, TLS / skip verification / CA cert, and status codes with Header/Trailer display; environment interpolation and CLI `send` are supported, with CLI flags `--proto`, `--proto-path`, `--reflection`, and `--plaintext`.
+- **gRPC:** a dedicated gRPC workspace with descriptors from server reflection (v1 / v1alpha fallback) or local `.proto` files, method discovery, unary and streaming calls (server, client, and bidirectional streaming), JSON request messages (JSON arrays or multiple JSON objects for client streaming), Metadata, TLS / skip verification / CA cert, and live streaming responses with status codes and Header/Trailer display; environment interpolation and CLI `send` are supported, with CLI flags `--proto`, `--proto-path`, `--reflection`, and `--plaintext`.
 - **Responses:** status line, headers, syntax-highlighted text bodies, raw streaming display, saved response variants, response-body copy and file save, a 10 MiB response limit with truncation notice, and a hexadecimal preview for binary responses.
 - **Response previews:** JSON formatting toggle, automatic image previews for PNG/JPEG/GIF/WebP/BMP/SVG, and a Hex fallback when an image cannot be decoded.
 - **WebSocket:** ws/wss connections with headers and comma-separated subprotocols, connect/cancel/disconnect, text/JSON and file-backed binary messages, an in-memory message stream per session, close code and reason, and environment interpolation.
@@ -59,7 +59,7 @@ The OpenAPI import dialog:
 - **Updates:** Windows silent installs restart the app automatically after the installer and the old process exit; manual installs on macOS, Linux, and non-`.exe` packages show a clear manual-start hint.
 - **Native UI** on Windows, macOS, and Linux.
 
-Not planned for the current release: scripts and assertions, OAuth2 browser flows, gRPC streaming and `.proto` import, a mock server, cloud sync, and plugins.
+Not planned for the current release: scripts and assertions, OAuth2 browser flows, `.proto` import, a mock server, cloud sync, and plugins.
 
 ## Headless CLI (for AI agents)
 
