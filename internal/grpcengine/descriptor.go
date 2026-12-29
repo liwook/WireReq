@@ -38,6 +38,16 @@ func (r *Resolver) Clear() {
 	r.mu.Unlock()
 }
 
+// dialTarget avoids gRPC's DNS backoff on localhost when a server listens on
+// only one address family (e.g. IPv4 only while localhost resolves to ::1
+// first). The system dialer handles Happy Eyeballs instead.
+func dialTarget(address string) string {
+	if strings.Contains(address, "://") {
+		return address
+	}
+	return "passthrough:///" + address
+}
+
 func dialOptions(g *workspace.GRPCRequest, extra []grpc.DialOption) ([]grpc.DialOption, error) {
 	opts := make([]grpc.DialOption, 0, len(extra)+1)
 	if g.TLS {
@@ -117,7 +127,7 @@ func filesFromReflection(ctx context.Context, g *workspace.GRPCRequest, extra []
 	if err != nil {
 		return nil, err
 	}
-	conn, err := grpc.NewClient(g.Address, opts...)
+	conn, err := grpc.NewClient(dialTarget(g.Address), opts...)
 	if err != nil {
 		return nil, err
 	}

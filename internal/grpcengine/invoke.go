@@ -83,7 +83,7 @@ func (c *Client) Invoke(ctx context.Context, g *workspace.GRPCRequest) (*Respons
 	if err != nil {
 		return nil, err
 	}
-	conn, err := grpc.NewClient(g.Address, opts...)
+	conn, err := grpc.NewClient(dialTarget(g.Address), opts...)
 	if err != nil {
 		return nil, err
 	}
