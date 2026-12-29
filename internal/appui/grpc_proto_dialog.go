@@ -46,7 +46,8 @@ func (a *App) applyGRPCProtoDialog() {
 }
 
 func (a *App) grpcProtoDialog() {
-	ui.Dialog(a.grpcProtoOpen, func(_ ui.Element) {
+	ui.Dialog(a.grpcProtoOpen, func(panel ui.Element) {
+		panel.Style(s.Width(600), s.MaxWidth(600))
 		ui.Column().Style(s.Width(s.Fill), s.Gap(12)).Children(func() {
 			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center)).Children(func() {
 				ui.Text(locales.Msg0545).Style(envManagerTitleStyle)

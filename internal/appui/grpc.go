@@ -36,6 +36,12 @@ func (a *App) grpcRequest(req *request) {
 			req.grpcMethod.Set(method)
 		}
 	})
+	// Load methods for already-configured requests when their tab opens.
+	ui.Current().After(0, func() {
+		if len(req.grpcMethods.Peek()) == 0 && !req.grpcLoading.Peek() {
+			a.loadGRPCMethods(req)
+		}
+	})
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background)).Children(func() {
 		ui.Row().Style(requestBarStyle).Children(func() {
 			neutralBadge(func() string { return "gRPC" })
@@ -144,10 +150,7 @@ func (a *App) grpcProtoPanel(req *request) ui.Element {
 		ui.Row().Style(bodyToolbarStyle).Children(func() {
 			ui.Text(locales.Msg0531).Style(bodyModeLabelStyle)
 			ui.SelectNamed(req.grpcFullMethod, fullMethods, fullMethodLabel).
-				Label(locales.Msg0531()).Style(s.Width(420), s.MinWidth(0), s.MaxWidth(s.Fill))
-			ui.Button(locales.Msg0529()).Label(locales.Msg0529()).
-				Tooltip(locales.Msg0529()).
-				OnClick(func() { a.loadGRPCMethods(req) }).Style(responseLiveButtonStyle)
+				Label(locales.Msg0531()).Style(s.Grow(1), s.MinWidth(0), s.MaxWidth(560))
 			ui.Text(statusHint).Style(responseMetaStyle)
 		})
 		ui.Show(func() bool {

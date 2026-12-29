@@ -110,14 +110,22 @@ service Pinger { rpc Ping(PingRequest) returns (PingResponse); }
 	app, tt := newEmptyTestApp(t)
 	app.newRequest(modeGRPC)
 	req := app.grpcActive.Peek()
-	req.grpcProtoSrc.Set(protoFiles)
-	req.grpcProtoFiles.Set(protoPath)
 	tt.Frame()
 	if err := tt.Click("Proto 来源"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if err := tt.Click("加载方法"); err != nil {
+	if err := tt.Click("配置 Proto"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click("导入文件"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	app.grpcProtoFilesDraft.Set(protoPath)
+	tt.Frame()
+	if err := tt.Click("确定"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
