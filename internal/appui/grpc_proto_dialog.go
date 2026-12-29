@@ -119,7 +119,7 @@ func (a *App) grpcProtoDialog() {
 						ui.TextInput(a.grpcProtoURLDraft).Placeholder(locales.Msg0560()).Label(locales.Msg0550()).
 							Style(s.Grow(1), s.MinWidth(0))
 						ui.SelectNamed(a.grpcProtoSecurityDraft, []string{grpcPlain, grpcTLSMode}, securityLabel).
-							Label(locales.Msg0523()).Style(s.Width(104), s.NoShrink(true))
+							Label(locales.Msg0523()).Style(grpcSecurityStyle)
 						ui.Show(func() bool { return a.grpcProtoSecurityDraft.Get() == grpcTLSMode }, func() {
 							ui.Checkbox(a.grpcProtoSkipDraft, locales.Msg0524()).Style(s.NoShrink(true))
 						})

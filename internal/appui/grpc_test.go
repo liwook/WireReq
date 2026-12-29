@@ -232,6 +232,19 @@ func TestGRPCProtoDialogValidation(t *testing.T) {
 	}
 }
 
+func TestGRPCSecurityDropdownCompact(t *testing.T) {
+	app, tt := newEmptyTestApp(t)
+	app.newRequest(modeGRPC)
+	tt.Frame()
+	info, ok := tt.AccessByRole(ui.RolePopUpButton, "使用 TLS")
+	if !ok {
+		t.Fatal("security select not found")
+	}
+	if info.Bounds.W > 100 {
+		t.Errorf("security select width = %v, want <= 100", info.Bounds.W)
+	}
+}
+
 func TestGRPCPathPickerStoresPathsOnly(t *testing.T) {
 	app, _ := newEmptyTestApp(t)
 	app.openFile = func(opts mygo.OpenDialogOptions) ([]string, error) {

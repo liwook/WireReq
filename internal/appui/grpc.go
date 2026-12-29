@@ -66,11 +66,10 @@ func (a *App) grpcRequest(req *request) {
 	})
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background)).Children(func() {
 		ui.Row().Style(requestBarStyle).Children(func() {
-			neutralBadge(func() string { return "gRPC" })
+			ui.SelectNamed(req.grpcSecurity, []string{grpcPlain, grpcTLSMode}, securityLabel).
+				Label(locales.Msg0523()).Style(grpcSecurityStyle)
 			ui.TextInput(req.grpcAddress).Placeholder(locales.Msg0522()).Label(locales.Msg0522()).
 				Style(requestURLStyle)
-			ui.SelectNamed(req.grpcSecurity, []string{grpcPlain, grpcTLSMode}, securityLabel).
-				Label(locales.Msg0523()).Style(s.Width(104), s.NoShrink(true))
 			ui.Show(func() bool { return !req.grpcCalling.Get() },
 				func() {
 					ui.PrimaryButton(locales.Msg0536).Label(locales.Msg0536()).
