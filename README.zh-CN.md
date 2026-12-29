@@ -46,7 +46,7 @@ OpenAPI 导入对话框：
 
 - **HTTP：** 常用方法、路径和查询参数、请求头、JSON/文本/表单/multipart/二进制请求体、Bearer/Basic/API Key 鉴权、取消、重定向、Cookie、chunked/SSE 原始流式展示和响应查看。
 - **GraphQL：** 新建菜单中的独立 GraphQL 入口，或把已有 HTTP 请求的 Body 切换为 GraphQL；独立的 Query、Variables（JSON）、Operation Name 编辑区，复用 HTTP 鉴权、环境变量插值、响应查看、历史与 CLI `send`；支持 Postman Collection 的 `graphql` 请求体导入导出、cURL 与 OpenAPI 导出。
-- **gRPC：** 独立 gRPC 工作区，支持服务端反射（v1 / v1alpha 自动回退）与本地 `.proto` 文件两种 Proto 来源、方法发现与选择、一元与流式（服务器流 / 客户端流 / 双向流）调用、请求消息 JSON（客户端流支持 JSON 数组或多条 JSON 对象）、Metadata、TLS / 跳过证书校验 / CA 证书、实时流式响应与状态码、Header/Trailer 展示；环境变量插值与 CLI `send` 同样支持，CLI 另提供 `--proto`、`--proto-path`、`--reflection`、`--plaintext`。
+- **gRPC：** 独立 gRPC 工作区，支持服务端反射（v1 / v1alpha 自动回退）与本地 `.proto` 文件两种 Proto 来源、方法发现与选择、一元与流式（服务器流 / 客户端流 / 双向流）调用、请求消息 JSON、客户端流与双向流的会话式逐条发送（含「发送后清空输入」与收发时间线）、Metadata、TLS / 跳过证书校验 / CA 证书、实时流式响应与状态码、Header/Trailer 展示；环境变量插值与 CLI `send` 同样支持，CLI 另提供 `--proto`、`--proto-path`、`--reflection`、`--plaintext`。
 - **响应：** 状态栏、响应头、带语法高亮的文本响应体、原始流式展示、保存的响应变体、响应正文的复制与保存文件、10 MiB 响应上限和截断提示，以及二进制响应的十六进制预览。
 - **响应预览：** JSON 格式化切换、PNG/JPEG/GIF/WebP/BMP/SVG 自动图片预览，以及图片解码失败时的 Hex 回退。
 - **WebSocket：** ws/wss 连接、请求头和逗号分隔的子协议、连接/取消/断开、文本/JSON 和通过文件路径发送的二进制消息、每次会话内存中的消息流、关闭码和关闭原因，以及环境变量插值。
