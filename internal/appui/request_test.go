@@ -383,7 +383,7 @@ func chooseBodyMode(t *testing.T, tt *ui.Tester, want string) {
 func TestBodyTypePanelsAndPersistence(t *testing.T) {
 	app, tt := newEmptyTestApp(t)
 	newHTTPRequest(t, tt)
-	req := app.httpActive.Peek()
+	req := app.tabs[modeHTTP].active.Peek()
 	if req == nil {
 		t.Fatal("new request was not opened")
 	}
@@ -470,7 +470,7 @@ func TestGraphQLBodyModeAndNewRequest(t *testing.T) {
 	if err := tt.ChooseMenuItem("GraphQL 请求"); err != nil {
 		t.Fatal(err)
 	}
-	req := app.httpActive.Peek()
+	req := app.tabs[modeHTTP].active.Peek()
 	if req == nil {
 		t.Fatal("GraphQL request was not opened")
 	}
@@ -507,7 +507,7 @@ func TestGraphQLBodyModeAndNewRequest(t *testing.T) {
 func TestGraphQLBadgeSearchAndSplit(t *testing.T) {
 	app, tt := newEmptyTestApp(t)
 	app.newGraphQLRequest()
-	req := app.httpActive.Peek()
+	req := app.tabs[modeHTTP].active.Peek()
 	if req == nil {
 		t.Fatal("GraphQL request was not opened")
 	}
@@ -537,7 +537,7 @@ func TestGraphQLBadgeSearchAndSplit(t *testing.T) {
 func TestSwitchExistingHTTPRequestToGraphQL(t *testing.T) {
 	app, tt := newEmptyTestApp(t)
 	newHTTPRequest(t, tt)
-	req := app.httpActive.Peek()
+	req := app.tabs[modeHTTP].active.Peek()
 	if req == nil {
 		t.Fatal("new request was not opened")
 	}

@@ -30,21 +30,21 @@ func tabOrder(list []*request) []string {
 
 func TestTabReorderMovesTabAndSelection(t *testing.T) {
 	app, tt := newTestApp(t)
-	before := tabOrder(app.httpTabs.Peek())
+	before := tabOrder(app.tabs[modeHTTP].tabs.Peek())
 	if len(before) < 3 {
 		t.Fatalf("need at least 3 tabs, got %v", before)
 	}
 	first := before[0]
 	target := before[2]
 
-	app.httpSelected.Set(0)
+	app.tabs[modeHTTP].selected.Set(0)
 	tt.Frame()
 	from := tabCenter(t, tt, first)
 	to := tabCenter(t, tt, target)
 	tt.Drag(from, ui.Point{X: to.X + 4, Y: to.Y})
 	tt.Frame()
 
-	after := tabOrder(app.httpTabs.Peek())
+	after := tabOrder(app.tabs[modeHTTP].tabs.Peek())
 	moved := false
 	for i, name := range after {
 		if name == first {
@@ -55,7 +55,7 @@ func TestTabReorderMovesTabAndSelection(t *testing.T) {
 	if !moved {
 		t.Fatalf("tab %q did not move: before %v, after %v", first, before, after)
 	}
-	if got := app.httpTabs.Peek()[app.httpSelected.Peek()].name.Peek(); got != first {
+	if got := app.tabs[modeHTTP].tabs.Peek()[app.tabs[modeHTTP].selected.Peek()].name.Peek(); got != first {
 		t.Fatalf("selected tab after drag = %q, want %q", got, first)
 	}
 }
@@ -88,9 +88,9 @@ func TestSidebarAndImportShortcuts(t *testing.T) {
 	if !app.imports.open.Peek() {
 		t.Fatal("Ctrl/Cmd+I did not open the import dialog")
 	}
-	before := len(app.httpTabs.Peek())
+	before := len(app.tabs[modeHTTP].tabs.Peek())
 	tt.Key(ui.Cmd, ui.KeyN)
-	if got := len(app.httpTabs.Peek()); got != before {
+	if got := len(app.tabs[modeHTTP].tabs.Peek()); got != before {
 		t.Errorf("new request shortcut fired while the import dialog was open: tabs %d -> %d", before, got)
 	}
 	if err := tt.Click("取消"); err != nil {
@@ -101,12 +101,12 @@ func TestSidebarAndImportShortcuts(t *testing.T) {
 
 func TestNewRequestShortcut(t *testing.T) {
 	app, tt := newTestApp(t)
-	before := len(app.httpTabs.Peek())
+	before := len(app.tabs[modeHTTP].tabs.Peek())
 	tt.Key(ui.Cmd, ui.KeyN)
-	if got := len(app.httpTabs.Peek()); got != before+1 {
+	if got := len(app.tabs[modeHTTP].tabs.Peek()); got != before+1 {
 		t.Fatalf("tabs = %d, want %d after Ctrl/Cmd+N", got, before+1)
 	}
-	if req := app.httpActive.Peek(); req == nil || req.kind != modeHTTP {
+	if req := app.tabs[modeHTTP].active.Peek(); req == nil || req.kind != modeHTTP {
 		t.Fatal("Ctrl/Cmd+N did not activate the new HTTP request")
 	}
 }

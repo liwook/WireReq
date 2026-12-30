@@ -39,7 +39,7 @@ func TestGRPCNewRequestAndPersistence(t *testing.T) {
 	if err := tt.ChooseMenuItem("gRPC 请求"); err != nil {
 		t.Fatal(err)
 	}
-	req := app.grpcActive.Peek()
+	req := app.tabs[modeGRPC].active.Peek()
 	if req == nil {
 		t.Fatal("gRPC request was not opened")
 	}
@@ -56,8 +56,8 @@ func TestGRPCNewRequestAndPersistence(t *testing.T) {
 	tt.Frame()
 
 	reloaded := reopenApp(t, app, newMemorySecrets())
-	if reloaded.mode.Peek() != modeGRPC || len(reloaded.grpcTabs.Peek()) != 1 {
-		t.Fatalf("restored mode = %d, tabs = %d", reloaded.mode.Peek(), len(reloaded.grpcTabs.Peek()))
+	if reloaded.mode.Peek() != modeGRPC || len(reloaded.tabs[modeGRPC].tabs.Peek()) != 1 {
+		t.Fatalf("restored mode = %d, tabs = %d", reloaded.mode.Peek(), len(reloaded.tabs[modeGRPC].tabs.Peek()))
 	}
 	got := reloaded.requests[req.id]
 	if got == nil || got.toWorkspace().Kind != workspace.KindGRPC {
@@ -84,7 +84,7 @@ func TestGRPCInvokeViaLocalServer(t *testing.T) {
 
 	app, tt := newEmptyTestApp(t)
 	app.newRequest(modeGRPC)
-	req := app.grpcActive.Peek()
+	req := app.tabs[modeGRPC].active.Peek()
 	req.grpcAddress.Set(lis.Addr().String())
 	req.grpcService.Set("grpc.health.v1.Health")
 	req.grpcMethod.Set("Check")
@@ -120,7 +120,7 @@ service Pinger { rpc Ping(PingRequest) returns (PingResponse); }
 	}
 	app, tt := newEmptyTestApp(t)
 	app.newRequest(modeGRPC)
-	req := app.grpcActive.Peek()
+	req := app.tabs[modeGRPC].active.Peek()
 	tt.Frame()
 	if err := tt.Click("Proto 来源"); err != nil {
 		t.Fatal(err)
@@ -154,7 +154,7 @@ service Pinger { rpc Ping(PingRequest) returns (PingResponse); }
 func TestGRPCProtoDialogAndCombinedMethod(t *testing.T) {
 	app, tt := newEmptyTestApp(t)
 	app.newRequest(modeGRPC)
-	req := app.grpcActive.Peek()
+	req := app.tabs[modeGRPC].active.Peek()
 	tt.Frame()
 	if err := tt.Click("Proto 来源"); err != nil {
 		t.Fatal(err)
@@ -274,7 +274,7 @@ func TestGRPCPathPickerStoresPathsOnly(t *testing.T) {
 		return []string{"/proj/hello.proto", "/proj/common.proto"}, nil
 	}
 	app.newRequest(modeGRPC)
-	req := app.grpcActive.Peek()
+	req := app.tabs[modeGRPC].active.Peek()
 	app.pickGRPCPaths(req.grpcProtoFiles, mygo.OpenDialogOptions{Multiple: true})
 	app.pickGRPCPaths(req.grpcProtoFiles, mygo.OpenDialogOptions{Multiple: true})
 	app.pickGRPCPaths(req.grpcImportPaths, mygo.OpenDialogOptions{Directory: true})
@@ -426,7 +426,7 @@ service Stream {
 	}
 	app, tt := newEmptyTestApp(t)
 	app.newRequest(modeGRPC)
-	req := app.grpcActive.Peek()
+	req := app.tabs[modeGRPC].active.Peek()
 	tt.Frame()
 	if err := tt.Click("Proto 来源"); err != nil {
 		t.Fatal(err)
@@ -505,7 +505,7 @@ func TestGRPCProtoInfoChipsFitContent(t *testing.T) {
 	}
 	tt.Frame()
 	waitForUI(t, tt, "load proto methods", func() bool {
-		req := app.grpcActive.Peek()
+		req := app.tabs[modeGRPC].active.Peek()
 		return !req.grpcLoading.Peek() && len(req.grpcMethods.Peek()) > 0
 	})
 	findBounds := func(name string) (ui.Rect, bool) {
@@ -648,7 +648,7 @@ func newGRPCLocalProtoRequest(t *testing.T, protoPath string) (*App, *ui.Tester,
 	t.Helper()
 	app, tt := newEmptyTestApp(t)
 	app.newRequest(modeGRPC)
-	req := app.grpcActive.Peek()
+	req := app.tabs[modeGRPC].active.Peek()
 	tt.Frame()
 	if err := tt.Click("Proto 来源"); err != nil {
 		t.Fatal(err)

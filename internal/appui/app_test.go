@@ -14,8 +14,8 @@ func TestInitialLayout(t *testing.T) {
 	if app.mode.Peek() != modeHTTP {
 		t.Fatalf("mode = %d, want HTTP", app.mode.Peek())
 	}
-	if app.httpSelected.Peek() != 0 {
-		t.Fatalf("http tab = %d, want 0", app.httpSelected.Peek())
+	if app.tabs[modeHTTP].selected.Peek() != 0 {
+		t.Fatalf("http tab = %d, want 0", app.tabs[modeHTTP].selected.Peek())
 	}
 	if got := app.treeSelected.Peek(); got != testLoginID {
 		t.Fatalf("tree selection = %q, want %s", got, testLoginID)
@@ -98,8 +98,8 @@ func TestSessionRestoresTabsSelectionModeAndSection(t *testing.T) {
 	login := app.requests[testLoginID]
 	login.section.Set(3)
 	captcha := app.requests[testCaptchaID]
-	app.httpTabs.Set([]*request{captcha, login})
-	app.httpSelected.Set(1)
+	app.tabs[modeHTTP].tabs.Set([]*request{captcha, login})
+	app.tabs[modeHTTP].selected.Set(1)
 	app.mode.Set(modeWS)
 	tt.Frame()
 
@@ -107,10 +107,10 @@ func TestSessionRestoresTabsSelectionModeAndSection(t *testing.T) {
 	if reloaded.mode.Peek() != modeWS {
 		t.Fatalf("restored mode = %d, want WS", reloaded.mode.Peek())
 	}
-	if got := len(reloaded.httpTabs.Peek()); got != 2 {
+	if got := len(reloaded.tabs[modeHTTP].tabs.Peek()); got != 2 {
 		t.Fatalf("restored http tabs = %d, want 2", got)
 	}
-	if got := reloaded.httpSelected.Peek(); got != 1 {
+	if got := reloaded.tabs[modeHTTP].selected.Peek(); got != 1 {
 		t.Fatalf("restored selection = %d, want 1", got)
 	}
 	if got := reloaded.requests[testLoginID].section.Peek(); got != 3 {
@@ -135,10 +135,10 @@ func TestSessionSkipsDeletedRequests(t *testing.T) {
 		t.Fatal(err)
 	}
 	reloaded := reopenApp(t, app, nil)
-	if got := len(reloaded.httpTabs.Peek()); got != 1 {
+	if got := len(reloaded.tabs[modeHTTP].tabs.Peek()); got != 1 {
 		t.Fatalf("restored tabs = %d, want 1 after skipping a missing request", got)
 	}
-	if got := reloaded.httpSelected.Peek(); got != 0 {
+	if got := reloaded.tabs[modeHTTP].selected.Peek(); got != 0 {
 		t.Fatalf("clamped selection = %d, want 0", got)
 	}
 }
@@ -175,7 +175,7 @@ func TestTreeWebSocketRequestSwitchesMode(t *testing.T) {
 	if app.mode.Peek() != modeWS {
 		t.Fatalf("mode = %d, want WS", app.mode.Peek())
 	}
-	if got := app.wsActive.Peek(); got == nil || got.id != testWSID {
+	if got := app.tabs[modeWS].active.Peek(); got == nil || got.id != testWSID {
 		t.Fatalf("active tab = %+v, want %s", got, testWSID)
 	}
 	if !tt.HasText("消息流") {
@@ -188,10 +188,10 @@ func TestOpenRequestFromTree(t *testing.T) {
 	if err := tt.Click("获取用户"); err != nil {
 		t.Fatal(err)
 	}
-	if got := app.httpActive.Peek(); got == nil || got.id != testUserID {
+	if got := app.tabs[modeHTTP].active.Peek(); got == nil || got.id != testUserID {
 		t.Fatalf("active tab = %+v, want %s", got, testUserID)
 	}
-	if got := len(app.httpTabs.Peek()); got != 4 {
+	if got := len(app.tabs[modeHTTP].tabs.Peek()); got != 4 {
 		t.Errorf("open tabs = %d, want 4", got)
 	}
 	if !tt.HasText("用户信息") {
@@ -225,11 +225,11 @@ func TestSelectSavedResponseVariant(t *testing.T) {
 func TestNewRequest(t *testing.T) {
 	app, tt := newTestApp(t)
 	newHTTPRequest(t, tt)
-	list := app.httpTabs.Peek()
+	list := app.tabs[modeHTTP].tabs.Peek()
 	if len(list) != 4 {
 		t.Fatalf("open tabs = %d, want 4", len(list))
 	}
-	active := app.httpActive.Peek()
+	active := app.tabs[modeHTTP].active.Peek()
 	if active == nil || active.name.Peek() != "未命名请求" {
 		t.Fatalf("active tab = %+v, want a new request", active)
 	}
@@ -314,10 +314,10 @@ func closeTabByButton(t *testing.T, tt *ui.Tester, name string) {
 func TestCloseActiveTab(t *testing.T) {
 	app, tt := newTestApp(t)
 	closeTabByButton(t, tt, "登录")
-	if got := len(app.httpTabs.Peek()); got != 2 {
+	if got := len(app.tabs[modeHTTP].tabs.Peek()); got != 2 {
 		t.Fatalf("open tabs = %d, want 2 after closing the active tab", got)
 	}
-	if got := app.httpActive.Peek(); got == nil || got.id != testCaptchaID {
+	if got := app.tabs[modeHTTP].active.Peek(); got == nil || got.id != testCaptchaID {
 		t.Fatalf("active tab = %+v, want %s", got, testCaptchaID)
 	}
 	if got := app.treeSelected.Peek(); got != testCaptchaID {
@@ -330,7 +330,7 @@ func TestCloseAllTabsAndReopenFromTree(t *testing.T) {
 	for _, name := range []string{"登录", "获取验证码", "订单列表"} {
 		closeTabByButton(t, tt, name)
 	}
-	if got := app.httpActive.Peek(); got != nil {
+	if got := app.tabs[modeHTTP].active.Peek(); got != nil {
 		t.Fatalf("active tab = %+v, want nil", got)
 	}
 	if !tt.HasText("还没有打开的请求") {
@@ -342,7 +342,7 @@ func TestCloseAllTabsAndReopenFromTree(t *testing.T) {
 	if err := tt.Click("登录"); err != nil {
 		t.Fatal(err)
 	}
-	if got := app.httpActive.Peek(); got == nil || got.id != testLoginID {
+	if got := app.tabs[modeHTTP].active.Peek(); got == nil || got.id != testLoginID {
 		t.Fatalf("active tab = %+v, want reopened %s", got, testLoginID)
 	}
 }
@@ -399,10 +399,10 @@ func TestAddKVRow(t *testing.T) {
 
 func TestFirstRunCreatesDefaultWorkspace(t *testing.T) {
 	app, tt := newEmptyTestApp(t)
-	if got := len(app.httpTabs.Peek()); got != 0 {
+	if got := len(app.tabs[modeHTTP].tabs.Peek()); got != 0 {
 		t.Errorf("http tabs = %d, want 0", got)
 	}
-	if got := len(app.wsTabs.Peek()); got != 0 {
+	if got := len(app.tabs[modeWS].tabs.Peek()); got != 0 {
 		t.Errorf("ws tabs = %d, want 0", got)
 	}
 	app.flushSave()
@@ -433,7 +433,7 @@ func TestNewRequestAutosavesAndReloads(t *testing.T) {
 	app, tt := newEmptyTestApp(t)
 	newHTTPRequest(t, tt)
 	tt.Frame()
-	req := app.httpActive.Peek()
+	req := app.tabs[modeHTTP].active.Peek()
 	if req == nil {
 		t.Fatal("new request was not opened")
 	}
@@ -611,7 +611,7 @@ func TestActiveTabRevealWithManyTabs(t *testing.T) {
 	}
 	tt.Frame()
 	last := -1
-	for i, req := range app.httpTabs.Peek() {
+	for i, req := range app.tabs[modeHTTP].tabs.Peek() {
 		if req == lastReq {
 			last = i
 			break
@@ -620,9 +620,9 @@ func TestActiveTabRevealWithManyTabs(t *testing.T) {
 	if last < 0 {
 		t.Fatal("last opened tab not found")
 	}
-	app.httpSelected.Set(0)
+	app.tabs[modeHTTP].selected.Set(0)
 	tt.Frame()
-	app.httpSelected.Set(last)
+	app.tabs[modeHTTP].selected.Set(last)
 	tt.Frame()
 	if !tt.HasText(lastReq.name.Get()) {
 		t.Fatalf("active tab %q is not visible", lastReq.name.Get())
@@ -764,11 +764,11 @@ func TestDeleteFolderClosesItsTabs(t *testing.T) {
 	if app.nodes["folder-users"] != nil {
 		t.Error("folder node was not deleted")
 	}
-	tabs := app.httpTabs.Peek()
+	tabs := app.tabs[modeHTTP].tabs.Peek()
 	if len(tabs) != 1 || tabs[0].id != testOrdersID {
 		t.Fatalf("http tabs = %+v, want only orders", tabs)
 	}
-	if got := app.httpActive.Peek(); got == nil || got.id != testOrdersID {
+	if got := app.tabs[modeHTTP].active.Peek(); got == nil || got.id != testOrdersID {
 		t.Errorf("active HTTP tab = %+v, want orders", got)
 	}
 	if got := app.treeSelected.Peek(); got != testOrdersID {
@@ -796,10 +796,10 @@ func TestDeleteRequestFromContextMenu(t *testing.T) {
 	if app.requests[testCaptchaID] != nil {
 		t.Error("request was not deleted")
 	}
-	if got := len(app.httpTabs.Peek()); got != 2 {
+	if got := len(app.tabs[modeHTTP].tabs.Peek()); got != 2 {
 		t.Errorf("http tabs = %d, want 2", got)
 	}
-	if got := app.httpActive.Peek(); got == nil || got.id != testLoginID {
+	if got := app.tabs[modeHTTP].active.Peek(); got == nil || got.id != testLoginID {
 		t.Errorf("active tab = %+v, want login", got)
 	}
 
@@ -814,7 +814,7 @@ func TestDeleteCollectionAndLastCollectionGuard(t *testing.T) {
 	newCollection(t, tt)
 	collection := app.collections[1]
 	newHTTPRequest(t, tt)
-	req := app.httpActive.Peek()
+	req := app.tabs[modeHTTP].active.Peek()
 	if req == nil {
 		t.Fatal("request was not created in the new collection")
 	}
@@ -835,7 +835,7 @@ func TestDeleteCollectionAndLastCollectionGuard(t *testing.T) {
 	if app.requests[req.id] != nil {
 		t.Error("request inside the deleted collection still exists")
 	}
-	if got := len(app.httpTabs.Peek()); got != 0 {
+	if got := len(app.tabs[modeHTTP].tabs.Peek()); got != 0 {
 		t.Errorf("http tabs after deleting the collection = %d, want 0", got)
 	}
 	if got := app.treeSelected.Peek(); got != "" {

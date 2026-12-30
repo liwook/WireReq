@@ -454,7 +454,7 @@ func (a *App) openGRPCProtoDialog(req *request) {
 }
 
 func (a *App) applyGRPCProtoDialog() {
-	req := a.grpcActive.Get()
+	req := a.tabs[modeGRPC].active.Get()
 	if req == nil {
 		a.grpcProto.open.Set(false)
 		return

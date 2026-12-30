@@ -132,16 +132,7 @@ type App struct {
 	density           *ui.Signal[string]
 	appliedAppearance string
 
-	httpTabs     *ui.Signal[[]*request]
-	httpSelected *ui.Signal[int]
-	wsTabs       *ui.Signal[[]*request]
-	wsSelected   *ui.Signal[int]
-	grpcTabs     *ui.Signal[[]*request]
-	grpcSelected *ui.Signal[int]
-
-	httpActive *ui.Memo[*request]
-	wsActive   *ui.Memo[*request]
-	grpcActive *ui.Memo[*request]
+	tabs [3]tabGroup
 
 	grpcProto *grpcProtoState
 
@@ -324,36 +315,18 @@ func New(opts Options) (*App, error) {
 	a.indexTree()
 
 	a.treeSelected = ui.NewSignal("")
-	httpTabs, httpSelected := restoreSessionTabs(loaded.Workspace.Session.HTTPTabs, loaded.Workspace.Session.HTTPSelected, requests)
-	wsTabs, wsSelected := restoreSessionTabs(loaded.Workspace.Session.WSTabs, loaded.Workspace.Session.WSSelected, requests)
-	grpcTabs, grpcSelected := restoreSessionTabs(loaded.Workspace.Session.GRPCTabs, loaded.Workspace.Session.GRPCSelected, requests)
-	a.httpTabs = ui.NewSignalFunc(httpTabs, nil)
-	a.httpSelected = ui.NewSignal(httpSelected)
-	a.wsTabs = ui.NewSignalFunc(wsTabs, nil)
-	a.wsSelected = ui.NewSignal(wsSelected)
-	a.grpcTabs = ui.NewSignalFunc(grpcTabs, nil)
-	a.grpcSelected = ui.NewSignal(grpcSelected)
 
-	switch loaded.Workspace.Session.Mode {
-	case "ws":
+	session := loaded.Workspace.Session
+	a.tabs[modeHTTP] = newTabGroup(session.HTTPTabs, session.HTTPSelected, requests)
+	a.tabs[modeWS] = newTabGroup(session.WSTabs, session.WSSelected, requests)
+	a.tabs[modeGRPC] = newTabGroup(session.GRPCTabs, session.GRPCSelected, requests)
+	if session.Mode == "ws" {
 		a.mode = ui.NewSignal(modeWS)
-	case "grpc":
+	} else if session.Mode == "grpc" {
 		a.mode = ui.NewSignal(modeGRPC)
 	}
 
-	a.httpActive = activeTab(a.httpTabs, a.httpSelected)
-	a.wsActive = activeTab(a.wsTabs, a.wsSelected)
-	a.grpcActive = activeTab(a.grpcTabs, a.grpcSelected)
-
-	var active *request
-	switch a.mode.Peek() {
-	case modeWS:
-		active = a.wsActive.Peek()
-	case modeGRPC:
-		active = a.grpcActive.Peek()
-	default:
-		active = a.httpActive.Peek()
-	}
+	active := a.tabs[a.mode.Peek()].active.Peek()
 	if active != nil {
 		if node := a.nodes[active.id]; node != nil {
 			a.expandTo(node)
@@ -502,15 +475,7 @@ func (a *App) View() {
 func (a *App) installWatchers() {
 	// A tab becoming active moves the tree selection to its request.
 	ui.Watch(func() string {
-		var active *request
-		switch a.mode.Get() {
-		case modeHTTP:
-			active = a.httpActive.Get()
-		case modeWS:
-			active = a.wsActive.Get()
-		case modeGRPC:
-			active = a.grpcActive.Get()
-		}
+		active := a.tabs[a.mode.Get()].active.Get()
 		if active != nil && a.inTree(active.id) {
 			return active.id
 		}

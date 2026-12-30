@@ -54,7 +54,7 @@ func TestSaveCurrentResponseAsVariant(t *testing.T) {
 
 	app, tt := newEmptyTestApp(t)
 	newHTTPRequest(t, tt)
-	req := app.httpActive.Peek()
+	req := app.tabs[modeHTTP].active.Peek()
 	if req == nil {
 		t.Fatal("new request was not opened")
 	}
@@ -319,7 +319,7 @@ func TestImagePreviewUIAndHexToggle(t *testing.T) {
 
 	app, tt := newEmptyTestApp(t)
 	newHTTPRequest(t, tt)
-	req := app.httpActive.Peek()
+	req := app.tabs[modeHTTP].active.Peek()
 	req.url.Set(server.URL)
 	tt.Frame()
 	if err := tt.Click("发送"); err != nil {

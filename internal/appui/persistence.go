@@ -88,15 +88,15 @@ func (a *App) sessionSnapshot() workspace.Session {
 		}
 		return out
 	}
-	httpList := a.httpTabs.Get()
-	wsList := a.wsTabs.Get()
-	grpcList := a.grpcTabs.Get()
+	httpList := a.tabs[modeHTTP].tabs.Get()
+	wsList := a.tabs[modeWS].tabs.Get()
+	grpcList := a.tabs[modeGRPC].tabs.Get()
 	session.HTTPTabs = collect(httpList)
 	session.WSTabs = collect(wsList)
 	session.GRPCTabs = collect(grpcList)
-	session.HTTPSelected = selectedInSession(httpList, a.httpSelected.Get(), session.HTTPTabs)
-	session.WSSelected = selectedInSession(wsList, a.wsSelected.Get(), session.WSTabs)
-	session.GRPCSelected = selectedInSession(grpcList, a.grpcSelected.Get(), session.GRPCTabs)
+	session.HTTPSelected = selectedInSession(httpList, a.tabs[modeHTTP].selected.Get(), session.HTTPTabs)
+	session.WSSelected = selectedInSession(wsList, a.tabs[modeWS].selected.Get(), session.WSTabs)
+	session.GRPCSelected = selectedInSession(grpcList, a.tabs[modeGRPC].selected.Get(), session.GRPCTabs)
 	return session
 }
 

@@ -430,7 +430,7 @@ func TestGraphQLSend(t *testing.T) {
 	v.name.Set("who")
 	v.value.Set("Ada")
 	app.newGraphQLRequest()
-	req := app.httpActive.Peek()
+	req := app.tabs[modeHTTP].active.Peek()
 	if req == nil {
 		t.Fatal("GraphQL request was not opened")
 	}

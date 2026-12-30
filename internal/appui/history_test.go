@@ -28,7 +28,7 @@ func TestHistoryOpensEphemeralClone(t *testing.T) {
 	}
 
 	app.openHistoryEntry(entry)
-	clone := app.httpActive.Peek()
+	clone := app.tabs[modeHTTP].active.Peek()
 	if clone == nil || clone == original {
 		t.Fatal("history did not open an independent clone")
 	}
@@ -41,9 +41,9 @@ func TestHistoryOpensEphemeralClone(t *testing.T) {
 	if original.url.Peek() != "https://example.com/changed" {
 		t.Fatal("opening history modified the original request")
 	}
-	countBefore := len(app.httpTabs.Peek())
-	app.closeTab(modeHTTP, app.httpSelected.Peek())
-	if len(app.httpTabs.Peek()) != countBefore-1 {
+	countBefore := len(app.tabs[modeHTTP].tabs.Peek())
+	app.closeTab(modeHTTP, app.tabs[modeHTTP].selected.Peek())
+	if len(app.tabs[modeHTTP].tabs.Peek()) != countBefore-1 {
 		t.Fatal("closing the history tab did not remove it")
 	}
 }
@@ -101,7 +101,7 @@ func TestHistoryRecordsSentRequestsAndPersists(t *testing.T) {
 	if err := tt.Click("获取用户"); err != nil {
 		t.Fatal(err)
 	}
-	if got := app.httpActive.Peek(); got == nil || got.id != testUserID {
+	if got := app.tabs[modeHTTP].active.Peek(); got == nil || got.id != testUserID {
 		t.Fatalf("active request = %+v, want the user request", got)
 	}
 	if err := tt.Click("历史"); err != nil {
@@ -130,7 +130,7 @@ func TestHistoryRecordsSentRequestsAndPersists(t *testing.T) {
 	if err := tt.Click("POST 登录 202"); err != nil {
 		t.Fatal(err)
 	}
-	if got := app.httpActive.Peek(); got == nil || !got.ephemeral || got.id == testLoginID {
+	if got := app.tabs[modeHTTP].active.Peek(); got == nil || !got.ephemeral || got.id == testLoginID {
 		t.Fatalf("history click did not open an ephemeral clone: %+v", got)
 	}
 	tt.Frame()

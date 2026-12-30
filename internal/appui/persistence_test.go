@@ -15,7 +15,7 @@ func TestAutosaveDebouncesAndWritesAsync(t *testing.T) {
 	app, tt := newEmptyTestApp(t)
 	newHTTPRequest(t, tt)
 	tt.Frame()
-	req := app.httpActive.Peek()
+	req := app.tabs[modeHTTP].active.Peek()
 	if req == nil {
 		t.Fatal("new request was not opened")
 	}

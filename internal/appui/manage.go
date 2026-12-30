@@ -233,7 +233,8 @@ func (a *App) deleteNode(node *treeNode) {
 
 func (a *App) closeTabsForIDs(removed map[string]bool) {
 	for _, mode := range []int{modeHTTP, modeWS} {
-		tabs, selected := a.tabsForMode(mode)
+		tabs := a.tabGroup(mode).tabs
+		selected := a.tabGroup(mode).selected
 		list := tabs.Peek()
 		if len(list) == 0 {
 			continue
@@ -280,9 +281,9 @@ func (a *App) closeTabsForIDs(removed map[string]bool) {
 func (a *App) syncTreeSelection() {
 	var active *request
 	if a.mode.Peek() == modeHTTP {
-		active = a.httpActive.Peek()
+		active = a.tabs[modeHTTP].active.Peek()
 	} else {
-		active = a.wsActive.Peek()
+		active = a.tabs[modeWS].active.Peek()
 	}
 	if active != nil {
 		a.treeSelected.Set(active.id)

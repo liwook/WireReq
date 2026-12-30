@@ -97,7 +97,8 @@ func (a *App) newItemMenu(menu *ui.Menu) {
 
 func (a *App) tabStrip() {
 	mode := a.mode.Peek()
-	tabs, selected := a.tabsForMode(mode)
+	group := a.tabGroup(mode)
+	tabs, selected := group.tabs, group.selected
 	tabElements := make(map[string]ui.Element)
 
 	ui.Row().Style(tabStripStyle).Children(func() {
@@ -201,19 +202,27 @@ func activeTab(tabs *ui.Signal[[]*request], selected *ui.Signal[int]) *ui.Memo[*
 
 // View returns the content of the window. It is called once for the window.
 
-func (a *App) tabsForMode(mode int) (*ui.Signal[[]*request], *ui.Signal[int]) {
-	switch mode {
-	case modeWS:
-		return a.wsTabs, a.wsSelected
-	case modeGRPC:
-		return a.grpcTabs, a.grpcSelected
-	default:
-		return a.httpTabs, a.httpSelected
-	}
+// tabGroup is the tab strip state of one protocol mode.
+type tabGroup struct {
+	tabs     *ui.Signal[[]*request]
+	selected *ui.Signal[int]
+	active   *ui.Memo[*request]
+}
+
+func newTabGroup(saved []workspace.SessionTab, selected int, requests map[string]*request) tabGroup {
+	tabs, sel := restoreSessionTabs(saved, selected, requests)
+	tabSig := ui.NewSignalFunc(tabs, nil)
+	selSig := ui.NewSignal(sel)
+	return tabGroup{tabs: tabSig, selected: selSig, active: activeTab(tabSig, selSig)}
+}
+
+func (a *App) tabGroup(mode int) *tabGroup {
+	return &a.tabs[mode]
 }
 
 func (a *App) openRequest(req *request) {
-	tabs, selected := a.tabsForMode(req.kind)
+	group := a.tabGroup(req.kind)
+	tabs, selected := group.tabs, group.selected
 	index := -1
 	list := tabs.Peek()
 	for i, tab := range list {
@@ -248,7 +257,7 @@ func (a *App) newRequest(mode int) {
 }
 
 func (a *App) closeTab(mode, index int) {
-	tabs, _ := a.tabsForMode(mode)
+	tabs := a.tabGroup(mode).tabs
 	list := tabs.Peek()
 	if index < 0 || index >= len(list) {
 		return
@@ -287,24 +296,14 @@ func (a *App) releaseEphemeral(req *request) {
 	}
 }
 
+var modeKeys = [3]string{"http", "ws", "grpc"}
+
 func (a *App) activeKey() string {
-	switch a.mode.Get() {
-	case modeWS:
-		if req := a.wsActive.Get(); req != nil {
-			return "ws:" + req.id
-		}
-		return "ws:"
-	case modeGRPC:
-		if req := a.grpcActive.Get(); req != nil {
-			return "grpc:" + req.id
-		}
-		return "grpc:"
-	default:
-		if req := a.httpActive.Get(); req != nil {
-			return "http:" + req.id
-		}
-		return "http:"
+	mode := a.mode.Get()
+	if req := a.tabs[mode].active.Get(); req != nil {
+		return modeKeys[mode] + ":" + req.id
 	}
+	return modeKeys[mode] + ":"
 }
 
 func (a *App) workbench() {
@@ -314,19 +313,19 @@ func (a *App) workbench() {
 			ui.DynamicOn(a.activeKey, func(_ string) {
 				switch a.mode.Peek() {
 				case modeWS:
-					if req := a.wsActive.Peek(); req != nil {
+					if req := a.tabs[modeWS].active.Peek(); req != nil {
 						a.wsWorkspace(req)
 					} else {
 						emptyState("⇆", locales.Msg0005, locales.Msg0006)
 					}
 				case modeGRPC:
-					if req := a.grpcActive.Peek(); req != nil {
+					if req := a.tabs[modeGRPC].active.Peek(); req != nil {
 						a.grpcWorkspace(req)
 					} else {
 						emptyState("⚡", locales.Msg0521(), locales.Msg0004)
 					}
 				default:
-					if req := a.httpActive.Peek(); req != nil {
+					if req := a.tabs[modeHTTP].active.Peek(); req != nil {
 						a.httpWorkspace(req)
 					} else {
 						emptyState("⇄", locales.Msg0003, locales.Msg0004)
@@ -434,11 +433,11 @@ func (a *App) installShortcuts() {
 func (a *App) activeRequest() *request {
 	switch a.mode.Peek() {
 	case modeWS:
-		return a.wsActive.Peek()
+		return a.tabs[modeWS].active.Peek()
 	case modeGRPC:
-		return a.grpcActive.Peek()
+		return a.tabs[modeGRPC].active.Peek()
 	default:
-		return a.httpActive.Peek()
+		return a.tabs[modeHTTP].active.Peek()
 	}
 }
 

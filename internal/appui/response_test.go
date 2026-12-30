@@ -199,7 +199,7 @@ func TestResponseTruncationUI(t *testing.T) {
 	app, tt := newEmptyTestApp(t)
 	app.httpClient = httpengine.New(httpengine.Options{UserAgent: "WireReq", MaxResponseBytes: 8})
 	newHTTPRequest(t, tt)
-	req := app.httpActive.Peek()
+	req := app.tabs[modeHTTP].active.Peek()
 	req.url.Set(server.URL)
 	tt.Frame()
 	if err := tt.Click("发送"); err != nil {
@@ -248,7 +248,7 @@ func TestBinaryResponsePreview(t *testing.T) {
 
 	app, tt := newEmptyTestApp(t)
 	newHTTPRequest(t, tt)
-	req := app.httpActive.Peek()
+	req := app.tabs[modeHTTP].active.Peek()
 	req.url.Set(server.URL)
 	tt.Frame()
 	if err := tt.Click("发送"); err != nil {
@@ -509,7 +509,7 @@ func TestRedirectMetadataShownInHeadersPanel(t *testing.T) {
 
 	app, tt := newEmptyTestApp(t)
 	newHTTPRequest(t, tt)
-	req := app.httpActive.Peek()
+	req := app.tabs[modeHTTP].active.Peek()
 	req.url.Set(server.URL + "/old")
 	tt.Frame()
 	if err := tt.Click("发送"); err != nil {
@@ -551,7 +551,7 @@ func TestUIStreamingRawResponse(t *testing.T) {
 
 	app, tt := newEmptyTestApp(t)
 	newHTTPRequest(t, tt)
-	req := app.httpActive.Peek()
+	req := app.tabs[modeHTTP].active.Peek()
 	req.url.Set(server.URL)
 	tt.Frame()
 	if err := tt.Click("发送"); err != nil {
@@ -594,7 +594,7 @@ func TestUIStreamingCancel(t *testing.T) {
 
 	app, tt := newEmptyTestApp(t)
 	newHTTPRequest(t, tt)
-	req := app.httpActive.Peek()
+	req := app.tabs[modeHTTP].active.Peek()
 	req.url.Set(server.URL)
 	tt.Frame()
 	if err := tt.Click("发送"); err != nil {
