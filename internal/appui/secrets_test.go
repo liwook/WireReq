@@ -94,6 +94,7 @@ func TestAuthSecretRoundTripAndNoPlaintext(t *testing.T) {
 		t.Fatalf("stored secret = %q, %v; want %q", got, err, token)
 	}
 
+	app.flushSave()
 	raw, err := os.ReadFile(filepath.Join(app.store.Dir(), "workspace.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -148,6 +149,7 @@ func TestBasicAuthSecretRoundTrip(t *testing.T) {
 	if _, err := store.Get(secrets.AuthKey(testLoginID, secrets.AuthTokenField)); !errors.Is(err, secrets.ErrNotFound) {
 		t.Fatalf("inactive token secret exists: %v", err)
 	}
+	app.flushSave()
 	raw, err := os.ReadFile(filepath.Join(app.store.Dir(), "workspace.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -200,6 +202,7 @@ func TestAPIKeyAuthSecretRoundTripAndCleanup(t *testing.T) {
 	if got, err := store.Get(key); err != nil || got != "api-key-value" {
 		t.Fatalf("stored API key = %q, %v", got, err)
 	}
+	app.flushSave()
 	raw, err := os.ReadFile(filepath.Join(app.store.Dir(), "workspace.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -283,6 +286,7 @@ func TestAuthSecretTemplateStaysInWorkspace(t *testing.T) {
 	if _, err := store.Get(key); !errors.Is(err, secrets.ErrNotFound) {
 		t.Fatalf("template was stored as a secret: %v", err)
 	}
+	app.flushSave()
 	raw, err := os.ReadFile(filepath.Join(app.store.Dir(), "workspace.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -330,6 +334,7 @@ func TestAuthSecretSaveFailureDoesNotFallBackToPlaintext(t *testing.T) {
 	if !tt.HasText(login.authError.Peek()) {
 		t.Errorf("auth error %q is not shown in the auth panel", login.authError.Peek())
 	}
+	app.flushSave()
 	raw, err := os.ReadFile(filepath.Join(app.store.Dir(), "workspace.json"))
 	if err != nil {
 		t.Fatal(err)

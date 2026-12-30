@@ -193,6 +193,7 @@ func TestEnvironmentSecretVariableRoundTrip(t *testing.T) {
 	if got, err := store.Get(key); err != nil || got != "env-secret-value" {
 		t.Fatalf("stored environment secret = %q, %v", got, err)
 	}
+	app.flushSave()
 	raw, err := os.ReadFile(filepath.Join(app.store.Dir(), "workspace.json"))
 	if err != nil {
 		t.Fatal(err)

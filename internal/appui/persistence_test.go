@@ -70,3 +70,44 @@ func TestLogSaveError(t *testing.T) {
 		t.Fatalf("log = %q", text)
 	}
 }
+
+func TestPreferenceChangeTriggersAutosave(t *testing.T) {
+	app, tt := newEmptyTestApp(t)
+	app.setTheme(themeDark)
+	tt.Frame()
+
+	path := filepath.Join(app.store.Dir(), "workspace.json")
+	tt.Advance(autosaveDelay + time.Millisecond)
+	waitForUI(t, tt, "preference autosave", func() bool {
+		if app.saveWriting {
+			return false
+		}
+		raw, err := os.ReadFile(path)
+		return err == nil && bytes.Contains(raw, []byte(`"theme": "dark"`))
+	})
+	if got := tt.Untracked(); len(got) > 0 {
+		t.Errorf("untracked signal reads: %v", got)
+	}
+	if got := tt.StaticEffects(); len(got) > 0 {
+		t.Errorf("static effects: %v", got)
+	}
+}
+
+func TestPanelWidthChangeTriggersDebouncedSave(t *testing.T) {
+	app, tt := newEmptyTestApp(t)
+	app.sidebarWidth.Set(300)
+	tt.Frame()
+
+	path := filepath.Join(app.store.Dir(), "workspace.json")
+	tt.Advance(panelSaveDelay + time.Millisecond)
+	waitForUI(t, tt, "panel width save", func() bool {
+		if app.saveWriting {
+			return false
+		}
+		raw, err := os.ReadFile(path)
+		return err == nil && bytes.Contains(raw, []byte(`"sidebar": 300`))
+	})
+	if got := tt.Untracked(); len(got) > 0 {
+		t.Errorf("untracked signal reads: %v", got)
+	}
+}

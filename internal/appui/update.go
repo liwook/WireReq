@@ -269,7 +269,7 @@ func (a *App) startDownload(ctx *ui.Context, update *mygo.Update) {
 				a.update.downloadProgress.Set(1)
 				a.update.downloadDetail.Set(locales.Msg0311())
 				a.update.downloadState.Set(downloadDone)
-				a.savePreferencesNow()
+				a.flushSave()
 				a.restartAfterUpdate()
 			case errors.Is(err, context.Canceled):
 				a.update.downloadError.Set(locales.Msg0304())

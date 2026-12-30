@@ -96,18 +96,22 @@ func Prepare(dataDir string) (*Prepared, StartupPreferences) {
 	}
 }
 
+// preferencesSnapshot reads the current preferences. Non-width fields use Get
+// so the autosave watcher follows them; panel widths are read once with Peek
+// and saved by their own debounced watcher, because they change on every
+// pointer move while a divider is dragged.
 func (a *App) preferencesSnapshot() workspace.Preferences {
 	return workspace.Preferences{
-		Language:         string(a.language.Peek()),
-		Theme:            a.theme.Peek(),
-		Accent:           a.accent.Peek(),
-		Background:       a.background.Peek(),
-		FontScale:        a.fontScale.Peek(),
-		RequestTimeoutMs: int64Pointer(a.requestTimeoutMs.Peek()),
-		FollowRedirects:  boolPointer(a.followRedirects.Peek()),
-		NoCacheHeaders:   a.noCacheHeaders.Peek(),
-		OnWindowClose:    a.onWindowClose.Peek(),
-		Density:          a.density.Peek(),
+		Language:         string(a.language.Get()),
+		Theme:            a.theme.Get(),
+		Accent:           a.accent.Get(),
+		Background:       a.background.Get(),
+		FontScale:        a.fontScale.Get(),
+		RequestTimeoutMs: int64Pointer(a.requestTimeoutMs.Get()),
+		FollowRedirects:  boolPointer(a.followRedirects.Get()),
+		NoCacheHeaders:   a.noCacheHeaders.Get(),
+		OnWindowClose:    a.onWindowClose.Get(),
+		Density:          a.density.Get(),
 		PanelWidths: workspace.PanelWidths{
 			Sidebar:       a.sidebarWidth.Peek(),
 			RequestHeight: a.requestHeight.Peek(),
@@ -162,10 +166,6 @@ func (a *App) setRequestTimeoutMs(value int64) {
 	}
 }
 
-func (a *App) savePreferencesNow() {
-	a.flushSave()
-}
-
 func httpOptionsFromPreferences(prefs workspace.Preferences) httpengine.Options {
 	timeout := time.Duration(*prefs.RequestTimeoutMs) * time.Millisecond
 	if timeout == 0 {
@@ -208,7 +208,7 @@ func (a *App) applyFontScaleToEditors() {
 }
 
 func (a *App) updateAppearance() {
-	prefs := a.preferencesSnapshot()
+	prefs := ui.Untrack(a.preferencesSnapshot)
 	setFontScale(prefs.FontScale)
 	setDensity(prefs.Density)
 	light, dark := buildThemes(prefs)
@@ -217,7 +217,11 @@ func (a *App) updateAppearance() {
 	a.applyFontScaleToEditors()
 }
 
+// panelSaveDelay debounces panel width saves while a divider is dragged.
+const panelSaveDelay = 400 * time.Millisecond
+
 func (a *App) installThemeWatcher() {
+	ctx := ui.Current()
 	a.updateAppearance()
 	ui.Watch(a.theme.Get, func(value, _ string) {
 		if value == a.appliedTheme {
@@ -226,7 +230,6 @@ func (a *App) installThemeWatcher() {
 		a.appliedTheme = value
 		ui.Current().After(0, func() { applyThemePreference(value) })
 		a.updateAppearance()
-		a.savePreferencesNow()
 	})
 	ui.Watch(a.language.Get, func(value, _ i18n.Language) {
 		if value == a.appliedLanguage {
@@ -234,7 +237,6 @@ func (a *App) installThemeWatcher() {
 		}
 		a.appliedLanguage = value
 		i18n.SetLanguage(value)
-		a.savePreferencesNow()
 	})
 	onAppearanceChange := func() {
 		key := a.appearanceKey()
@@ -243,7 +245,6 @@ func (a *App) installThemeWatcher() {
 		}
 		a.appliedAppearance = key
 		a.updateAppearance()
-		a.savePreferencesNow()
 	}
 	ui.Watch(a.accent.Get, func(string, string) { onAppearanceChange() })
 	ui.Watch(a.background.Get, func(string, string) { onAppearanceChange() })
@@ -254,7 +255,6 @@ func (a *App) installThemeWatcher() {
 			strconv.FormatBool(a.noCacheHeaders.Get())
 	}, func(_, _ string) {
 		a.rebuildHTTPClient()
-		a.savePreferencesNow()
 	})
 	ui.Watch(a.timeoutDraft.Get, func(value, _ string) {
 		if strings.TrimSpace(value) == "" {
@@ -266,16 +266,11 @@ func (a *App) installThemeWatcher() {
 		}
 		a.setRequestTimeoutMs(ms)
 	})
-	ui.Watch(a.onWindowClose.Get, func(value, _ string) {
-		a.savePreferencesNow()
-	})
 	ui.Watch(a.density.Get, func(value, _ string) {
 		a.updateAppearance()
-		a.savePreferencesNow()
 	})
-	// Panel widths change on every pointer move while a divider is dragged.
-	// Debounce the full workspace save so dragging stays smooth, and flush
-	// the last size when the window closes.
+	// Panel widths change on every pointer move while a divider is dragged:
+	// debounce a save with the context captured while installing the watcher.
 	var panelSaveCancel func()
 	ui.Watch(func() string {
 		return strconv.FormatFloat(float64(a.sidebarWidth.Get()), 'f', 1, 32) + "/" +
@@ -284,16 +279,16 @@ func (a *App) installThemeWatcher() {
 		if panelSaveCancel != nil {
 			panelSaveCancel()
 		}
-		panelSaveCancel = ui.Current().After(400*time.Millisecond, func() {
+		panelSaveCancel = ctx.After(panelSaveDelay, func() {
 			panelSaveCancel = nil
-			a.savePreferencesNow()
+			a.saveAsync(ctx)
 		})
 	})
 	ui.OnCleanup(func() {
 		if panelSaveCancel != nil {
 			panelSaveCancel()
 			panelSaveCancel = nil
-			a.savePreferencesNow()
+			a.flushSave()
 		}
 	})
 	off := mygo.Theme.OnUpdated(func() { a.updateAppearance() })
