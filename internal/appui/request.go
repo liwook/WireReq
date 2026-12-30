@@ -292,18 +292,26 @@ func requestFromModel(m workspace.Request) *request {
 }
 
 func (r *request) toWorkspace() workspace.Request {
-	return r.toWorkspaceWith(false)
+	return r.toWorkspaceWith(snapshotFull)
 }
 
-// toWorkspaceWith converts the request to its persisted model. When key is
-// true, editor texts and saved response bodies are replaced by cheap tokens
-// (buffer versions and variant IDs) so autosave change detection stays cheap
-// while still following every persisted field.
-func (r *request) toWorkspaceWith(key bool) workspace.Request {
-	bodyVersion := r.body.Version()
-	gqlQueryVersion := r.gqlQuery.Version()
-	gqlVariablesVersion := r.gqlVariables.Version()
-	grpcMessageVersion := r.grpcMessage.Version()
+// snapshotMode selects how editor texts are represented in the persisted model:
+// real text, cheap version tokens for change detection, or empty text left for
+// the save goroutine to fill from editor snapshots.
+type snapshotMode uint8
+
+const (
+	snapshotFull snapshotMode = iota
+	snapshotKey
+	snapshotDeferred
+)
+
+// toWorkspaceWith converts the request to its persisted model. snapshotKey
+// replaces editor texts and saved response bodies with cheap tokens (buffer
+// versions and variant IDs) so autosave change detection stays cheap while
+// still following every persisted field. snapshotDeferred keeps variant data
+// but leaves editor texts empty for fillRequestBodies to fill off the UI thread.
+func (r *request) toWorkspaceWith(mode snapshotMode) workspace.Request {
 	kind := workspace.KindHTTP
 	switch r.kind {
 	case modeWS:
@@ -313,9 +321,10 @@ func (r *request) toWorkspaceWith(key bool) workspace.Request {
 	}
 	bodyMode := bodyModeToWorkspace(r.bodyMode.Get())
 	bodyText := ""
-	if key {
-		bodyText = strconv.FormatUint(bodyVersion, 16)
-	} else {
+	switch mode {
+	case snapshotKey:
+		bodyText = strconv.FormatUint(r.body.Version(), 16)
+	case snapshotFull:
 		bodyText = r.body.Buffer.String()
 	}
 	out := workspace.Request{
@@ -339,10 +348,11 @@ func (r *request) toWorkspaceWith(key bool) workspace.Request {
 	}
 	if bodyMode == workspace.BodyGraphQL {
 		var query, variables string
-		if key {
-			query = strconv.FormatUint(gqlQueryVersion, 16)
-			variables = strconv.FormatUint(gqlVariablesVersion, 16)
-		} else {
+		switch mode {
+		case snapshotKey:
+			query = strconv.FormatUint(r.gqlQuery.Version(), 16)
+			variables = strconv.FormatUint(r.gqlVariables.Version(), 16)
+		case snapshotFull:
 			query = r.gqlQuery.Buffer.String()
 			variables = r.gqlVariables.Buffer.String()
 		}
@@ -356,10 +366,11 @@ func (r *request) toWorkspaceWith(key bool) workspace.Request {
 		out.URL = ""
 		out.Method = ""
 		out.Body = workspace.Body{}
-		var message string
-		if key {
-			message = strconv.FormatUint(grpcMessageVersion, 16)
-		} else {
+		message := ""
+		switch mode {
+		case snapshotKey:
+			message = strconv.FormatUint(r.grpcMessage.Version(), 16)
+		case snapshotFull:
 			message = r.grpcMessage.Buffer.String()
 		}
 		out.GRPC = &workspace.GRPCRequest{
@@ -378,7 +389,7 @@ func (r *request) toWorkspaceWith(key bool) workspace.Request {
 		}
 	}
 	for _, variant := range r.variants.Get() {
-		if key {
+		if mode == snapshotKey {
 			out.ResponseVariants = append(out.ResponseVariants, workspace.ResponseVariant{ID: variant.id})
 			continue
 		}
@@ -387,9 +398,6 @@ func (r *request) toWorkspaceWith(key bool) workspace.Request {
 	return out
 }
 
-// cloneForEphemeral builds an independent copy for a history tab. It carries
-// the current runtime values (including plain auth values) so the copy can be
-// resent, but it is never persisted or registered in the workspace tree.
 func (r *request) cloneForEphemeral() *request {
 	model := r.toWorkspace()
 	model.ID = workspace.NewID("history-tab")

@@ -21,6 +21,8 @@ func TestAutosaveDebouncesAndWritesAsync(t *testing.T) {
 	}
 
 	req.url.Set("https://example.com/debounced")
+	req.bodyMode.Set(bodyJSON)
+	req.body.Buffer.Reset(`{"ok":true}`)
 	tt.Frame()
 
 	path := filepath.Join(app.store.Dir(), "workspace.json")
@@ -45,6 +47,15 @@ func TestAutosaveDebouncesAndWritesAsync(t *testing.T) {
 	}
 	if got := tt.StaticEffects(); len(got) > 0 {
 		t.Errorf("static effects: %v", got)
+	}
+
+	reloaded := reopenApp(t, app, nil)
+	got := reloaded.requests[req.id]
+	if got == nil {
+		t.Fatalf("request %q was not persisted", req.id)
+	}
+	if got.body.Buffer.String() != `{"ok":true}` {
+		t.Errorf("persisted body = %q", got.body.Buffer.String())
 	}
 }
 func TestLogSaveError(t *testing.T) {

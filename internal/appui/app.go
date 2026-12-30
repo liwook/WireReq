@@ -345,7 +345,7 @@ func New(opts Options) (*App, error) {
 
 	a.loadAuthSecrets()
 	a.loadEnvSecrets()
-	a.savedKey = a.snapshotKey()
+	a.savedKey = ui.Untrack(a.snapshotKey)
 	return a, nil
 }
 
