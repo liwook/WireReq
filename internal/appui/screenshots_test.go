@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/liwook/WireReq/internal/workspace"
 )
@@ -83,16 +82,5 @@ func TestGenerateScreenshots(t *testing.T) {
 		tt.Click("导入集合")
 		tt.Frame()
 		tt.Click("导入")
-	})
-	render("m5-update.png", func(app *App, tt *ui.Tester) {
-		app.update.info.Set(&mygo.Update{
-			Version: "0.8.2",
-			Notes: "## 新功能\n\n- 更新弹窗支持原生 Markdown 渲染，标题、列表与行内代码清晰展示。\n\n" +
-				"## 优化\n\n- 自动保存改为防抖异步写入，编辑大型工作区更流畅。\n" +
-				"- 面板宽度保存独立防抖，拖动分隔线保持顺滑。\n\n" +
-				"## 修复\n\n- 选择英文界面后，菜单与设置文案立即切换。",
-		})
-		app.update.open.Set(true)
-		tt.Frame()
 	})
 }
