@@ -36,6 +36,9 @@ const (
 // workspace and its backup live; main passes MyGo's PathUserData.
 type Options struct {
 	DataDir string
+	// Prepared is the workspace read by Prepare before the window opens. Nil
+	// makes New open and read the workspace itself.
+	Prepared *Prepared
 	// Logger receives warning and error records. Nil uses a discard logger.
 	Logger *slog.Logger
 	// AppIcon is the PNG shown in the custom title bar. Nil uses a text mark.
@@ -198,16 +201,23 @@ type App struct {
 // default collection and the dev environment; a damaged workspace is
 // recovered from its backup by the store.
 func New(opts Options) (*App, error) {
-	if opts.DataDir == "" {
-		return nil, errors.New("appui: the data directory is empty")
-	}
-	st, err := store.Open(opts.DataDir)
-	if err != nil {
-		return nil, err
-	}
-	loaded, err := st.Load()
-	if err != nil {
-		return nil, err
+	var (
+		st     *store.Store
+		loaded store.LoadResult
+		err    error
+	)
+	if opts.Prepared != nil && opts.Prepared.store != nil {
+		st, loaded = opts.Prepared.store, opts.Prepared.loaded
+	} else {
+		if opts.DataDir == "" {
+			return nil, errors.New("appui: the data directory is empty")
+		}
+		if st, err = store.Open(opts.DataDir); err != nil {
+			return nil, err
+		}
+		if loaded, err = st.Load(); err != nil {
+			return nil, err
+		}
 	}
 
 	ws := loaded.Workspace

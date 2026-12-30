@@ -66,9 +66,9 @@ func main() {
 		}
 
 		appui.EnableThemeApply()
-		mygo.Theme.SetSource(appui.InitialThemeSource(dir))
-		mygo.App.SetLanguages("zh-Hans", "en")
-		i18n.SetLanguage(i18n.ParseLanguage(string(appui.InitialLanguage(dir))))
+		prepared, startup := appui.Prepare(dir)
+		mygo.Theme.SetSource(startup.Theme)
+		i18n.SetLanguage(startup.Language)
 
 		logger, closer, err = logging.New(dir)
 		if err != nil {
@@ -77,9 +77,10 @@ func main() {
 		}
 
 		var window *mygo.Window
-		closeMode := appui.InitialOnWindowClose(dir)
+		closeMode := startup.OnWindowClose
 		app, err := appui.New(appui.Options{
 			DataDir:    dir,
+			Prepared:   prepared,
 			Logger:     logger,
 			AppIcon:    appIconPNG,
 			Executable: cli.ExecutablePath(),

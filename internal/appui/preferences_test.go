@@ -98,3 +98,27 @@ func TestThemeSourceMapping(t *testing.T) {
 		}
 	}
 }
+
+func TestPrepareReadsStartupPreferences(t *testing.T) {
+	old := i18n.Current()
+	t.Cleanup(func() { i18n.SetLanguage(old) })
+
+	ws := testWorkspaceData()
+	ws.Preferences = workspace.Preferences{Language: string(i18n.English), Theme: themeDark, OnWindowClose: closeAsk}
+	dir := writeTestWorkspace(t, ws)
+
+	prepared, startup := Prepare(dir)
+	if string(startup.Theme) != themeDark || startup.Language != i18n.English || startup.OnWindowClose != closeAsk {
+		t.Fatalf("startup = %+v", startup)
+	}
+	app, err := New(Options{Prepared: prepared, Secrets: newMemorySecrets()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(app.requests) != 5 {
+		t.Errorf("loaded requests = %d, want 5", len(app.requests))
+	}
+	if app.theme.Peek() != themeDark || app.language.Peek() != i18n.English {
+		t.Errorf("app preferences = %q/%q", app.theme.Peek(), app.language.Peek())
+	}
+}

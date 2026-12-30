@@ -55,42 +55,43 @@ func applyThemePreference(value string) {
 	mygo.Theme.SetSource(themeSource(value))
 }
 
-func loadInitialPreferences(dataDir string) (workspace.Preferences, bool) {
+// StartupPreferences is the persisted state needed before the window opens:
+// theme, language and window-close behavior.
+type StartupPreferences struct {
+	Theme         mygo.ThemeSource
+	Language      i18n.Language
+	OnWindowClose string
+}
+
+// Prepared is the workspace read once before the window opens. Passing it to
+// New avoids reading workspace.json a second time during startup.
+type Prepared struct {
+	store  *store.Store
+	loaded store.LoadResult
+}
+
+// Prepare reads the persisted workspace once. The returned preferences drive
+// the first window; the Prepared value lets New reuse the loaded workspace.
+func Prepare(dataDir string) (*Prepared, StartupPreferences) {
+	def := StartupPreferences{
+		Theme:         mygo.ThemeSystem,
+		Language:      i18n.Chinese,
+		OnWindowClose: closeExit,
+	}
 	st, err := store.Open(dataDir)
 	if err != nil {
-		return workspace.Preferences{}, false
+		return &Prepared{}, def
 	}
 	loaded, err := st.Load()
 	if err != nil {
-		return workspace.Preferences{}, false
+		return &Prepared{}, def
 	}
-	return loaded.Workspace.Preferences, true
-}
-
-// InitialThemeSource reads the persisted theme before App.Run so the first
-// window opens in the right appearance.
-func InitialThemeSource(dataDir string) mygo.ThemeSource {
-	prefs, ok := loadInitialPreferences(dataDir)
-	if !ok {
-		return mygo.ThemeSystem
+	prefs := loaded.Workspace.Preferences
+	return &Prepared{store: st, loaded: loaded}, StartupPreferences{
+		Theme:         themeSource(normalizeTheme(prefs.Theme)),
+		Language:      i18n.ParseLanguage(prefs.Language),
+		OnWindowClose: normalizeOnWindowClose(prefs.OnWindowClose),
 	}
-	return themeSource(normalizeTheme(prefs.Theme))
-}
-
-func InitialLanguage(dataDir string) i18n.Language {
-	prefs, ok := loadInitialPreferences(dataDir)
-	if !ok {
-		return i18n.Chinese
-	}
-	return i18n.ParseLanguage(prefs.Language)
-}
-
-func InitialOnWindowClose(dataDir string) string {
-	prefs, ok := loadInitialPreferences(dataDir)
-	if !ok {
-		return closeExit
-	}
-	return normalizeOnWindowClose(prefs.OnWindowClose)
 }
 
 func (a *App) preferencesSnapshot() workspace.Preferences {
