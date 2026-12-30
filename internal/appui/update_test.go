@@ -321,3 +321,23 @@ func TestUpdateDialogShowsRelease(t *testing.T) {
 		t.Fatal("dialog did not close")
 	}
 }
+
+func TestUpdateDialogRendersMarkdownNotes(t *testing.T) {
+	app, tt, _ := newTestAppWithUpdates(t, nil, nil)
+	app.update.info.Set(&mygo.Update{
+		Version: "1.2.3",
+		Notes:   "## 新功能\n\n- **更快的保存** 与 `autosave`\n\n### 优化\n\n1. 列表项",
+	})
+	app.update.open.Set(true)
+	tt.Frame()
+	for _, want := range []string{"新功能", "更快的保存", "autosave", "优化", "列表项"} {
+		if !tt.HasText(want) {
+			t.Errorf("update dialog missing rendered text %q", want)
+		}
+	}
+	for _, raw := range []string{"## 新功能", "**更快的保存**", "`autosave`"} {
+		if tt.HasText(raw) {
+			t.Errorf("update dialog still shows raw markdown %q", raw)
+		}
+	}
+}

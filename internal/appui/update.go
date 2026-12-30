@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/markdown"
 	"github.com/liwook/WireReq/locales"
 )
 
@@ -32,6 +33,7 @@ type updateState struct {
 	downloadCancel   context.CancelFunc
 	downloadToken    uint64
 	lastRelaunchArgs []string
+	md               markdown.Options
 }
 
 func newUpdateState(
@@ -193,12 +195,22 @@ func (a *App) updateNoticeDialog() {
 }
 
 var (
-	updateDialogStyle = s.Of(s.Width(520), s.Gap(10))
-	updateNotesStyle  = s.Of(
-		s.Width(s.Fill), s.Padding(8, 10), s.Radius(6),
-		s.Background(s.Palette.Surface), s.TextColor(s.Palette.Text),
-		fontSize(12),
+	updateDialogStyle = s.Of(s.Width(s.Fill), s.MinWidth(0), s.Padding(22, 20), s.Gap(14))
+
+	updateHeaderStyle       = s.Of(s.Width(s.Fill), s.MinWidth(0), s.Align(s.Center), s.Gap(12))
+	updateIconFallbackStyle = s.Of(s.Width(40), s.Height(40), s.Radius(10), s.Background(accentTint), s.Align(s.Center), s.Justify(s.Center))
+	updateHeaderTextStyle   = s.Of(s.Grow(1), s.MinWidth(0), s.Gap(4))
+	updateTitleRowStyle     = s.Of(s.Align(s.Center), s.Gap(8))
+	updateTitleStyle        = s.Of(s.FontSize(16), s.FontWeight(s.Bold))
+	updateVersionBadgeStyle = s.Of(s.Padding(2, 8), s.Radius(999), s.Background(accentTint))
+	updateVersionBadgeText  = s.Of(s.FontSize(11), s.FontWeight(s.Semibold), s.TextColor(accentStrong), s.SingleLine(true))
+	updateNotesCardStyle    = s.Of(
+		s.Width(s.Fill), s.Height(300), s.Overflow(s.Scroll), s.Radius(10),
+		s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
 	)
+	updateNotesContentStyle = s.Of(s.Width(s.Fill), s.Padding(12, 14))
+	updateNotesEmptyStyle   = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+	updateStatusStyle       = s.Of(s.Width(s.Fill), s.MinWidth(0), s.Gap(6))
 )
 
 const (
@@ -298,40 +310,63 @@ func (a *App) restartAfterUpdate() {
 }
 
 func (a *App) updateDialog() {
-	ui.Dialog(a.update.open, func(_ ui.Element) {
+	ui.Dialog(a.update.open, func(panel ui.Element) {
+		info := a.update.info.Peek()
+		if info == nil {
+			return
+		}
+		panel.Style(s.Width(560), s.MaxWidth(560), s.MinWidth(0), s.Padding(0), s.Gap(0))
 		ui.Column().Style(updateDialogStyle).Children(func() {
-			ui.Text(locales.Msg0305).Style(envManagerTitleStyle)
-			info := a.update.info.Peek()
-			if info == nil {
-				return
-			}
-			ui.Text(locales.Msg0432() + mygo.App.Version() + locales.Msg0433() + info.Version).
-				Style(paramsHintStyle)
-			notes := strings.TrimSpace(info.Notes)
-			if notes == "" {
-				notes = locales.Msg0308()
-			}
-			ui.ScrollView().Style(s.Width(s.Fill), s.Height(220), s.Overflow(s.Scroll)).Children(func() {
-				ui.Text(notes).Style(updateNotesStyle)
-			})
-			ui.DynamicOn(a.update.downloadState.Get, func(state string) {
-				switch state {
-				case downloadDownloading:
-					ui.DynamicOn(a.update.downloadDetail.Get, func(detail string) {
-						ui.Text(detail).Style(paramsHintStyle)
+			ui.Row().Style(updateHeaderStyle).Children(func() {
+				if a.titleIcon != nil {
+					ui.Image(a.titleIcon).Style(s.Width(40), s.Height(40), s.Radius(10))
+				} else {
+					ui.Box().Style(updateIconFallbackStyle).Children(func() {
+						ui.Text("W").Style(s.FontSize(16), s.FontWeight(s.Bold), s.TextColor(accentStrong))
 					})
-					ui.DynamicOn(a.update.downloadProgress.Get, func(progress float32) {
-						ui.ProgressBar(progress).Style(s.Width(s.Fill))
-					})
-				case downloadDone:
-					ui.DynamicOn(a.update.downloadDetail.Get, func(detail string) {
-						if strings.TrimSpace(detail) != "" {
-							ui.Text(detail).Style(paramsHintStyle)
-						}
-					})
-				case downloadErrorState, downloadCancelled:
-					ui.Text(a.update.downloadError.Peek()).Style(paramsHintStyle)
 				}
+				ui.Column().Style(updateHeaderTextStyle).Children(func() {
+					ui.Row().Style(updateTitleRowStyle).Children(func() {
+						ui.Text(locales.Msg0305).Style(updateTitleStyle)
+						ui.Box().Style(updateVersionBadgeStyle).Children(func() {
+							ui.Text("v" + strings.TrimPrefix(info.Version, "v")).Style(updateVersionBadgeText)
+						})
+					})
+					ui.Text(func() string {
+						return locales.Msg0432() + mygo.App.Version() + locales.Msg0433() + info.Version
+					}).Style(paramsHintStyle)
+				})
+			})
+			notes := strings.TrimSpace(info.Notes)
+			ui.ScrollView().Style(updateNotesCardStyle).Children(func() {
+				ui.Column().Style(updateNotesContentStyle).Children(func() {
+					if notes == "" {
+						ui.Text(locales.Msg0308).Style(updateNotesEmptyStyle)
+						return
+					}
+					markdown.View(notes, &a.update.md)
+				})
+			})
+			ui.Column().Style(updateStatusStyle).Children(func() {
+				ui.DynamicOn(a.update.downloadState.Get, func(state string) {
+					switch state {
+					case downloadDownloading:
+						ui.DynamicOn(a.update.downloadDetail.Get, func(detail string) {
+							ui.Text(detail).Style(paramsHintStyle)
+						})
+						ui.DynamicOn(a.update.downloadProgress.Get, func(progress float32) {
+							ui.ProgressBar(progress).Style(s.Width(s.Fill))
+						})
+					case downloadDone:
+						ui.DynamicOn(a.update.downloadDetail.Get, func(detail string) {
+							if strings.TrimSpace(detail) != "" {
+								ui.Text(detail).Style(paramsHintStyle)
+							}
+						})
+					case downloadErrorState, downloadCancelled:
+						ui.Text(a.update.downloadError.Peek()).Style(paramsHintStyle)
+					}
+				})
 			})
 			ui.Row().Style(bodyToolbarStyle).Children(func() {
 				ui.Spacer()
@@ -359,7 +394,7 @@ func (a *App) updateDialog() {
 						}
 						ui.Button(locales.Msg0297).Label(locales.Msg0298()).
 							OnClick(func() { a.startDownload(ui.Current(), info) }).
-							Style(s.Height(28), s.Padding(4, 12), s.NoShrink(true))
+							Style(s.Height(30), s.Padding(6, 16), s.Radius(7), s.NoShrink(true))
 					}
 				})
 			})
