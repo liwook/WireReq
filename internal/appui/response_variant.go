@@ -85,22 +85,28 @@ func (a *App) saveCurrentResponse(req *request) {
 const asyncFormatThresholdBytes = 500 << 10 // 500 KB
 
 type responseVariant struct {
-	id              string
-	name            string
-	status          int
-	statusText      string
-	duration        int
-	size            int
-	contentType     string
-	headers         []workspace.KV
-	body            string
-	finalURL        string
-	redirects       []string
-	binary          bool
-	truncated       bool
-	savedAt         time.Time
-	live            bool
-	ed              *editor.State
+	id          string
+	name        string
+	status      int
+	statusText  string
+	duration    int
+	size        int
+	contentType string
+	headers     []workspace.KV
+	body        string
+	finalURL    string
+	redirects   []string
+	binary      bool
+	truncated   bool
+	savedAt     time.Time
+	live        bool
+	ed          *editor.State
+	variantFormatState
+	variantImageState
+}
+
+// variantFormatState is the lazy formatting state of a response body.
+type variantFormatState struct {
 	canFormatJSON   bool
 	jsonFormatted   *ui.Signal[bool]
 	formatKind      *ui.Signal[string]
@@ -109,6 +115,10 @@ type responseVariant struct {
 	formatTried     bool
 	formatKindCache string
 	asyncLaunched   map[string]bool
+}
+
+// variantImageState is the image preview and hex fallback state.
+type variantImageState struct {
 	canPreviewImage bool
 	showHex         *ui.Signal[bool]
 	imageSource     ui.ImageSource
@@ -139,26 +149,30 @@ func newResponseVariant(v workspace.ResponseVariant) *responseVariant {
 		size = len(v.Body)
 	}
 	return &responseVariant{
-		id:              v.ID,
-		name:            v.Name,
-		status:          v.Status,
-		duration:        v.DurationMS,
-		size:            size,
-		contentType:     v.ContentType,
-		headers:         append([]workspace.KV(nil), v.Headers...),
-		body:            v.Body,
-		finalURL:        v.FinalURL,
-		redirects:       append([]string(nil), v.Redirects...),
-		binary:          binary,
-		truncated:       v.Truncated,
-		savedAt:         v.SavedAt,
-		ed:              ed,
-		canFormatJSON:   isJSONResponse(v.ContentType, v.Body),
-		jsonFormatted:   ui.NewSignal(true),
-		formatKind:      ui.NewSignal("auto"),
-		formatBusy:      ui.NewSignal(false),
-		canPreviewImage: isImageResponse(v.ContentType),
-		showHex:         ui.NewSignal(false),
+		id:          v.ID,
+		name:        v.Name,
+		status:      v.Status,
+		duration:    v.DurationMS,
+		size:        size,
+		contentType: v.ContentType,
+		headers:     append([]workspace.KV(nil), v.Headers...),
+		body:        v.Body,
+		finalURL:    v.FinalURL,
+		redirects:   append([]string(nil), v.Redirects...),
+		binary:      binary,
+		truncated:   v.Truncated,
+		savedAt:     v.SavedAt,
+		ed:          ed,
+		variantFormatState: variantFormatState{
+			canFormatJSON: isJSONResponse(v.ContentType, v.Body),
+			jsonFormatted: ui.NewSignal(true),
+			formatKind:    ui.NewSignal("auto"),
+			formatBusy:    ui.NewSignal(false),
+		},
+		variantImageState: variantImageState{
+			canPreviewImage: isImageResponse(v.ContentType),
+			showHex:         ui.NewSignal(false),
+		},
 	}
 }
 
@@ -200,16 +214,20 @@ func newStreamResponseVariant(id string, status int, contentType, finalURL strin
 		buf.SetLanguage(lang)
 	}
 	return &responseVariant{
-		id:            id,
-		status:        status,
-		contentType:   contentType,
-		headers:       headers,
-		finalURL:      finalURL,
-		live:          true,
-		jsonFormatted: ui.NewSignal(true),
-		formatKind:    ui.NewSignal("auto"),
-		formatBusy:    ui.NewSignal(false),
-		showHex:       ui.NewSignal(false),
+		id:          id,
+		status:      status,
+		contentType: contentType,
+		headers:     headers,
+		finalURL:    finalURL,
+		live:        true,
+		variantFormatState: variantFormatState{
+			jsonFormatted: ui.NewSignal(true),
+			formatKind:    ui.NewSignal("auto"),
+			formatBusy:    ui.NewSignal(false),
+		},
+		variantImageState: variantImageState{
+			showHex: ui.NewSignal(false),
+		},
 		ed: &editor.State{
 			Buffer:       buf,
 			Font:         editor.Font{Size: editorFontSize()},

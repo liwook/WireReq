@@ -208,8 +208,10 @@ func TestTextResponseNeedsNoBackgroundFormat(t *testing.T) {
 	v := &responseVariant{
 		contentType: "text/plain",
 		body:        strings.Repeat("x", asyncFormatThresholdBytes+1),
-		formatKind:  ui.NewSignal("auto"),
-		formatBusy:  ui.NewSignal(false),
+		variantFormatState: variantFormatState{
+			formatKind: ui.NewSignal("auto"),
+			formatBusy: ui.NewSignal(false),
+		},
 	}
 	if got := v.effectiveFormat(); got != "text" {
 		t.Fatalf("effective format = %q, want text", got)
@@ -222,8 +224,10 @@ func TestTextResponseNeedsNoBackgroundFormat(t *testing.T) {
 func TestSetFormattedEditorClearsBusyOnFailure(t *testing.T) {
 	v := &responseVariant{
 		contentType: "application/json",
-		formatKind:  ui.NewSignal("json"),
-		formatBusy:  ui.NewSignal(true),
+		variantFormatState: variantFormatState{
+			formatKind: ui.NewSignal("json"),
+			formatBusy: ui.NewSignal(true),
+		},
 	}
 	v.setFormattedEditor("", "json", false)
 	if v.formatBusy.Peek() {
