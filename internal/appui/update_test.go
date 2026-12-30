@@ -51,12 +51,12 @@ func waitForNotice(t *testing.T, app *App, tt *ui.Tester, wantKey string) {
 	t.Helper()
 	for i := 0; i < 200; i++ {
 		tt.Frame()
-		if app.updateNoticeOpen.Peek() && app.updateNoticeKey.Peek() == wantKey {
+		if app.update.noticeOpen.Peek() && app.update.noticeKey.Peek() == wantKey {
 			return
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	t.Fatalf("notice open=%v key=%q, want %q", app.updateNoticeOpen.Peek(), app.updateNoticeKey.Peek(), wantKey)
+	t.Fatalf("notice open=%v key=%q, want %q", app.update.noticeOpen.Peek(), app.update.noticeKey.Peek(), wantKey)
 }
 
 func TestAboutSettingsShowsVersionAndCheckButton(t *testing.T) {
@@ -85,15 +85,15 @@ func TestStaleManualCheckDoesNotOpenNotice(t *testing.T) {
 		t.Fatal(err)
 	}
 	<-called
-	app.updateStatusToken++
-	app.updateNoticeOpen.Set(false)
+	app.update.statusToken++
+	app.update.noticeOpen.Set(false)
 	tt.Frame()
 
 	result <- &mygo.Update{Version: "9.9.9"}
 	for i := 0; i < 20; i++ {
 		tt.Frame()
 	}
-	if app.updateNoticeOpen.Peek() {
+	if app.update.noticeOpen.Peek() {
 		t.Fatal("stale check opened the update notice")
 	}
 }
@@ -118,7 +118,7 @@ func TestManualCheckUpToDateShowsNotice(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if app.updateNoticeOpen.Peek() {
+	if app.update.noticeOpen.Peek() {
 		t.Fatal("update notice did not close")
 	}
 	if !app.settingsOpen.Peek() {
@@ -167,12 +167,12 @@ func TestManualCheckNewVersionOpensUpdateDialog(t *testing.T) {
 	}
 	for i := 0; i < 200; i++ {
 		tt.Frame()
-		if app.updateOpen.Peek() {
+		if app.update.open.Peek() {
 			break
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	if !app.updateOpen.Peek() {
+	if !app.update.open.Peek() {
 		t.Fatal("update dialog did not open")
 	}
 	if !app.settingsOpen.Peek() {
@@ -187,12 +187,12 @@ func waitForDownloadState(t *testing.T, app *App, tt *ui.Tester, want string) {
 	t.Helper()
 	for i := 0; i < 200; i++ {
 		tt.Frame()
-		if app.downloadState.Peek() == want {
+		if app.update.downloadState.Peek() == want {
 			return
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	t.Fatalf("download state = %q, want %q", app.downloadState.Peek(), want)
+	t.Fatalf("download state = %q, want %q", app.update.downloadState.Peek(), want)
 }
 
 func TestFormatDownloadProgress(t *testing.T) {
@@ -220,15 +220,15 @@ func TestUpdateDialogInstallsUpdateAndRelaunches(t *testing.T) {
 			return nil
 		},
 	)
-	app.updateInfo.Set(update)
-	app.updateOpen.Set(true)
+	app.update.info.Set(update)
+	app.update.open.Set(true)
 	tt.Frame()
 
 	if err := tt.Click("更新"); err != nil {
 		t.Fatal(err)
 	}
 	waitForDownloadState(t, app, tt, downloadDone)
-	if got := app.downloadDetail.Peek(); got != "更新已安装，正在重启…" {
+	if got := app.update.downloadDetail.Peek(); got != "更新已安装，正在重启…" {
 		t.Errorf("update detail = %q", got)
 	}
 	select {
@@ -249,8 +249,8 @@ func TestUpdateDialogInstallFailureKeepsRetryAndReleaseLink(t *testing.T) {
 			return errors.New("network down")
 		},
 	)
-	app.updateInfo.Set(update)
-	app.updateOpen.Set(true)
+	app.update.info.Set(update)
+	app.update.open.Set(true)
 	tt.Frame()
 
 	if err := tt.Click("更新"); err != nil {
@@ -278,8 +278,8 @@ func TestUpdateDialogCanCancelDownload(t *testing.T) {
 			return ctx.Err()
 		},
 	)
-	app.updateInfo.Set(update)
-	app.updateOpen.Set(true)
+	app.update.info.Set(update)
+	app.update.open.Set(true)
 	tt.Frame()
 
 	if err := tt.Click("更新"); err != nil {
@@ -303,11 +303,11 @@ func TestUpdateDialogCanCancelDownload(t *testing.T) {
 
 func TestUpdateDialogShowsRelease(t *testing.T) {
 	app, tt, _ := newTestAppWithUpdates(t, nil, nil)
-	app.updateInfo.Set(&mygo.Update{
+	app.update.info.Set(&mygo.Update{
 		Version: "9.9.9",
 		Notes:   "测试更新说明",
 	})
-	app.updateOpen.Set(true)
+	app.update.open.Set(true)
 	tt.Frame()
 	for _, want := range []string{"发现新版本", "9.9.9", "测试更新说明", "下载", "稍后"} {
 		if !tt.HasText(want) {
@@ -317,7 +317,7 @@ func TestUpdateDialogShowsRelease(t *testing.T) {
 	if err := tt.Click("稍后"); err != nil {
 		t.Fatal(err)
 	}
-	if app.updateOpen.Peek() {
+	if app.update.open.Peek() {
 		t.Fatal("dialog did not close")
 	}
 }

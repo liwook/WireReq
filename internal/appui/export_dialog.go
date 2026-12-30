@@ -11,6 +11,40 @@ import (
 	"github.com/liwook/WireReq/internal/export"
 )
 
+// exportState holds the export dialog, picker and scope selection state.
+type exportState struct {
+	open           *ui.Signal[bool]
+	collection     *ui.Signal[string]
+	collectionOpts *ui.Signal[[]string]
+	scopeMode      *ui.Signal[string]
+	selectedIDs    *ui.Signal[[]string]
+	pickerOpen     *ui.Signal[bool]
+	format         *ui.Signal[string]
+	busy           *ui.Signal[bool]
+	error          *ui.Signal[string]
+	summary        *ui.Signal[string]
+
+	result          *export.Result
+	collectionNames map[string]string
+	requestOptions  []exportRequestOption
+}
+
+func newExportState() *exportState {
+	return &exportState{
+		open:            ui.NewSignal(false),
+		collection:      ui.NewSignal(""),
+		collectionOpts:  ui.NewSignalFunc([]string{""}, nil),
+		scopeMode:       ui.NewSignal("all"),
+		selectedIDs:     ui.NewSignalFunc([]string{}, nil),
+		pickerOpen:      ui.NewSignal(false),
+		format:          ui.NewSignal(exportFormats[0]),
+		busy:            ui.NewSignal(false),
+		error:           ui.NewSignal(""),
+		summary:         ui.NewSignal(""),
+		collectionNames: make(map[string]string),
+	}
+}
+
 type exportRequestOption struct {
 	ID           string
 	Label        string
@@ -114,20 +148,20 @@ func (a *App) openExportDialog(_ string) {
 		collectionIDs = append(collectionIDs, root.id)
 		collectionNames[root.id] = root.nameNow()
 	}
-	a.exportCollectionNames = collectionNames
-	a.exportCollectionOpts.Set(collectionIDs)
-	a.exportRequestOptions = a.collectExportRequests()
+	a.exports.collectionNames = collectionNames
+	a.exports.collectionOpts.Set(collectionIDs)
+	a.exports.requestOptions = a.collectExportRequests()
 
-	a.exportCollection.Set("")
-	a.exportScopeMode.Set("all")
-	a.exportSelectedIDs.Set([]string{})
-	a.exportPickerOpen.Set(false)
-	a.exportFormat.Set(exportFormats[0])
-	a.exportBusy.Set(false)
-	a.exportError.Set("")
-	a.exportSummary.Set("")
-	a.exportResult = nil
-	a.exportOpen.Set(true)
+	a.exports.collection.Set("")
+	a.exports.scopeMode.Set("all")
+	a.exports.selectedIDs.Set([]string{})
+	a.exports.pickerOpen.Set(false)
+	a.exports.format.Set(exportFormats[0])
+	a.exports.busy.Set(false)
+	a.exports.error.Set("")
+	a.exports.summary.Set("")
+	a.exports.result = nil
+	a.exports.open.Set(true)
 }
 
 func (a *App) collectExportRequests() []exportRequestOption {
@@ -172,8 +206,8 @@ func (a *App) openExportDialogForNode(node *treeNode) {
 	if root.kind != nodeCollection {
 		return
 	}
-	a.exportCollection.Set(root.id)
-	a.exportScopeMode.Set("partial")
+	a.exports.collection.Set(root.id)
+	a.exports.scopeMode.Set("partial")
 
 	seen := make(map[string]bool)
 	var ids []string
@@ -191,13 +225,13 @@ func (a *App) openExportDialogForNode(node *treeNode) {
 		}
 	}
 	collect(node)
-	a.exportSelectedIDs.Set(ids)
+	a.exports.selectedIDs.Set(ids)
 }
 
 func (a *App) exportFilteredRequests() []exportRequestOption {
-	collectionID := a.exportCollection.Peek()
-	out := make([]exportRequestOption, 0, len(a.exportRequestOptions))
-	for _, option := range a.exportRequestOptions {
+	collectionID := a.exports.collection.Peek()
+	out := make([]exportRequestOption, 0, len(a.exports.requestOptions))
+	for _, option := range a.exports.requestOptions {
 		if collectionID == "" || option.CollectionID == collectionID {
 			out = append(out, option)
 		}
@@ -206,13 +240,13 @@ func (a *App) exportFilteredRequests() []exportRequestOption {
 }
 
 func (a *App) exportScopeIDs() []string {
-	selected := a.exportSelectedIDs.Peek()
-	collectionID := a.exportCollection.Peek()
+	selected := a.exports.selectedIDs.Peek()
+	collectionID := a.exports.collection.Peek()
 	if collectionID == "" {
 		return selected
 	}
 	allowed := make(map[string]bool)
-	for _, option := range a.exportRequestOptions {
+	for _, option := range a.exports.requestOptions {
 		if option.CollectionID == collectionID {
 			allowed[option.ID] = true
 		}
@@ -227,13 +261,13 @@ func (a *App) exportScopeIDs() []string {
 }
 
 func (a *App) toggleExportRequest(id string) {
-	ids := slices.Clone(a.exportSelectedIDs.Peek())
+	ids := slices.Clone(a.exports.selectedIDs.Peek())
 	if index := slices.Index(ids, id); index >= 0 {
 		ids = slices.Delete(ids, index, index+1)
 	} else {
 		ids = append(ids, id)
 	}
-	a.exportSelectedIDs.Set(ids)
+	a.exports.selectedIDs.Set(ids)
 }
 
 func exportFormatValue(label string) export.Format {
@@ -248,7 +282,7 @@ func exportFormatValue(label string) export.Format {
 
 func (a *App) generateExport(_ export.Scope, format export.Format) (export.Result, error) {
 	scope := export.Scope{Kind: export.ScopeAll}
-	if a.exportScopeMode.Peek() == "partial" {
+	if a.exports.scopeMode.Peek() == "partial" {
 		scope = export.Scope{Kind: export.ScopeSelected, NodeIDs: a.exportScopeIDs()}
 	}
 	selected, err := export.SelectScope(a.snapshotWorkspace().Nodes, scope)
@@ -256,7 +290,7 @@ func (a *App) generateExport(_ export.Scope, format export.Format) (export.Resul
 		return export.Result{}, err
 	}
 	name := "WireReq"
-	if collectionID := a.exportCollection.Peek(); collectionID != "" {
+	if collectionID := a.exports.collection.Peek(); collectionID != "" {
 		if node := a.nodes[collectionID]; node != nil {
 			name = node.nameNow()
 		}
@@ -293,69 +327,69 @@ func (a *App) exportSummaryText(result export.Result, destination string) string
 }
 
 func (a *App) performExport(ctx *ui.Context, clipboard bool) {
-	if a.exportBusy.Peek() {
+	if a.exports.busy.Peek() {
 		return
 	}
-	format := exportFormatValue(a.exportFormat.Peek())
-	a.exportBusy.Set(true)
-	a.exportError.Set("")
-	a.exportSummary.Set("")
+	format := exportFormatValue(a.exports.format.Peek())
+	a.exports.busy.Set(true)
+	a.exports.error.Set("")
+	a.exports.summary.Set("")
 
 	result, err := a.generateExport(export.Scope{}, format)
 	if err != nil {
-		a.exportBusy.Set(false)
-		a.exportError.Set(locales.Msg0042() + err.Error())
+		a.exports.busy.Set(false)
+		a.exports.error.Set(locales.Msg0042() + err.Error())
 		a.logger.Error("export failed", "err", err)
 		return
 	}
-	a.exportResult = &result
+	a.exports.result = &result
 
 	if format == export.FormatCURL && clipboard {
 		if err := a.writeClipboard(string(result.Data)); err != nil {
-			a.exportBusy.Set(false)
-			a.exportError.Set(locales.Msg0043() + err.Error())
+			a.exports.busy.Set(false)
+			a.exports.error.Set(locales.Msg0043() + err.Error())
 			a.logger.Error("export clipboard failed", "err", err)
 			return
 		}
 		summary := a.exportSummaryText(result, locales.Msg0044())
-		a.exportSummary.Set(summary)
+		a.exports.summary.Set(summary)
 		a.notice.Set(summary)
-		a.exportBusy.Set(false)
+		a.exports.busy.Set(false)
 		return
 	}
 
 	if a.saveFile == nil {
-		a.exportBusy.Set(false)
-		a.exportError.Set(locales.Msg0045())
+		a.exports.busy.Set(false)
+		a.exports.error.Set(locales.Msg0045())
 		return
 	}
 	filename, data := result.Filename, result.Data
 	go func() {
 		path, err := a.saveFile(filename, data)
 		ctx.Post(func() {
-			a.exportBusy.Set(false)
+			a.exports.busy.Set(false)
 			if err != nil {
-				a.exportError.Set(locales.Msg0046() + err.Error())
+				a.exports.error.Set(locales.Msg0046() + err.Error())
 				a.logger.Error("export save failed", "err", err)
 				return
 			}
 			if path == "" {
-				a.exportSummary.Set(locales.Msg0047())
+				a.exports.summary.Set(locales.Msg0047())
 				return
 			}
 			summary := a.exportSummaryText(result, path)
-			a.exportSummary.Set(summary)
+			a.exports.summary.Set(summary)
 			a.notice.Set(summary)
 		})
 	}()
 }
 
 func (a *App) exportDialog() {
-	ui.Dialog(a.exportOpen, func(_ ui.Element) {
+	ui.Dialog(a.exports.open, func(_ ui.Element) {
 		ui.Column().Style(exportDialogStyle).Children(func() {
 			ui.Text(locales.Msg0048).Style(envManagerTitleStyle)
 			ui.Text(locales.Msg0049).Style(exportSectionTitleStyle)
-			ui.DynamicOn(a.exportFormat.Get, func(format string) {
+			ui.DynamicOn(a.exports.format.Get, func(format string) {
 				ui.Row().Style(bodyToolbarStyle).Children(func() {
 					for _, item := range exportFormats {
 						name := item
@@ -363,7 +397,7 @@ func (a *App) exportDialog() {
 						if name == format {
 							card.Style(exportFormatCardSelectedStyle)
 						}
-						card.OnClick(func() { a.exportFormat.Set(name) })
+						card.OnClick(func() { a.exports.format.Set(name) })
 						card.Children(func() {
 							icon := ui.Box().Style(exportFormatIconStyle)
 							icon.Style(s.TextColor(exportFormatColor(name)))
@@ -376,22 +410,22 @@ func (a *App) exportDialog() {
 			ui.Text(locales.Msg0051).Style(exportSectionTitleStyle)
 			ui.Row().Style(bodyToolbarStyle).Children(func() {
 				ui.Text(locales.Msg0052).Style(paramsHintStyle)
-				ui.SelectNamed(a.exportCollection, a.exportCollectionOpts, func(id string) string {
-					return a.exportCollectionNames[id]
+				ui.SelectNamed(a.exports.collection, a.exports.collectionOpts, func(id string) string {
+					return a.exports.collectionNames[id]
 				}).Style(exportSelectTriggerStyle)
 			})
 			ui.RadioGroup(func() {
-				ui.Radio(a.exportScopeMode, "all", locales.Msg0053())
-				ui.Radio(a.exportScopeMode, "partial", locales.Msg0054())
+				ui.Radio(a.exports.scopeMode, "all", locales.Msg0053())
+				ui.Radio(a.exports.scopeMode, "partial", locales.Msg0054())
 			})
-			ui.DynamicOn(a.exportScopeMode.Get, func(mode string) {
+			ui.DynamicOn(a.exports.scopeMode.Get, func(mode string) {
 				if mode != "partial" {
 					return
 				}
-				ui.DynamicOn(func() string { return strings.Join(a.exportSelectedIDs.Get(), "\x00") }, func(string) {
+				ui.DynamicOn(func() string { return strings.Join(a.exports.selectedIDs.Get(), "\x00") }, func(string) {
 					count := len(a.exportScopeIDs())
 					button := ui.Button("").Label(locales.Msg0055()).Style(exportRangeButtonStyle)
-					button.OnClick(func() { a.exportPickerOpen.Set(true) })
+					button.OnClick(func() { a.exports.pickerOpen.Set(true) })
 					button.Children(func() {
 						ui.Text(locales.Msg0056(count)).Style(s.TextColor(accentStrong))
 						ui.Spacer()
@@ -399,12 +433,12 @@ func (a *App) exportDialog() {
 					})
 				})
 			})
-			ui.DynamicOn(a.exportError.Get, func(message string) {
+			ui.DynamicOn(a.exports.error.Get, func(message string) {
 				if strings.TrimSpace(message) != "" {
 					ui.Text(message).Style(paramsHintStyle)
 				}
 			})
-			ui.DynamicOn(a.exportSummary.Get, func(summary string) {
+			ui.DynamicOn(a.exports.summary.Get, func(summary string) {
 				if strings.TrimSpace(summary) != "" {
 					ui.Text(summary).Style(paramsHintStyle)
 				}
@@ -412,22 +446,22 @@ func (a *App) exportDialog() {
 			ui.Row().Style(bodyToolbarStyle).Children(func() {
 				ui.Spacer()
 				ui.Button(locales.Msg0018).Label(locales.Msg0057()).
-					OnClick(func() { a.exportOpen.Set(false) }).
+					OnClick(func() { a.exports.open.Set(false) }).
 					Style(exportCancelButtonStyle)
-				ui.DynamicOn(a.exportFormat.Get, func(format string) {
+				ui.DynamicOn(a.exports.format.Get, func(format string) {
 					if format == "cURL" {
 						ui.Button(locales.Msg0058).Label(locales.Msg0059()).
-							Disabled(func() bool { return a.exportBusy.Get() }).
+							Disabled(func() bool { return a.exports.busy.Get() }).
 							OnClick(func() { a.performExport(ui.Current(), false) }).
 							Style(exportSecondaryButtonStyle)
 						ui.PrimaryButton(locales.Msg0060).Label(locales.Msg0061()).
-							Disabled(func() bool { return a.exportBusy.Get() }).
+							Disabled(func() bool { return a.exports.busy.Get() }).
 							OnClick(func() { a.performExport(ui.Current(), true) }).
 							Style(exportPrimaryButtonStyle).FocusRing(false)
 						return
 					}
 					ui.PrimaryButton(locales.Msg0062).Label(locales.Msg0062()).
-						Disabled(func() bool { return a.exportBusy.Get() }).
+						Disabled(func() bool { return a.exports.busy.Get() }).
 						OnClick(func() { a.performExport(ui.Current(), false) }).
 						Style(exportPrimaryButtonStyle).FocusRing(false)
 				})
@@ -437,13 +471,13 @@ func (a *App) exportDialog() {
 }
 
 func (a *App) exportPickerDialog() {
-	ui.Dialog(a.exportPickerOpen, func(panel ui.Element) {
+	ui.Dialog(a.exports.pickerOpen, func(panel ui.Element) {
 		panel.Style(exportPickerStyle)
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(10)).Children(func() {
 			ui.Text(locales.Msg0063).Style(envManagerTitleStyle)
 			ui.ScrollView().Style(s.Width(s.Fill), s.Grow(1), s.Height(0), s.MinHeight(0), s.Background(s.Palette.Background), s.Radius(8)).Children(func() {
-				ui.DynamicOn(func() string { return strings.Join(a.exportSelectedIDs.Get(), "\x00") }, func(string) {
-					ids := a.exportSelectedIDs.Peek()
+				ui.DynamicOn(func() string { return strings.Join(a.exports.selectedIDs.Get(), "\x00") }, func(string) {
+					ids := a.exports.selectedIDs.Peek()
 					for _, option := range a.exportFilteredRequests() {
 						selected := slices.Contains(ids, option.ID)
 						row := ui.Button("").Label(locales.Msg0064() + option.Label).Style(exportRequestRowStyle)
@@ -469,11 +503,11 @@ func (a *App) exportPickerDialog() {
 			ui.Row().Style(bodyToolbarStyle).Children(func() {
 				ui.Spacer()
 				ui.Button(locales.Msg0018).Label(locales.Msg0065()).
-					OnClick(func() { a.exportPickerOpen.Set(false) }).
+					OnClick(func() { a.exports.pickerOpen.Set(false) }).
 					Style(exportCancelButtonStyle)
 				count := len(a.exportScopeIDs())
 				ui.PrimaryButton(locales.Msg0066(count)).Label(locales.Msg0067()).
-					OnClick(func() { a.exportPickerOpen.Set(false) }).
+					OnClick(func() { a.exports.pickerOpen.Set(false) }).
 					Style(exportPrimaryButtonStyle).FocusRing(false)
 			})
 		})

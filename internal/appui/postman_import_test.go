@@ -43,13 +43,13 @@ func TestPostmanImportPathAndEnvironment(t *testing.T) {
 	}
 
 	openImportFromSettings(t, tt)
-	app.importSource.Set(path)
+	app.imports.source.Set(path)
 	tt.Frame()
 	if err := tt.Click("导入"); err != nil {
 		t.Fatal(err)
 	}
 	waitForUI(t, tt, "Postman collection imported", func() bool {
-		return len(app.collections) == beforeCollections+1 && !app.importOpen.Peek()
+		return len(app.collections) == beforeCollections+1 && !app.imports.open.Peek()
 	})
 
 	imported := app.collections[len(app.collections)-1]
@@ -98,22 +98,22 @@ func TestPostmanImportDropAndWarnings(t *testing.T) {
 	if !tt.DropFiles(at, path) {
 		t.Fatal("import dialog did not accept dropped Postman file")
 	}
-	if got := app.importSource.Peek(); got != path {
+	if got := app.imports.source.Peek(); got != path {
 		t.Fatalf("import source = %q, want %q", got, path)
 	}
 	if err := tt.Click("导入"); err != nil {
 		t.Fatal(err)
 	}
 	waitForUI(t, tt, "Postman import warnings", func() bool {
-		return len(app.collections) == beforeCollections+1 && app.importDone.Peek()
+		return len(app.collections) == beforeCollections+1 && app.imports.done.Peek()
 	})
-	if !app.importOpen.Peek() {
+	if !app.imports.open.Peek() {
 		t.Fatal("dialog closed despite warnings")
 	}
-	if !strings.Contains(app.importSummary.Peek(), "已导入") {
-		t.Fatalf("import summary = %q", app.importSummary.Peek())
+	if !strings.Contains(app.imports.summary.Peek(), "已导入") {
+		t.Fatalf("import summary = %q", app.imports.summary.Peek())
 	}
-	warnings := app.importWarnings.Peek()
+	warnings := app.imports.warnings.Peek()
 	if warnings == "" || !strings.Contains(warnings, "脚本") {
 		t.Fatalf("import warnings = %q", warnings)
 	}
@@ -127,7 +127,7 @@ func TestPostmanImportDropAndWarnings(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if app.importOpen.Peek() {
+	if app.imports.open.Peek() {
 		t.Fatal("dialog did not close after pressing 关闭")
 	}
 }

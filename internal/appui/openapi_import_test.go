@@ -62,20 +62,20 @@ func TestOpenAPIImportDropFile(t *testing.T) {
 	if !tt.DropFiles(at, path, path) {
 		t.Fatal("dialog did not accept multiple dropped files")
 	}
-	if got := app.importError.Peek(); got != "一次只能拖入一个导入文件" {
+	if got := app.imports.error.Peek(); got != "一次只能拖入一个导入文件" {
 		t.Fatalf("multi-file error = %q", got)
 	}
-	if got := app.importSource.Peek(); got != "" {
+	if got := app.imports.source.Peek(); got != "" {
 		t.Fatalf("source after multi-file drop = %q, want empty", got)
 	}
 
 	if !tt.DropFiles(at, path) {
 		t.Fatal("dialog did not accept the dropped file")
 	}
-	if got := app.importSource.Peek(); got != path {
+	if got := app.imports.source.Peek(); got != path {
 		t.Fatalf("source after drop = %q, want %q", got, path)
 	}
-	if got := app.importError.Peek(); got != "" {
+	if got := app.imports.error.Peek(); got != "" {
 		t.Fatalf("import error after drop = %q", got)
 	}
 
@@ -83,7 +83,7 @@ func TestOpenAPIImportDropFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitForUI(t, tt, "dropped OpenAPI imported", func() bool {
-		return len(app.collections) == before+1 && !app.importOpen.Peek()
+		return len(app.collections) == before+1 && !app.imports.open.Peek()
 	})
 }
 
@@ -99,7 +99,7 @@ func TestOpenAPIImportDialog(t *testing.T) {
 		t.Fatal("import dialog is not shown")
 	}
 	assertFieldInsideDialog(t, tt, "OpenAPI 或 Postman 文件或 URL")
-	app.importSource.Set(path)
+	app.imports.source.Set(path)
 	tt.Frame()
 	if info, ok := tt.AccessByRole(ui.RoleTextField, "OpenAPI 或 Postman 文件或 URL"); !ok || info.Value != path {
 		t.Fatalf("source field = %+v, ok=%v", info, ok)
@@ -108,7 +108,7 @@ func TestOpenAPIImportDialog(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitForUI(t, tt, "OpenAPI collection imported", func() bool {
-		return len(app.collections) == before+1 && !app.importOpen.Peek()
+		return len(app.collections) == before+1 && !app.imports.open.Peek()
 	})
 	imported := app.collections[len(app.collections)-1]
 	if imported.name.Peek() != "Imported Demo API" {
@@ -171,21 +171,21 @@ func TestOpenAPIImportErrorStaysInDialog(t *testing.T) {
 		t.Fatal(err)
 	}
 	openImportFromSettings(t, tt)
-	app.importSource.Set(path)
+	app.imports.source.Set(path)
 	tt.Frame()
 	if err := tt.Click("导入"); err != nil {
 		t.Fatal(err)
 	}
 	waitForUI(t, tt, "OpenAPI import error", func() bool {
-		return app.importError.Peek() != "" && !app.importBusy.Peek()
+		return app.imports.error.Peek() != "" && !app.imports.busy.Peek()
 	})
-	if !app.importOpen.Peek() {
+	if !app.imports.open.Peek() {
 		t.Fatal("import dialog closed after an error")
 	}
-	if got := app.importError.Peek(); !strings.Contains(got, "仅支持 OpenAPI 3.0 和 3.1") {
+	if got := app.imports.error.Peek(); !strings.Contains(got, "仅支持 OpenAPI 3.0 和 3.1") {
 		t.Fatalf("import error = %q", got)
 	}
-	if !tt.HasText(app.importError.Peek()) {
+	if !tt.HasText(app.imports.error.Peek()) {
 		t.Fatal("import error is not shown")
 	}
 }

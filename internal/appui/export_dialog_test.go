@@ -35,12 +35,12 @@ func waitForExportSummary(t *testing.T, app *App, tt *ui.Tester, want string) {
 	t.Helper()
 	for i := 0; i < 200; i++ {
 		tt.Frame()
-		if strings.Contains(app.exportSummary.Peek(), want) {
+		if strings.Contains(app.exports.summary.Peek(), want) {
 			return
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	t.Fatalf("export summary = %q, want to contain %q", app.exportSummary.Peek(), want)
+	t.Fatalf("export summary = %q, want to contain %q", app.exports.summary.Peek(), want)
 }
 
 func TestExportDialogOpensFromContextMenu(t *testing.T) {
@@ -50,7 +50,7 @@ func TestExportDialogOpensFromContextMenu(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !app.exportOpen.Peek() {
+	if !app.exports.open.Peek() {
 		t.Fatal("export dialog did not open")
 	}
 	for _, want := range []string{"导出数据", "选择数据格式", "Postman v2.1", "导出范围", "导出全部", "导出部分接口", "导出文件"} {
@@ -80,8 +80,8 @@ func TestExportPostmanFile(t *testing.T) {
 	if !strings.Contains(string(savedData), "v2.1.0/collection.json") {
 		t.Errorf("saved data is not a Postman collection")
 	}
-	if !strings.Contains(app.exportSummary.Peek(), "跳过 1 个 WebSocket 请求") {
-		t.Errorf("summary = %q", app.exportSummary.Peek())
+	if !strings.Contains(app.exports.summary.Peek(), "跳过 1 个 WebSocket 请求") {
+		t.Errorf("summary = %q", app.exports.summary.Peek())
 	}
 }
 
@@ -92,9 +92,9 @@ func TestExportPartialSelection(t *testing.T) {
 		return "C:/downloads/partial.json", nil
 	}, nil)
 	app.openExportDialog("")
-	app.exportScopeMode.Set("partial")
+	app.exports.scopeMode.Set("partial")
 	loginID := ""
-	for _, option := range app.exportRequestOptions {
+	for _, option := range app.exports.requestOptions {
 		if strings.HasSuffix(option.Label, "登录") {
 			loginID = option.ID
 			break
@@ -103,7 +103,7 @@ func TestExportPartialSelection(t *testing.T) {
 	if loginID == "" {
 		t.Fatal("login request option not found")
 	}
-	app.exportSelectedIDs.Set([]string{loginID})
+	app.exports.selectedIDs.Set([]string{loginID})
 	tt.Frame()
 
 	if err := tt.Click("导出文件"); err != nil {
@@ -119,7 +119,7 @@ func TestExportCURLToClipboard(t *testing.T) {
 	var clipboard string
 	app, tt := newTestAppWithExport(t, nil, &clipboard)
 	app.openExportDialog("")
-	app.exportFormat.Set("cURL")
+	app.exports.format.Set("cURL")
 	tt.Frame()
 
 	if err := tt.Click("复制 cURL"); err != nil {
@@ -141,19 +141,19 @@ func TestExportContextMenuPrefillsFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !app.exportOpen.Peek() {
+	if !app.exports.open.Peek() {
 		t.Fatal("export dialog did not open")
 	}
-	if app.exportScopeMode.Peek() != "partial" {
-		t.Errorf("scope mode = %q", app.exportScopeMode.Peek())
+	if app.exports.scopeMode.Peek() != "partial" {
+		t.Errorf("scope mode = %q", app.exports.scopeMode.Peek())
 	}
-	if app.exportCollection.Peek() == "" {
+	if app.exports.collection.Peek() == "" {
 		t.Error("collection was not prefilled")
 	}
-	if len(app.exportSelectedIDs.Peek()) == 0 {
+	if len(app.exports.selectedIDs.Peek()) == 0 {
 		t.Error("no requests were prefilled from the folder")
 	}
-	for _, option := range app.exportRequestOptions {
+	for _, option := range app.exports.requestOptions {
 		if strings.Contains(option.Label, "[") || strings.Contains(option.ID, "req_") && strings.Contains(option.Label, option.ID) {
 			t.Errorf("request option exposes internal id: %q", option.Label)
 		}
@@ -163,11 +163,11 @@ func TestExportContextMenuPrefillsFolder(t *testing.T) {
 func TestExportRequestScopeShowsMethodBadge(t *testing.T) {
 	app, tt := newTestAppWithExport(t, nil, nil)
 	app.openExportDialog("")
-	app.exportScopeMode.Set("partial")
-	app.exportPickerOpen.Set(true)
+	app.exports.scopeMode.Set("partial")
+	app.exports.pickerOpen.Set(true)
 	tt.Frame()
 	method := ""
-	for _, option := range app.exportRequestOptions {
+	for _, option := range app.exports.requestOptions {
 		if strings.HasSuffix(option.Label, "登录") {
 			method = option.Method
 			break
@@ -193,10 +193,10 @@ func TestExportSaveFailureShowsError(t *testing.T) {
 	}
 	for i := 0; i < 200; i++ {
 		tt.Frame()
-		if strings.Contains(app.exportError.Peek(), "保存失败") {
+		if strings.Contains(app.exports.error.Peek(), "保存失败") {
 			return
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	t.Fatalf("export error = %q", app.exportError.Peek())
+	t.Fatalf("export error = %q", app.exports.error.Peek())
 }

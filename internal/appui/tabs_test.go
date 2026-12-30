@@ -85,7 +85,7 @@ func TestSidebarAndImportShortcuts(t *testing.T) {
 	tt.Frame()
 
 	tt.Key(ui.Cmd, ui.KeyI)
-	if !app.importOpen.Peek() {
+	if !app.imports.open.Peek() {
 		t.Fatal("Ctrl/Cmd+I did not open the import dialog")
 	}
 	before := len(app.httpTabs.Peek())

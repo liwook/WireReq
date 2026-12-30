@@ -12,7 +12,6 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liwook/WireReq/internal/cli"
-	"github.com/liwook/WireReq/internal/export"
 	"github.com/liwook/WireReq/internal/grpcengine"
 	"github.com/liwook/WireReq/internal/httpengine"
 	"github.com/liwook/WireReq/internal/i18n"
@@ -69,28 +68,19 @@ type Options struct {
 // App holds the persisted workspace state and the UI-only state of the
 // window.
 type App struct {
-	store                 *store.Store
-	httpClient            *httpengine.Client
-	wsClient              *wsengine.Client
-	grpcClient            *grpcengine.Client
-	secretStore           secrets.Store
-	saveFile              func(suggestedName string, data []byte) (string, error)
-	checkUpdate           func(context.Context) (*mygo.Update, error)
-	installUpdate         func(context.Context, *mygo.Update, func(downloaded, total int64)) error
-	relaunch              func(args ...string)
-	windowControls        WindowControls
-	windowMaximized       *ui.Signal[bool]
-	lastRelaunchArgs      []string
-	writeClipboard        func(text string) error
-	openFile              func(opts mygo.OpenDialogOptions) ([]string, error)
-	executable            string
-	exportResult          *export.Result
-	exportCollectionNames map[string]string
-	exportRequestOptions  []exportRequestOption
-	downloadCancel        context.CancelFunc
-	downloadToken         uint64
-	logger                *slog.Logger
-	titleIcon             *ui.Bitmap
+	store           *store.Store
+	httpClient      *httpengine.Client
+	wsClient        *wsengine.Client
+	grpcClient      *grpcengine.Client
+	secretStore     secrets.Store
+	saveFile        func(suggestedName string, data []byte) (string, error)
+	windowControls  WindowControls
+	windowMaximized *ui.Signal[bool]
+	writeClipboard  func(text string) error
+	openFile        func(opts mygo.OpenDialogOptions) ([]string, error)
+	executable      string
+	logger          *slog.Logger
+	titleIcon       *ui.Bitmap
 
 	mode          *ui.Signal[int]
 	notice        *ui.Signal[string]
@@ -118,35 +108,10 @@ type App struct {
 	envDeleteOpen   *ui.Signal[bool]
 	envDeleteTarget *ui.Signal[*environment]
 
-	importOpen           *ui.Signal[bool]
-	importSource         *ui.Signal[string]
-	importError          *ui.Signal[string]
-	importBusy           *ui.Signal[bool]
-	importDragOver       *ui.Signal[bool]
-	importDone           *ui.Signal[bool]
-	importSummary        *ui.Signal[string]
-	importWarnings       *ui.Signal[string]
-	exportOpen           *ui.Signal[bool]
-	exportCollection     *ui.Signal[string]
-	exportCollectionOpts *ui.Signal[[]string]
-	exportScopeMode      *ui.Signal[string]
-	exportSelectedIDs    *ui.Signal[[]string]
-	exportPickerOpen     *ui.Signal[bool]
-	exportFormat         *ui.Signal[string]
-	exportBusy           *ui.Signal[bool]
-	exportError          *ui.Signal[string]
-	exportSummary        *ui.Signal[string]
-	shortcutsOpen        *ui.Signal[bool]
-	updateChecking       *ui.Signal[bool]
-	updateNoticeOpen     *ui.Signal[bool]
-	updateNoticeKey      *ui.Signal[string]
-	updateStatusToken    uint64
-	updateInfo           *ui.Signal[*mygo.Update]
-	updateOpen           *ui.Signal[bool]
-	downloadState        *ui.Signal[string]
-	downloadProgress     *ui.Signal[float32]
-	downloadDetail       *ui.Signal[string]
-	downloadError        *ui.Signal[string]
+	imports       *importState
+	exports       *exportState
+	update        *updateState
+	shortcutsOpen *ui.Signal[bool]
 
 	language        *ui.Signal[i18n.Language]
 	theme           *ui.Signal[string]
@@ -178,16 +143,7 @@ type App struct {
 	wsActive   *ui.Memo[*request]
 	grpcActive *ui.Memo[*request]
 
-	grpcProtoOpen          *ui.Signal[bool]
-	grpcProtoTab           *ui.Signal[int]
-	grpcProtoFilesDraft    *ui.Signal[string]
-	grpcProtoDirsDraft     *ui.Signal[string]
-	grpcProtoURLDraft      *ui.Signal[string]
-	grpcProtoSecurityDraft *ui.Signal[string]
-	grpcProtoErr           *ui.Signal[string]
-	grpcProtoTLSDraft      *ui.Signal[bool]
-	grpcProtoSkipDraft     *ui.Signal[bool]
-	grpcProtoCADraft       *ui.Signal[string]
+	grpcProto *grpcProtoState
 
 	filteredTree    *ui.Memo[[]*treeNode]
 	filteredHistory *ui.Memo[[]*historyEntry]
@@ -306,96 +262,59 @@ func New(opts Options) (*App, error) {
 	history := buildRuntimeHistory(ws.History, requests)
 
 	a := &App{
-		store:                  st,
-		httpClient:             httpengine.New(httpOptionsFromPreferences(ws.Preferences)),
-		wsClient:               wsengine.New(wsengine.Options{}),
-		grpcClient:             grpcengine.New(grpcengine.Options{Timeout: time.Duration(*ws.Preferences.RequestTimeoutMs) * time.Millisecond}),
-		secretStore:            secretStore,
-		saveFile:               opts.SaveFile,
-		checkUpdate:            checkUpdate,
-		installUpdate:          installUpdate,
-		relaunch:               opts.Relaunch,
-		writeClipboard:         writeClipboard,
-		openFile:               opts.OpenFile,
-		executable:             executable,
-		exportCollectionNames:  make(map[string]string),
-		logger:                 logger,
-		mode:                   ui.NewSignal(modeHTTP),
-		windowMaximized:        ui.NewSignal(false),
-		notice:                 ui.NewSignal(""),
-		sidebarTab:             ui.NewSignal(sidebarCollections),
-		query:                  ui.NewSignal(""),
-		env:                    ui.NewSignal(activeEnv),
-		sidebarWidth:           ui.NewSignal(ws.Preferences.PanelWidths.Sidebar),
-		requestHeight:          ui.NewSignal(ws.Preferences.PanelWidths.RequestHeight),
-		collections:            collections,
-		nodes:                  map[string]*treeNode{},
-		requests:               requests,
-		envs:                   ui.NewSignalFunc(environments, nil),
-		history:                ui.NewSignalFunc(history, nil),
-		treeRev:                ui.NewSignal(0),
-		treeExpanded:           ui.NewSet[string](),
-		renameTarget:           ui.NewSignal[*treeNode](nil),
-		renameDraft:            ui.NewSignal(""),
-		deleteOpen:             ui.NewSignal(false),
-		deleteTarget:           ui.NewSignal[*treeNode](nil),
-		envManagerOpen:         ui.NewSignal(false),
-		envDeleteOpen:          ui.NewSignal(false),
-		envDeleteTarget:        ui.NewSignal[*environment](nil),
-		importOpen:             ui.NewSignal(false),
-		importSource:           ui.NewSignal(""),
-		importError:            ui.NewSignal(""),
-		importBusy:             ui.NewSignal(false),
-		importDragOver:         ui.NewSignal(false),
-		importDone:             ui.NewSignal(false),
-		importSummary:          ui.NewSignal(""),
-		importWarnings:         ui.NewSignal(""),
-		exportOpen:             ui.NewSignal(false),
-		exportCollection:       ui.NewSignal(""),
-		exportCollectionOpts:   ui.NewSignalFunc([]string{""}, nil),
-		exportScopeMode:        ui.NewSignal("all"),
-		exportSelectedIDs:      ui.NewSignalFunc([]string{}, nil),
-		exportPickerOpen:       ui.NewSignal(false),
-		exportFormat:           ui.NewSignal("Postman v2.1"),
-		exportBusy:             ui.NewSignal(false),
-		exportError:            ui.NewSignal(""),
-		exportSummary:          ui.NewSignal(""),
-		shortcutsOpen:          ui.NewSignal(false),
-		updateChecking:         ui.NewSignal(false),
-		updateNoticeOpen:       ui.NewSignal(false),
-		updateNoticeKey:        ui.NewSignal(""),
-		updateInfo:             ui.NewSignal[*mygo.Update](nil),
-		updateOpen:             ui.NewSignal(false),
-		downloadState:          ui.NewSignal("idle"),
-		downloadProgress:       ui.NewSignal[float32](0),
-		downloadDetail:         ui.NewSignal(""),
-		downloadError:          ui.NewSignal(""),
-		language:               ui.NewSignal(preferredLanguage),
-		theme:                  ui.NewSignal(preferredTheme),
-		preferencesOpen:        ui.NewSignal(false),
-		settingsOpen:           ui.NewSignal(false),
-		settingsPage:           ui.NewSignal(settingsPageAppearance),
-		appliedLanguage:        preferredLanguage,
-		appliedTheme:           preferredTheme,
-		accent:                 ui.NewSignal(normalizeAccent(ws.Preferences.Accent)),
-		background:             ui.NewSignal(normalizeBackground(ws.Preferences.Background)),
-		fontScale:              ui.NewSignal(clampFontScale(ws.Preferences.FontScale)),
-		requestTimeoutMs:       ui.NewSignal(*ws.Preferences.RequestTimeoutMs),
-		timeoutDraft:           ui.NewSignal(strconv.FormatInt(*ws.Preferences.RequestTimeoutMs, 10)),
-		followRedirects:        ui.NewSignal(*ws.Preferences.FollowRedirects),
-		noCacheHeaders:         ui.NewSignal(ws.Preferences.NoCacheHeaders),
-		onWindowClose:          ui.NewSignal(normalizeOnWindowClose(ws.Preferences.OnWindowClose)),
-		density:                ui.NewSignal(normalizeDensity(ws.Preferences.Density)),
-		grpcProtoOpen:          ui.NewSignal(false),
-		grpcProtoTab:           ui.NewSignal(0),
-		grpcProtoFilesDraft:    ui.NewSignal(""),
-		grpcProtoDirsDraft:     ui.NewSignal(""),
-		grpcProtoURLDraft:      ui.NewSignal(""),
-		grpcProtoSecurityDraft: ui.NewSignal(grpcPlain),
-		grpcProtoErr:           ui.NewSignal(""),
-		grpcProtoTLSDraft:      ui.NewSignal(false),
-		grpcProtoSkipDraft:     ui.NewSignal(false),
-		grpcProtoCADraft:       ui.NewSignal(""),
+		store:            st,
+		httpClient:       httpengine.New(httpOptionsFromPreferences(ws.Preferences)),
+		wsClient:         wsengine.New(wsengine.Options{}),
+		grpcClient:       grpcengine.New(grpcengine.Options{Timeout: time.Duration(*ws.Preferences.RequestTimeoutMs) * time.Millisecond}),
+		secretStore:      secretStore,
+		saveFile:         opts.SaveFile,
+		writeClipboard:   writeClipboard,
+		openFile:         opts.OpenFile,
+		executable:       executable,
+		logger:           logger,
+		mode:             ui.NewSignal(modeHTTP),
+		windowMaximized:  ui.NewSignal(false),
+		notice:           ui.NewSignal(""),
+		sidebarTab:       ui.NewSignal(sidebarCollections),
+		query:            ui.NewSignal(""),
+		env:              ui.NewSignal(activeEnv),
+		sidebarWidth:     ui.NewSignal(ws.Preferences.PanelWidths.Sidebar),
+		requestHeight:    ui.NewSignal(ws.Preferences.PanelWidths.RequestHeight),
+		collections:      collections,
+		nodes:            map[string]*treeNode{},
+		requests:         requests,
+		envs:             ui.NewSignalFunc(environments, nil),
+		history:          ui.NewSignalFunc(history, nil),
+		treeRev:          ui.NewSignal(0),
+		treeExpanded:     ui.NewSet[string](),
+		renameTarget:     ui.NewSignal[*treeNode](nil),
+		renameDraft:      ui.NewSignal(""),
+		deleteOpen:       ui.NewSignal(false),
+		deleteTarget:     ui.NewSignal[*treeNode](nil),
+		envManagerOpen:   ui.NewSignal(false),
+		envDeleteOpen:    ui.NewSignal(false),
+		envDeleteTarget:  ui.NewSignal[*environment](nil),
+		imports:          newImportState(),
+		exports:          newExportState(),
+		update:           newUpdateState(checkUpdate, installUpdate, opts.Relaunch),
+		shortcutsOpen:    ui.NewSignal(false),
+		language:         ui.NewSignal(preferredLanguage),
+		theme:            ui.NewSignal(preferredTheme),
+		preferencesOpen:  ui.NewSignal(false),
+		settingsOpen:     ui.NewSignal(false),
+		settingsPage:     ui.NewSignal(settingsPageAppearance),
+		appliedLanguage:  preferredLanguage,
+		appliedTheme:     preferredTheme,
+		accent:           ui.NewSignal(normalizeAccent(ws.Preferences.Accent)),
+		background:       ui.NewSignal(normalizeBackground(ws.Preferences.Background)),
+		fontScale:        ui.NewSignal(clampFontScale(ws.Preferences.FontScale)),
+		requestTimeoutMs: ui.NewSignal(*ws.Preferences.RequestTimeoutMs),
+		timeoutDraft:     ui.NewSignal(strconv.FormatInt(*ws.Preferences.RequestTimeoutMs, 10)),
+		followRedirects:  ui.NewSignal(*ws.Preferences.FollowRedirects),
+		noCacheHeaders:   ui.NewSignal(ws.Preferences.NoCacheHeaders),
+		onWindowClose:    ui.NewSignal(normalizeOnWindowClose(ws.Preferences.OnWindowClose)),
+		density:          ui.NewSignal(normalizeDensity(ws.Preferences.Density)),
+		grpcProto:        newGRPCProtoState(),
 	}
 	if len(opts.AppIcon) > 0 {
 		if icon, err := ui.DecodeBitmapScaled(opts.AppIcon, 64); err == nil {

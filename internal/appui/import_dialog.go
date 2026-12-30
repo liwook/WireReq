@@ -18,45 +18,70 @@ import (
 	"github.com/liwook/WireReq/internal/workspace"
 )
 
+// importState holds the import dialog's UI state.
+type importState struct {
+	open     *ui.Signal[bool]
+	source   *ui.Signal[string]
+	error    *ui.Signal[string]
+	busy     *ui.Signal[bool]
+	dragOver *ui.Signal[bool]
+	done     *ui.Signal[bool]
+	summary  *ui.Signal[string]
+	warnings *ui.Signal[string]
+}
+
+func newImportState() *importState {
+	return &importState{
+		open:     ui.NewSignal(false),
+		source:   ui.NewSignal(""),
+		error:    ui.NewSignal(""),
+		busy:     ui.NewSignal(false),
+		dragOver: ui.NewSignal(false),
+		done:     ui.NewSignal(false),
+		summary:  ui.NewSignal(""),
+		warnings: ui.NewSignal(""),
+	}
+}
+
 const maxImportSourceBytes = 10 << 20
 
 func (a *App) openImportDialog() {
-	a.importError.Set("")
-	a.importDragOver.Set(false)
-	a.importDone.Set(false)
-	a.importSummary.Set("")
-	a.importWarnings.Set("")
-	a.importOpen.Set(true)
+	a.imports.error.Set("")
+	a.imports.dragOver.Set(false)
+	a.imports.done.Set(false)
+	a.imports.summary.Set("")
+	a.imports.warnings.Set("")
+	a.imports.open.Set(true)
 }
 
 func (a *App) closeImportDialog() {
-	a.importOpen.Set(false)
-	a.importBusy.Set(false)
-	a.importDragOver.Set(false)
+	a.imports.open.Set(false)
+	a.imports.busy.Set(false)
+	a.imports.dragOver.Set(false)
 }
 
 func (a *App) acceptImportFiles(files []string) {
-	a.importDragOver.Set(false)
-	if a.importBusy.Peek() || a.importDone.Peek() || len(files) == 0 {
+	a.imports.dragOver.Set(false)
+	if a.imports.busy.Peek() || a.imports.done.Peek() || len(files) == 0 {
 		return
 	}
 	if len(files) != 1 {
-		a.importError.Set(locales.Msg0152())
+		a.imports.error.Set(locales.Msg0152())
 		return
 	}
 	path := strings.TrimSpace(files[0])
 	if path == "" {
-		a.importError.Set(locales.Msg0153())
+		a.imports.error.Set(locales.Msg0153())
 		return
 	}
-	a.importSource.Set(path)
-	a.importError.Set("")
+	a.imports.source.Set(path)
+	a.imports.error.Set("")
 }
 
 func (a *App) importDialog() {
-	ui.Dialog(a.importOpen, func(panel ui.Element) {
+	ui.Dialog(a.imports.open, func(panel ui.Element) {
 		panel.
-			OnFileDragOver(a.importDragOver.Set).
+			OnFileDragOver(a.imports.dragOver.Set).
 			OnFileDrop(func(files []string) { a.acceptImportFiles(files) })
 		ui.Column().Style(importDialogStyle).Children(func() {
 			ui.Text(locales.Msg0154).Style(envManagerTitleStyle)
@@ -65,56 +90,56 @@ func (a *App) importDialog() {
 			ui.Text(locales.Msg0156).
 				Style(paramsHintStyle)
 			ui.Text(locales.Msg0157).Style(bodyModeLabelStyle)
-			ui.TextInput(a.importSource).
+			ui.TextInput(a.imports.source).
 				Placeholder(locales.Msg0158()).
 				Label(locales.Msg0157()).
 				Style(s.Width(s.Fill), s.MinWidth(0)).
-				Disabled(func() bool { return a.importBusy.Get() || a.importDone.Get() })
+				Disabled(func() bool { return a.imports.busy.Get() || a.imports.done.Get() })
 			ui.Box().
 				Style(s.Dynamic(func() s.Attr {
-					if a.importDragOver.Get() {
+					if a.imports.dragOver.Get() {
 						return importDropZoneHotStyle
 					}
 					return importDropZoneStyle
 				})).
-				OnFileDragOver(a.importDragOver.Set).
+				OnFileDragOver(a.imports.dragOver.Set).
 				OnFileDrop(func(files []string) { a.acceptImportFiles(files) }).
 				Children(func() {
 					ui.Text(locales.Msg0159).Style(paramsHintStyle)
 				})
 			ui.Text(locales.Msg0160).Style(paramsHintStyle).
-				Hidden(func() bool { return !a.importBusy.Get() })
-			ui.Text(a.importError).Style(fieldErrorStyle).Selectable().
-				Hidden(func() bool { return a.importError.Get() == "" })
-			ui.Show(func() bool { return a.importDone.Get() }, func() {
-				ui.Text(a.importSummary).Style(importSummaryStyle)
-				ui.Show(func() bool { return a.importWarnings.Get() != "" }, func() {
+				Hidden(func() bool { return !a.imports.busy.Get() })
+			ui.Text(a.imports.error).Style(fieldErrorStyle).Selectable().
+				Hidden(func() bool { return a.imports.error.Get() == "" })
+			ui.Show(func() bool { return a.imports.done.Get() }, func() {
+				ui.Text(a.imports.summary).Style(importSummaryStyle)
+				ui.Show(func() bool { return a.imports.warnings.Get() != "" }, func() {
 					ui.Text(locales.Msg0161).Style(bodyModeLabelStyle)
 					ui.ScrollView().Style(importWarningListStyle).Children(func() {
-						ui.Text(a.importWarnings).Style(paramsHintStyle).Selectable()
+						ui.Text(a.imports.warnings).Style(paramsHintStyle).Selectable()
 					})
 				})
 			})
 			ui.Row().Style(bodyToolbarStyle).Children(func() {
 				ui.Spacer()
-				ui.Show(func() bool { return !a.importDone.Get() }, func() {
+				ui.Show(func() bool { return !a.imports.done.Get() }, func() {
 					ui.Button(locales.Msg0018).Label(locales.Msg0018()).
-						Disabled(func() bool { return a.importBusy.Get() }).
+						Disabled(func() bool { return a.imports.busy.Get() }).
 						OnClick(func() { a.closeImportDialog() })
 				})
 				primaryLabel := func() string {
-					if a.importDone.Get() {
+					if a.imports.done.Get() {
 						return locales.Msg0021()
 					}
-					return importActionLabel(a.importBusy.Get())
+					return importActionLabel(a.imports.busy.Get())
 				}
 				ui.PrimaryButton(primaryLabel).
 					Label(primaryLabel).
 					Disabled(func() bool {
-						return a.importBusy.Get() || (!a.importDone.Get() && strings.TrimSpace(a.importSource.Get()) == "")
+						return a.imports.busy.Get() || (!a.imports.done.Get() && strings.TrimSpace(a.imports.source.Get()) == "")
 					}).
 					OnClick(func() {
-						if a.importDone.Peek() {
+						if a.imports.done.Peek() {
 							a.closeImportDialog()
 							return
 						}
@@ -133,26 +158,26 @@ func importActionLabel(busy bool) string {
 }
 
 func (a *App) importDocument() {
-	if a.importBusy.Peek() || a.importDone.Peek() {
+	if a.imports.busy.Peek() || a.imports.done.Peek() {
 		return
 	}
-	source := strings.TrimSpace(a.importSource.Peek())
+	source := strings.TrimSpace(a.imports.source.Peek())
 	if source == "" {
-		a.importError.Set(locales.Msg0164())
+		a.imports.error.Set(locales.Msg0164())
 		return
 	}
-	a.importBusy.Set(true)
-	a.importError.Set("")
-	a.importDone.Set(false)
-	a.importSummary.Set("")
-	a.importWarnings.Set("")
+	a.imports.busy.Set(true)
+	a.imports.error.Set("")
+	a.imports.done.Set(false)
+	a.imports.summary.Set("")
+	a.imports.warnings.Set("")
 	c := ui.Current()
 	go func() {
 		data, err := loadImportSource(source)
 		if err != nil {
 			c.Post(func() {
-				a.importBusy.Set(false)
-				a.importError.Set(locales.Msg0165() + err.Error())
+				a.imports.busy.Set(false)
+				a.imports.error.Set(locales.Msg0165() + err.Error())
 				a.logger.Error("import failed", "err", err)
 			})
 			return
@@ -161,8 +186,8 @@ func (a *App) importDocument() {
 			result, err := postman.Import(data)
 			if err != nil {
 				c.Post(func() {
-					a.importBusy.Set(false)
-					a.importError.Set(locales.Msg0165() + err.Error())
+					a.imports.busy.Set(false)
+					a.imports.error.Set(locales.Msg0165() + err.Error())
 				})
 				return
 			}
@@ -174,8 +199,8 @@ func (a *App) importDocument() {
 		collection, err := openapi.Import(data)
 		if err != nil {
 			c.Post(func() {
-				a.importBusy.Set(false)
-				a.importError.Set(locales.Msg0165() + err.Error())
+				a.imports.busy.Set(false)
+				a.imports.error.Set(locales.Msg0165() + err.Error())
 				a.logger.Error("import failed", "err", err)
 			})
 			return
@@ -188,25 +213,25 @@ func (a *App) importDocument() {
 
 func (a *App) finishImport(root workspace.Node, environment *workspace.Environment, warnings []string) {
 	count := a.addImportedCollection(root)
-	a.importBusy.Set(false)
+	a.imports.busy.Set(false)
 	if count == 0 {
-		a.importError.Set(locales.Msg0166())
+		a.imports.error.Set(locales.Msg0166())
 		a.logger.Warn("import contained no requests", "collection", root.Name)
 		return
 	}
 	a.addImportedEnvironment(environment)
-	a.importError.Set("")
+	a.imports.error.Set("")
 	summary := locales.Msg0167(root.Name, count)
 	if len(warnings) > 0 {
 		a.logger.Warn("import completed with warnings", "collection", root.Name, "count", len(warnings))
 		withWarnings := locales.Msg0168(summary, len(warnings))
-		a.importDone.Set(true)
-		a.importSummary.Set(withWarnings)
-		a.importWarnings.Set(strings.Join(warnings, "\n"))
+		a.imports.done.Set(true)
+		a.imports.summary.Set(withWarnings)
+		a.imports.warnings.Set(strings.Join(warnings, "\n"))
 		a.notice.Set(withWarnings)
 		return
 	}
-	a.importOpen.Set(false)
+	a.imports.open.Set(false)
 	a.notice.Set(summary)
 }
 

@@ -13,6 +13,48 @@ import (
 	"github.com/liwook/WireReq/locales"
 )
 
+// updateState holds the update check, download and dialog state.
+type updateState struct {
+	check    func(context.Context) (*mygo.Update, error)
+	install  func(context.Context, *mygo.Update, func(downloaded, total int64)) error
+	relaunch func(args ...string)
+
+	checking         *ui.Signal[bool]
+	noticeOpen       *ui.Signal[bool]
+	noticeKey        *ui.Signal[string]
+	statusToken      uint64
+	info             *ui.Signal[*mygo.Update]
+	open             *ui.Signal[bool]
+	downloadState    *ui.Signal[string]
+	downloadProgress *ui.Signal[float32]
+	downloadDetail   *ui.Signal[string]
+	downloadError    *ui.Signal[string]
+	downloadCancel   context.CancelFunc
+	downloadToken    uint64
+	lastRelaunchArgs []string
+}
+
+func newUpdateState(
+	check func(context.Context) (*mygo.Update, error),
+	install func(context.Context, *mygo.Update, func(downloaded, total int64)) error,
+	relaunch func(args ...string),
+) *updateState {
+	return &updateState{
+		check:            check,
+		install:          install,
+		relaunch:         relaunch,
+		checking:         ui.NewSignal(false),
+		noticeOpen:       ui.NewSignal(false),
+		noticeKey:        ui.NewSignal(""),
+		info:             ui.NewSignal[*mygo.Update](nil),
+		open:             ui.NewSignal(false),
+		downloadState:    ui.NewSignal("idle"),
+		downloadProgress: ui.NewSignal[float32](0),
+		downloadDetail:   ui.NewSignal(""),
+		downloadError:    ui.NewSignal(""),
+	}
+}
+
 const (
 	updateCheckDelay     = 3 * time.Second
 	updateReleaseBaseURL = "https://github.com/liwook/WireReq/releases/tag/v"
@@ -35,55 +77,55 @@ func (a *App) installUpdateCheck() {
 func (a *App) checkForUpdate(ctx *ui.Context, manual, notify bool) {
 	var token uint64
 	if manual {
-		a.updateStatusToken++
-		token = a.updateStatusToken
-		a.updateChecking.Set(true)
-		a.updateNoticeOpen.Set(false)
+		a.update.statusToken++
+		token = a.update.statusToken
+		a.update.checking.Set(true)
+		a.update.noticeOpen.Set(false)
 	} else {
-		token = a.updateStatusToken
+		token = a.update.statusToken
 	}
 	go func() {
-		update, err := a.checkUpdate(context.Background())
+		update, err := a.update.check(context.Background())
 		ctx.Post(func() {
-			if manual && a.updateStatusToken != token {
+			if manual && a.update.statusToken != token {
 				return
 			}
-			if !manual && a.updateChecking.Peek() {
+			if !manual && a.update.checking.Peek() {
 				return
 			}
 			if manual {
-				a.updateChecking.Set(false)
+				a.update.checking.Set(false)
 			}
 			if err != nil {
 				if !manual {
 					return
 				}
 				if errors.Is(err, mygo.ErrUpdatesDisabled) {
-					a.updateNoticeKey.Set("当前版本不支持自动更新")
+					a.update.noticeKey.Set("当前版本不支持自动更新")
 				} else {
-					a.updateNoticeKey.Set("检查更新失败，请稍后重试")
+					a.update.noticeKey.Set("检查更新失败，请稍后重试")
 				}
-				a.updateNoticeOpen.Set(true)
+				a.update.noticeOpen.Set(true)
 				return
 			}
 			if update == nil {
 				if !manual {
 					return
 				}
-				a.updateNoticeKey.Set("WireReq 已是最新版本")
-				a.updateNoticeOpen.Set(true)
+				a.update.noticeKey.Set("WireReq 已是最新版本")
+				a.update.noticeOpen.Set(true)
 				return
 			}
 			if manual {
-				a.updateStatusToken++
-				a.updateNoticeOpen.Set(false)
+				a.update.statusToken++
+				a.update.noticeOpen.Set(false)
 			}
-			a.downloadState.Set(downloadIdle)
-			a.downloadError.Set("")
-			a.downloadProgress.Set(0)
-			a.downloadDetail.Set("")
-			a.updateInfo.Set(update)
-			a.updateOpen.Set(true)
+			a.update.downloadState.Set(downloadIdle)
+			a.update.downloadError.Set("")
+			a.update.downloadProgress.Set(0)
+			a.update.downloadDetail.Set("")
+			a.update.info.Set(update)
+			a.update.open.Set(true)
 			if notify {
 				notifyUpdate(update.Version)
 			}
@@ -122,7 +164,7 @@ func (a *App) versionLine() string {
 }
 
 func (a *App) updateNoticeDialog() {
-	ui.Dialog(a.updateNoticeOpen, func(panel ui.Element) {
+	ui.Dialog(a.update.noticeOpen, func(panel ui.Element) {
 		panel.Style(
 			s.Width(320), s.MaxWidth(320), s.MinHeight(280),
 			s.Padding(26, 22), s.Align(s.Center), s.Justify(s.Center), s.Gap(12),
@@ -140,11 +182,11 @@ func (a *App) updateNoticeDialog() {
 			}
 			ui.Text("WireReq").Style(s.FontSize(18), s.FontWeight(s.Bold))
 			ui.Text(func() string { return a.versionLine() }).Style(paramsHintStyle)
-			ui.DynamicOn(a.updateNoticeKey.Get, func(key string) {
+			ui.DynamicOn(a.update.noticeKey.Get, func(key string) {
 				ui.Text(locales.BySource(key)).Style(paramsHintStyle)
 			})
 			ui.Button(locales.Msg0296).Label(locales.Msg0296).
-				OnClick(func() { a.updateNoticeOpen.Set(false) }).
+				OnClick(func() { a.update.noticeOpen.Set(false) }).
 				Style(s.Width(160), s.Height(34))
 		})
 	})
@@ -188,17 +230,17 @@ func (a *App) startDownload(ctx *ui.Context, update *mygo.Update) {
 	if update == nil {
 		return
 	}
-	a.downloadError.Set("")
-	a.downloadProgress.Set(0)
-	a.downloadDetail.Set(locales.Msg0310())
-	a.downloadState.Set(downloadDownloading)
+	a.update.downloadError.Set("")
+	a.update.downloadProgress.Set(0)
+	a.update.downloadDetail.Set(locales.Msg0310())
+	a.update.downloadState.Set(downloadDownloading)
 
-	a.downloadToken++
-	token := a.downloadToken
+	a.update.downloadToken++
+	token := a.update.downloadToken
 	installCtx, cancel := context.WithCancel(context.Background())
-	a.downloadCancel = cancel
+	a.update.downloadCancel = cancel
 	go func() {
-		err := a.installUpdate(installCtx, update, func(done, total int64) {
+		err := a.update.install(installCtx, update, func(done, total int64) {
 			progress := float32(0)
 			if total > 0 && done > 0 {
 				progress = float32(done) / float32(total)
@@ -208,58 +250,58 @@ func (a *App) startDownload(ctx *ui.Context, update *mygo.Update) {
 			}
 			detail := formatDownloadProgress(done, total)
 			ctx.Post(func() {
-				if a.downloadToken != token {
+				if a.update.downloadToken != token {
 					return
 				}
 				if total > 0 {
-					a.downloadProgress.Set(progress)
+					a.update.downloadProgress.Set(progress)
 				}
-				a.downloadDetail.Set(detail)
+				a.update.downloadDetail.Set(detail)
 			})
 		})
 		ctx.Post(func() {
-			if a.downloadToken != token {
+			if a.update.downloadToken != token {
 				return
 			}
-			a.downloadCancel = nil
+			a.update.downloadCancel = nil
 			switch {
 			case err == nil:
-				a.downloadProgress.Set(1)
-				a.downloadDetail.Set(locales.Msg0311())
-				a.downloadState.Set(downloadDone)
+				a.update.downloadProgress.Set(1)
+				a.update.downloadDetail.Set(locales.Msg0311())
+				a.update.downloadState.Set(downloadDone)
 				a.savePreferencesNow()
 				a.restartAfterUpdate()
 			case errors.Is(err, context.Canceled):
-				a.downloadError.Set(locales.Msg0304())
-				a.downloadState.Set(downloadCancelled)
+				a.update.downloadError.Set(locales.Msg0304())
+				a.update.downloadState.Set(downloadCancelled)
 			default:
-				a.downloadError.Set(locales.Msg0302() + err.Error())
-				a.downloadState.Set(downloadErrorState)
+				a.update.downloadError.Set(locales.Msg0302() + err.Error())
+				a.update.downloadState.Set(downloadErrorState)
 			}
 		})
 	}()
 }
 
 func (a *App) cancelDownload() {
-	if a.downloadCancel != nil {
-		a.downloadCancel()
+	if a.update.downloadCancel != nil {
+		a.update.downloadCancel()
 	}
 }
 
 func (a *App) restartAfterUpdate() {
-	a.lastRelaunchArgs = []string{"--updated"}
-	if a.relaunch != nil {
-		a.relaunch(a.lastRelaunchArgs...)
+	a.update.lastRelaunchArgs = []string{"--updated"}
+	if a.update.relaunch != nil {
+		a.update.relaunch(a.update.lastRelaunchArgs...)
 		return
 	}
-	mygo.App.Relaunch(a.lastRelaunchArgs...)
+	mygo.App.Relaunch(a.update.lastRelaunchArgs...)
 }
 
 func (a *App) updateDialog() {
-	ui.Dialog(a.updateOpen, func(_ ui.Element) {
+	ui.Dialog(a.update.open, func(_ ui.Element) {
 		ui.Column().Style(updateDialogStyle).Children(func() {
 			ui.Text(locales.Msg0305).Style(envManagerTitleStyle)
-			info := a.updateInfo.Peek()
+			info := a.update.info.Peek()
 			if info == nil {
 				return
 			}
@@ -272,28 +314,28 @@ func (a *App) updateDialog() {
 			ui.ScrollView().Style(s.Width(s.Fill), s.Height(220), s.Overflow(s.Scroll)).Children(func() {
 				ui.Text(notes).Style(updateNotesStyle)
 			})
-			ui.DynamicOn(a.downloadState.Get, func(state string) {
+			ui.DynamicOn(a.update.downloadState.Get, func(state string) {
 				switch state {
 				case downloadDownloading:
-					ui.DynamicOn(a.downloadDetail.Get, func(detail string) {
+					ui.DynamicOn(a.update.downloadDetail.Get, func(detail string) {
 						ui.Text(detail).Style(paramsHintStyle)
 					})
-					ui.DynamicOn(a.downloadProgress.Get, func(progress float32) {
+					ui.DynamicOn(a.update.downloadProgress.Get, func(progress float32) {
 						ui.ProgressBar(progress).Style(s.Width(s.Fill))
 					})
 				case downloadDone:
-					ui.DynamicOn(a.downloadDetail.Get, func(detail string) {
+					ui.DynamicOn(a.update.downloadDetail.Get, func(detail string) {
 						if strings.TrimSpace(detail) != "" {
 							ui.Text(detail).Style(paramsHintStyle)
 						}
 					})
 				case downloadErrorState, downloadCancelled:
-					ui.Text(a.downloadError.Peek()).Style(paramsHintStyle)
+					ui.Text(a.update.downloadError.Peek()).Style(paramsHintStyle)
 				}
 			})
 			ui.Row().Style(bodyToolbarStyle).Children(func() {
 				ui.Spacer()
-				ui.DynamicOn(a.downloadState.Get, func(state string) {
+				ui.DynamicOn(a.update.downloadState.Get, func(state string) {
 					switch state {
 					case downloadDownloading:
 						ui.Button(locales.Msg0018).Label(locales.Msg0313()).
@@ -301,11 +343,11 @@ func (a *App) updateDialog() {
 							Style(responseLiveButtonStyle)
 					case downloadDone:
 						ui.Button(locales.Msg0021).Label(locales.Msg0316()).
-							OnClick(func() { a.updateOpen.Set(false) }).
+							OnClick(func() { a.update.open.Set(false) }).
 							Style(responseLiveButtonStyle)
 					default:
 						ui.Button(locales.Msg0317).Label(locales.Msg0318()).
-							OnClick(func() { a.updateOpen.Set(false) }).
+							OnClick(func() { a.update.open.Set(false) }).
 							Style(responseLiveButtonStyle)
 						if state == downloadErrorState {
 							ui.Button(locales.Msg0303).Label(locales.Msg0303()).

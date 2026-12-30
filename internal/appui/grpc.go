@@ -16,6 +16,35 @@ import (
 	"github.com/liwook/WireReq/locales"
 )
 
+// grpcProtoState holds the gRPC proto source dialog state.
+type grpcProtoState struct {
+	open          *ui.Signal[bool]
+	tab           *ui.Signal[int]
+	filesDraft    *ui.Signal[string]
+	dirsDraft     *ui.Signal[string]
+	urlDraft      *ui.Signal[string]
+	securityDraft *ui.Signal[string]
+	err           *ui.Signal[string]
+	tlsDraft      *ui.Signal[bool]
+	skipDraft     *ui.Signal[bool]
+	caDraft       *ui.Signal[string]
+}
+
+func newGRPCProtoState() *grpcProtoState {
+	return &grpcProtoState{
+		open:          ui.NewSignal(false),
+		tab:           ui.NewSignal(0),
+		filesDraft:    ui.NewSignal(""),
+		dirsDraft:     ui.NewSignal(""),
+		urlDraft:      ui.NewSignal(""),
+		securityDraft: ui.NewSignal(grpcPlain),
+		err:           ui.NewSignal(""),
+		tlsDraft:      ui.NewSignal(false),
+		skipDraft:     ui.NewSignal(false),
+		caDraft:       ui.NewSignal(""),
+	}
+}
+
 const (
 	grpcPlain   = "plain"
 	grpcTLSMode = "tls"
@@ -409,81 +438,81 @@ func (a *App) openGRPCProtoDialog(req *request) {
 	if req == nil {
 		return
 	}
-	a.grpcProtoFilesDraft.Set(req.grpcProtoFiles.Get())
-	a.grpcProtoDirsDraft.Set(req.grpcImportPaths.Get())
-	a.grpcProtoURLDraft.Set(req.grpcReflectionAddr.Get())
-	a.grpcProtoSecurityDraft.Set(securityMode(req.grpcTLS.Get()))
-	a.grpcProtoSkipDraft.Set(req.grpcSkipTLS.Get())
-	a.grpcProtoCADraft.Set(req.grpcCACert.Get())
-	a.grpcProtoErr.Set("")
+	a.grpcProto.filesDraft.Set(req.grpcProtoFiles.Get())
+	a.grpcProto.dirsDraft.Set(req.grpcImportPaths.Get())
+	a.grpcProto.urlDraft.Set(req.grpcReflectionAddr.Get())
+	a.grpcProto.securityDraft.Set(securityMode(req.grpcTLS.Get()))
+	a.grpcProto.skipDraft.Set(req.grpcSkipTLS.Get())
+	a.grpcProto.caDraft.Set(req.grpcCACert.Get())
+	a.grpcProto.err.Set("")
 	if req.grpcProtoSrc.Get() == protoFiles {
-		a.grpcProtoTab.Set(0)
+		a.grpcProto.tab.Set(0)
 	} else {
-		a.grpcProtoTab.Set(1)
+		a.grpcProto.tab.Set(1)
 	}
-	a.grpcProtoOpen.Set(true)
+	a.grpcProto.open.Set(true)
 }
 
 func (a *App) applyGRPCProtoDialog() {
 	req := a.grpcActive.Get()
 	if req == nil {
-		a.grpcProtoOpen.Set(false)
+		a.grpcProto.open.Set(false)
 		return
 	}
-	if a.grpcProtoTab.Get() == 0 {
-		if len(splitCSV(a.grpcProtoFilesDraft.Get())) == 0 {
-			a.grpcProtoErr.Set(locales.Msg0544())
+	if a.grpcProto.tab.Get() == 0 {
+		if len(splitCSV(a.grpcProto.filesDraft.Get())) == 0 {
+			a.grpcProto.err.Set(locales.Msg0544())
 			return
 		}
 		req.grpcProtoSrc.Set(protoFiles)
-		req.grpcProtoFiles.Set(a.grpcProtoFilesDraft.Get())
-		req.grpcImportPaths.Set(a.grpcProtoDirsDraft.Get())
+		req.grpcProtoFiles.Set(a.grpcProto.filesDraft.Get())
+		req.grpcImportPaths.Set(a.grpcProto.dirsDraft.Get())
 	} else {
-		url := strings.TrimSpace(a.grpcProtoURLDraft.Get())
+		url := strings.TrimSpace(a.grpcProto.urlDraft.Get())
 		if url == "" && strings.TrimSpace(req.grpcAddress.Get()) == "" {
-			a.grpcProtoErr.Set(locales.Msg0543())
+			a.grpcProto.err.Set(locales.Msg0543())
 			return
 		}
-		tls := a.grpcProtoSecurityDraft.Get() == grpcTLSMode
+		tls := a.grpcProto.securityDraft.Get() == grpcTLSMode
 		req.grpcProtoSrc.Set(protoReflection)
 		req.grpcReflectionAddr.Set(url)
 		req.grpcTLS.Set(tls)
 		req.grpcSecurity.Set(securityMode(tls))
-		req.grpcSkipTLS.Set(a.grpcProtoSkipDraft.Get())
-		req.grpcCACert.Set(a.grpcProtoCADraft.Get())
+		req.grpcSkipTLS.Set(a.grpcProto.skipDraft.Get())
+		req.grpcCACert.Set(a.grpcProto.caDraft.Get())
 	}
-	a.grpcProtoErr.Set("")
-	a.grpcProtoOpen.Set(false)
+	a.grpcProto.err.Set("")
+	a.grpcProto.open.Set(false)
 	a.loadGRPCMethods(req)
 }
 
 func (a *App) grpcProtoDialog() {
-	ui.Dialog(a.grpcProtoOpen, func(panel ui.Element) {
+	ui.Dialog(a.grpcProto.open, func(panel ui.Element) {
 		panel.Style(s.Width(600), s.MaxWidth(600))
-		ui.Watch(a.grpcProtoTab.Get, func(_, _ int) { a.grpcProtoErr.Set("") })
-		ui.Watch(a.grpcProtoSecurityDraft.Get, func(_, _ string) { a.grpcProtoErr.Set("") })
+		ui.Watch(a.grpcProto.tab.Get, func(_, _ int) { a.grpcProto.err.Set("") })
+		ui.Watch(a.grpcProto.securityDraft.Get, func(_, _ string) { a.grpcProto.err.Set("") })
 		ui.Column().Style(s.Width(s.Fill), s.Gap(12)).Children(func() {
 			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center)).Children(func() {
 				ui.Text(locales.Msg0545).Style(envManagerTitleStyle)
 				ui.Spacer()
 				ui.Button("×").Label(locales.Msg0021()).Tooltip(locales.Msg0021()).
 					OnClick(func() {
-						a.grpcProtoErr.Set("")
-						a.grpcProtoOpen.Set(false)
+						a.grpcProto.err.Set("")
+						a.grpcProto.open.Set(false)
 					}).Style(sidebarClearButtonStyle)
 			})
-			ui.Tabs(a.grpcProtoTab, locales.Msg0546(), locales.Msg0547()).Label(locales.Msg0545())
+			ui.Tabs(a.grpcProto.tab, locales.Msg0546(), locales.Msg0547()).Label(locales.Msg0545())
 
-			ui.Show(func() bool { return a.grpcProtoTab.Get() == 0 }, func() {
+			ui.Show(func() bool { return a.grpcProto.tab.Get() == 0 }, func() {
 				ui.Column().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
 					ui.Text(locales.Msg0526).Style(bodyModeLabelStyle)
 					ui.Row().Style(bodyToolbarStyle, s.MinWidth(0)).Children(func() {
-						ui.TextInput(a.grpcProtoFilesDraft).Placeholder(locales.Msg0534()).Label(locales.Msg0534()).
+						ui.TextInput(a.grpcProto.filesDraft).Placeholder(locales.Msg0534()).Label(locales.Msg0534()).
 							Style(s.Grow(1), s.MinWidth(0))
 						ui.Button(locales.Msg0541()).Label(locales.Msg0541()).
 							Tooltip(locales.Msg0541()).
 							OnClick(func() {
-								a.pickGRPCPaths(a.grpcProtoFilesDraft, mygo.OpenDialogOptions{
+								a.pickGRPCPaths(a.grpcProto.filesDraft, mygo.OpenDialogOptions{
 									Title:    locales.Msg0541(),
 									Filters:  []mygo.FileFilter{{Name: "Protobuf", Extensions: []string{"proto"}}},
 									Multiple: true,
@@ -492,12 +521,12 @@ func (a *App) grpcProtoDialog() {
 					})
 					ui.Text(locales.Msg0548).Style(bodyModeLabelStyle)
 					ui.Row().Style(bodyToolbarStyle, s.MinWidth(0)).Children(func() {
-						ui.TextInput(a.grpcProtoDirsDraft).Placeholder(locales.Msg0535()).Label(locales.Msg0535()).
+						ui.TextInput(a.grpcProto.dirsDraft).Placeholder(locales.Msg0535()).Label(locales.Msg0535()).
 							Style(s.Grow(1), s.MinWidth(0))
 						ui.Button(locales.Msg0549()).Label(locales.Msg0549()).
 							Tooltip(locales.Msg0549()).
 							OnClick(func() {
-								a.pickGRPCPaths(a.grpcProtoDirsDraft, mygo.OpenDialogOptions{
+								a.pickGRPCPaths(a.grpcProto.dirsDraft, mygo.OpenDialogOptions{
 									Title:     locales.Msg0549(),
 									Directory: true,
 									Multiple:  true,
@@ -508,25 +537,25 @@ func (a *App) grpcProtoDialog() {
 				})
 			})
 
-			ui.Show(func() bool { return a.grpcProtoTab.Get() == 1 }, func() {
+			ui.Show(func() bool { return a.grpcProto.tab.Get() == 1 }, func() {
 				ui.Column().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
 					ui.Text(locales.Msg0550).Style(bodyModeLabelStyle)
 					ui.Row().Style(bodyToolbarStyle, s.MinWidth(0)).Children(func() {
-						ui.TextInput(a.grpcProtoURLDraft).Placeholder(locales.Msg0560()).Label(locales.Msg0550()).
+						ui.TextInput(a.grpcProto.urlDraft).Placeholder(locales.Msg0560()).Label(locales.Msg0550()).
 							Style(s.Grow(1), s.MinWidth(0))
-						grpcSecuritySelector(a.grpcProtoSecurityDraft)
-						ui.Show(func() bool { return a.grpcProtoSecurityDraft.Get() == grpcTLSMode }, func() {
-							ui.Checkbox(a.grpcProtoSkipDraft, locales.Msg0524()).Style(s.NoShrink(true))
+						grpcSecuritySelector(a.grpcProto.securityDraft)
+						ui.Show(func() bool { return a.grpcProto.securityDraft.Get() == grpcTLSMode }, func() {
+							ui.Checkbox(a.grpcProto.skipDraft, locales.Msg0524()).Style(s.NoShrink(true))
 						})
 					})
-					ui.Show(func() bool { return a.grpcProtoSecurityDraft.Get() == grpcTLSMode }, func() {
+					ui.Show(func() bool { return a.grpcProto.securityDraft.Get() == grpcTLSMode }, func() {
 						ui.Row().Style(bodyToolbarStyle, s.MinWidth(0)).Children(func() {
-							ui.TextInput(a.grpcProtoCADraft).Placeholder(locales.Msg0525()).Label(locales.Msg0525()).
+							ui.TextInput(a.grpcProto.caDraft).Placeholder(locales.Msg0525()).Label(locales.Msg0525()).
 								Style(s.Grow(1), s.MinWidth(0))
 							ui.Button(locales.Msg0541()).Label(locales.Msg0541()).
 								Tooltip(locales.Msg0541()).
 								OnClick(func() {
-									a.pickGRPCPaths(a.grpcProtoCADraft, mygo.OpenDialogOptions{
+									a.pickGRPCPaths(a.grpcProto.caDraft, mygo.OpenDialogOptions{
 										Title:   locales.Msg0541(),
 										Filters: []mygo.FileFilter{{Name: "CA Certificate", Extensions: []string{"pem", "crt", "cer"}}},
 									})
@@ -537,14 +566,14 @@ func (a *App) grpcProtoDialog() {
 				})
 			})
 
-			ui.Text(a.grpcProtoErr).Style(fieldErrorStyle).
-				Hidden(func() bool { return a.grpcProtoErr.Get() == "" })
+			ui.Text(a.grpcProto.err).Style(fieldErrorStyle).
+				Hidden(func() bool { return a.grpcProto.err.Get() == "" })
 			ui.Row().Style(bodyToolbarStyle).Children(func() {
 				ui.Spacer()
 				ui.Button(locales.Msg0018).Label(locales.Msg0018()).
 					OnClick(func() {
-						a.grpcProtoErr.Set("")
-						a.grpcProtoOpen.Set(false)
+						a.grpcProto.err.Set("")
+						a.grpcProto.open.Set(false)
 					})
 				ui.PrimaryButton(locales.Msg0553).Label(locales.Msg0553()).
 					OnClick(func() { a.applyGRPCProtoDialog() })

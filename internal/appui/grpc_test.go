@@ -134,7 +134,7 @@ service Pinger { rpc Ping(PingRequest) returns (PingResponse); }
 		t.Fatal(err)
 	}
 	tt.Frame()
-	app.grpcProtoFilesDraft.Set(protoPath)
+	app.grpcProto.filesDraft.Set(protoPath)
 	tt.Frame()
 	if err := tt.Click("确定"); err != nil {
 		t.Fatal(err)
@@ -164,7 +164,7 @@ func TestGRPCProtoDialogAndCombinedMethod(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !app.grpcProtoOpen.Peek() {
+	if !app.grpcProto.open.Peek() {
 		t.Fatal("proto dialog did not open")
 	}
 	if err := tt.Click("使用服务器反射"); err != nil {
@@ -183,14 +183,14 @@ func TestGRPCProtoDialogAndCombinedMethod(t *testing.T) {
 	if dialogBounds.W > 0 && okBounds.W > 0 && okBounds.X+okBounds.W > dialogBounds.X+dialogBounds.W {
 		t.Errorf("dialog OK button overflows panel: button=%+v dialog=%+v", okBounds, dialogBounds)
 	}
-	app.grpcProtoURLDraft.Set("127.0.0.1:50051")
-	app.grpcProtoSecurityDraft.Set(grpcTLSMode)
+	app.grpcProto.urlDraft.Set("127.0.0.1:50051")
+	app.grpcProto.securityDraft.Set(grpcTLSMode)
 	tt.Frame()
 	if err := tt.Click("确定"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if app.grpcProtoOpen.Peek() {
+	if app.grpcProto.open.Peek() {
 		t.Fatal("proto dialog did not close")
 	}
 	if req.grpcProtoSrc.Get() != protoReflection || req.grpcReflectionAddr.Get() != "127.0.0.1:50051" ||
@@ -224,22 +224,22 @@ func TestGRPCProtoDialogValidation(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !app.grpcProtoOpen.Peek() || app.grpcProtoErr.Get() == "" {
-		t.Fatalf("empty file config should stay open with an error: open=%v err=%q", app.grpcProtoOpen.Peek(), app.grpcProtoErr.Get())
+	if !app.grpcProto.open.Peek() || app.grpcProto.err.Get() == "" {
+		t.Fatalf("empty file config should stay open with an error: open=%v err=%q", app.grpcProto.open.Peek(), app.grpcProto.err.Get())
 	}
 	if err := tt.Click("使用服务器反射"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if app.grpcProtoErr.Get() != "" {
-		t.Errorf("switching tabs should clear the error: %q", app.grpcProtoErr.Get())
+	if app.grpcProto.err.Get() != "" {
+		t.Errorf("switching tabs should clear the error: %q", app.grpcProto.err.Get())
 	}
 	if err := tt.Click("确定"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !app.grpcProtoOpen.Peek() || app.grpcProtoErr.Get() == "" {
-		t.Fatalf("empty reflection config should stay open with an error: open=%v err=%q", app.grpcProtoOpen.Peek(), app.grpcProtoErr.Get())
+	if !app.grpcProto.open.Peek() || app.grpcProto.err.Get() == "" {
+		t.Fatalf("empty reflection config should stay open with an error: open=%v err=%q", app.grpcProto.open.Peek(), app.grpcProto.err.Get())
 	}
 }
 
@@ -440,7 +440,7 @@ service Stream {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	app.grpcProtoFilesDraft.Set(protoPath)
+	app.grpcProto.filesDraft.Set(protoPath)
 	tt.Frame()
 	if err := tt.Click("确定"); err != nil {
 		t.Fatal(err)
@@ -498,7 +498,7 @@ func TestGRPCProtoInfoChipsFitContent(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	app.grpcProtoFilesDraft.Set(protoPath)
+	app.grpcProto.filesDraft.Set(protoPath)
 	tt.Frame()
 	if err := tt.Click("确定"); err != nil {
 		t.Fatal(err)
@@ -532,7 +532,7 @@ func TestGRPCProtoInfoChipsFitContent(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	app.grpcProtoURLDraft.Set("localhost:50051")
+	app.grpcProto.urlDraft.Set("localhost:50051")
 	tt.Frame()
 	if err := tt.Click("确定"); err != nil {
 		t.Fatal(err)
@@ -662,7 +662,7 @@ func newGRPCLocalProtoRequest(t *testing.T, protoPath string) (*App, *ui.Tester,
 		t.Fatal(err)
 	}
 	tt.Frame()
-	app.grpcProtoFilesDraft.Set(protoPath)
+	app.grpcProto.filesDraft.Set(protoPath)
 	tt.Frame()
 	if err := tt.Click("确定"); err != nil {
 		t.Fatal(err)

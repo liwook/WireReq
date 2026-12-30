@@ -228,12 +228,12 @@ func (a *App) settingsAboutPage() {
 	ui.Column().Style(s.Width(s.Fill), s.MinWidth(0)).Children(func() {
 		a.settingsRowText(locales.Msg0282(), a.versionLine(), func() {
 			ui.Button(func() string {
-				if a.updateChecking.Get() {
+				if a.update.checking.Get() {
 					return locales.Msg0286()
 				}
 				return locales.Msg0295()
 			}).Label(locales.Msg0295).
-				Disabled(func() bool { return a.updateChecking.Get() }).
+				Disabled(func() bool { return a.update.checking.Get() }).
 				OnClick(func() { a.checkForUpdate(ui.Current(), true, false) }).
 				Style(settingsCompactButtonStyle)
 		})
