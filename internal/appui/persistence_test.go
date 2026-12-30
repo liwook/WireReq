@@ -40,6 +40,12 @@ func TestAutosaveDebouncesAndWritesAsync(t *testing.T) {
 		raw, err := os.ReadFile(path)
 		return err == nil && bytes.Contains(raw, []byte("debounced"))
 	})
+	if got := tt.Untracked(); len(got) > 0 {
+		t.Errorf("untracked signal reads: %v", got)
+	}
+	if got := tt.StaticEffects(); len(got) > 0 {
+		t.Errorf("static effects: %v", got)
+	}
 }
 func TestLogSaveError(t *testing.T) {
 	app, _ := newTestApp(t)
