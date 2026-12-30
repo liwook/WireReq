@@ -80,10 +80,7 @@ func TestBodyTypePanelsAndPersistence(t *testing.T) {
 	req.binaryPath.Set("/tmp/payload.bin")
 	tt.Frame()
 
-	reloaded, err := New(Options{DataDir: app.store.Dir(), Secrets: newMemorySecrets()})
-	if err != nil {
-		t.Fatal(err)
-	}
+	reloaded := reopenApp(t, app, newMemorySecrets())
 	got := reloaded.requests[req.id]
 	if got == nil {
 		t.Fatalf("request %q was not persisted", req.id)
@@ -133,10 +130,7 @@ func TestGraphQLBodyModeAndNewRequest(t *testing.T) {
 	req.gqlOperation.Set("Q")
 	tt.Frame()
 
-	reloaded, err := New(Options{DataDir: app.store.Dir(), Secrets: newMemorySecrets()})
-	if err != nil {
-		t.Fatal(err)
-	}
+	reloaded := reopenApp(t, app, newMemorySecrets())
 	got := reloaded.requests[req.id]
 	if got == nil {
 		t.Fatalf("request %q was not persisted", req.id)

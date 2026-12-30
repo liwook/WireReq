@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/liwook/WireReq/internal/workspace"
 )
@@ -30,7 +31,9 @@ type LoadResult struct {
 
 // Store reads and writes one workspace directory.
 type Store struct {
-	dir string
+	dir     string
+	mu      sync.Mutex
+	written []byte // last bytes SaveRaw wrote, rotated into the backup next time
 }
 
 // Open creates dir when needed and returns a store for it.
@@ -81,20 +84,42 @@ func (s *Store) Load() (LoadResult, error) {
 	return LoadResult{Workspace: ws, Found: true, Recovered: true}, nil
 }
 
-// Save writes the workspace atomically. If the previous workspace is valid, it
-// is first copied to workspace.bak.json.
-func (s *Store) Save(ws workspace.Workspace) error {
+// Encode returns the bytes Save writes for ws, with SchemaVersion set.
+func Encode(ws workspace.Workspace) ([]byte, error) {
 	ws.SchemaVersion = workspace.SchemaVersion
 	raw, err := json.MarshalIndent(ws, "", "  ")
 	if err != nil {
-		return fmt.Errorf("store: encode workspace: %w", err)
+		return nil, fmt.Errorf("store: encode workspace: %w", err)
 	}
-	raw = append(raw, '\n')
+	return append(raw, '\n'), nil
+}
+
+// Save writes the workspace atomically. If the previous workspace is valid, it
+// is first copied to workspace.bak.json.
+func (s *Store) Save(ws workspace.Workspace) error {
+	raw, err := Encode(ws)
+	if err != nil {
+		return err
+	}
+	return s.SaveRaw(raw)
+}
+
+// SaveRaw writes workspace bytes already encoded by Encode atomically. The
+// next save rotates the bytes this save wrote into the backup file without
+// decoding anything again. raw is kept until the next save, so callers must
+// not modify it afterwards.
+func (s *Store) SaveRaw(raw []byte) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 
 	primary := filepath.Join(s.dir, workspaceFile)
 	backup := filepath.Join(s.dir, backupFile)
 
-	if old, readErr := os.ReadFile(primary); readErr == nil {
+	if len(s.written) > 0 {
+		if err := writeAtomic(backup, s.written); err != nil {
+			return fmt.Errorf("store: write backup: %w", err)
+		}
+	} else if old, readErr := os.ReadFile(primary); readErr == nil {
 		if _, decodeErr := decodeWorkspace(old); decodeErr == nil {
 			if err := writeAtomic(backup, old); err != nil {
 				return fmt.Errorf("store: write backup: %w", err)
@@ -105,6 +130,7 @@ func (s *Store) Save(ws workspace.Workspace) error {
 	if err := writeAtomic(primary, raw); err != nil {
 		return fmt.Errorf("store: write workspace: %w", err)
 	}
+	s.written = raw
 	return nil
 }
 

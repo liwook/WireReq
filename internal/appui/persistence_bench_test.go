@@ -1,7 +1,7 @@
 package appui
 
 import (
-	"encoding/json"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -53,8 +53,21 @@ func benchmarkApp(b *testing.B, requestCount, bodySize int) *App {
 	return app
 }
 
-// BenchmarkSnapshotJSON measures the autosave dependency getter: every editor
-// change wakes it, and it walks the whole tree and marshals the workspace.
+// BenchmarkSnapshotKey measures the autosave watcher getter that runs on every
+// edit: it walks the tree with bodies replaced by buffer versions.
+func BenchmarkSnapshotKey(b *testing.B) {
+	app := benchmarkApp(b, 200, 50<<10)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if app.snapshotKey() == "" {
+			b.Fatal("empty snapshot key")
+		}
+	}
+}
+
+// BenchmarkSnapshotJSON measures encoding the whole workspace model, which the
+// autosave path now does only after the debounce fires.
 func BenchmarkSnapshotJSON(b *testing.B) {
 	app := benchmarkApp(b, 200, 50<<10)
 	b.ReportAllocs()
@@ -66,19 +79,23 @@ func BenchmarkSnapshotJSON(b *testing.B) {
 	}
 }
 
-// BenchmarkAutosaveSave measures the current synchronous autosave path: the
-// snapshot string is decoded, then store.Save encodes it again and writes it.
-func BenchmarkAutosaveSave(b *testing.B) {
+// BenchmarkFlushSave measures a debounced save: encode the workspace once and
+// write it through SaveRaw.
+func BenchmarkFlushSave(b *testing.B) {
 	app := benchmarkApp(b, 200, 50<<10)
+	var req *request
+	for _, r := range app.requests {
+		req = r
+		break
+	}
+	if req == nil {
+		b.Fatal("no request loaded")
+	}
+	key := req.url
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		var ws workspace.Workspace
-		if err := json.Unmarshal([]byte(app.snapshotJSON()), &ws); err != nil {
-			b.Fatal(err)
-		}
-		if err := app.store.Save(ws); err != nil {
-			b.Fatal(err)
-		}
+		key.Set("https://example.com/" + strconv.Itoa(i))
+		app.flushSave()
 	}
 }

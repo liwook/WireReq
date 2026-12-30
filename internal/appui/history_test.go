@@ -135,6 +135,7 @@ func TestHistoryRecordsSentRequestsAndPersists(t *testing.T) {
 	}
 	tt.Frame()
 
+	app.flushSave()
 	loaded, err := app.store.Load()
 	if err != nil {
 		t.Fatal(err)
@@ -149,10 +150,7 @@ func TestHistoryRecordsSentRequestsAndPersists(t *testing.T) {
 		t.Fatalf("persisted history entry = %+v", loaded.Workspace.History[0])
 	}
 
-	reloaded, err := New(Options{DataDir: app.store.Dir(), Secrets: newMemorySecrets()})
-	if err != nil {
-		t.Fatal(err)
-	}
+	reloaded := reopenApp(t, app, newMemorySecrets())
 	if len(reloaded.history.Peek()) != 2 {
 		t.Fatalf("reloaded history = %+v", reloaded.history.Peek())
 	}
@@ -238,6 +236,7 @@ func TestHistoryDoesNotPersistSecrets(t *testing.T) {
 	if len(history) != 1 || history[0].URL != "{{apiBase}}/v1/login" {
 		t.Fatalf("history entry = %+v", history)
 	}
+	app.flushSave()
 	loaded, err := app.store.Load()
 	if err != nil {
 		t.Fatal(err)
@@ -323,6 +322,7 @@ func TestHistoryRedactsURLSecrets(t *testing.T) {
 		t.Fatalf("history URL = %q, want %q", history[0].URL, wantURL)
 	}
 
+	app.flushSave()
 	loaded, err := app.store.Load()
 	if err != nil {
 		t.Fatal(err)

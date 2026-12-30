@@ -718,10 +718,18 @@ func requestFromModel(m workspace.Request) *request {
 }
 
 func (r *request) toWorkspace() workspace.Request {
-	_ = r.body.Version()
-	_ = r.gqlQuery.Version()
-	_ = r.gqlVariables.Version()
-	_ = r.grpcMessage.Version()
+	return r.toWorkspaceWith(false)
+}
+
+// toWorkspaceWith converts the request to its persisted model. When key is
+// true, editor texts and saved response bodies are replaced by cheap tokens
+// (buffer versions and variant IDs) so autosave change detection stays cheap
+// while still following every persisted field.
+func (r *request) toWorkspaceWith(key bool) workspace.Request {
+	bodyVersion := r.body.Version()
+	gqlQueryVersion := r.gqlQuery.Version()
+	gqlVariablesVersion := r.gqlVariables.Version()
+	grpcMessageVersion := r.grpcMessage.Version()
 	kind := workspace.KindHTTP
 	switch r.kind {
 	case modeWS:
@@ -730,6 +738,12 @@ func (r *request) toWorkspace() workspace.Request {
 		kind = workspace.KindGRPC
 	}
 	bodyMode := bodyModeToWorkspace(r.bodyMode.Get())
+	bodyText := ""
+	if key {
+		bodyText = strconv.FormatUint(bodyVersion, 16)
+	} else {
+		bodyText = r.body.Buffer.String()
+	}
 	out := workspace.Request{
 		ID:          r.id,
 		Name:        r.name.Get(),
@@ -741,7 +755,7 @@ func (r *request) toWorkspace() workspace.Request {
 		Headers:     r.headers.toWorkspace(),
 		Body: workspace.Body{
 			Mode:      bodyMode,
-			Text:      r.body.Buffer.String(),
+			Text:      bodyText,
 			Form:      r.form.toWorkspace(),
 			Multipart: r.multipart.toWorkspace(),
 			FilePath:  r.binaryPath.Get(),
@@ -750,9 +764,17 @@ func (r *request) toWorkspace() workspace.Request {
 		Subprotocol: r.subprotocol.Get(),
 	}
 	if bodyMode == workspace.BodyGraphQL {
+		var query, variables string
+		if key {
+			query = strconv.FormatUint(gqlQueryVersion, 16)
+			variables = strconv.FormatUint(gqlVariablesVersion, 16)
+		} else {
+			query = r.gqlQuery.Buffer.String()
+			variables = r.gqlVariables.Buffer.String()
+		}
 		out.Body.GraphQL = &workspace.GraphQLBody{
-			Query:     r.gqlQuery.Buffer.String(),
-			Variables: r.gqlVariables.Buffer.String(),
+			Query:     query,
+			Variables: variables,
 			Operation: r.gqlOperation.Get(),
 		}
 	}
@@ -760,6 +782,12 @@ func (r *request) toWorkspace() workspace.Request {
 		out.URL = ""
 		out.Method = ""
 		out.Body = workspace.Body{}
+		var message string
+		if key {
+			message = strconv.FormatUint(grpcMessageVersion, 16)
+		} else {
+			message = r.grpcMessage.Buffer.String()
+		}
 		out.GRPC = &workspace.GRPCRequest{
 			Address:           r.grpcAddress.Get(),
 			ReflectionAddress: r.grpcReflectionAddr.Get(),
@@ -771,11 +799,15 @@ func (r *request) toWorkspace() workspace.Request {
 			ProtoImportPaths:  splitCSV(r.grpcImportPaths.Get()),
 			Service:           r.grpcService.Get(),
 			Method:            r.grpcMethod.Get(),
-			MessageJSON:       r.grpcMessage.Buffer.String(),
+			MessageJSON:       message,
 			Metadata:          r.grpcMetadata.toWorkspace(),
 		}
 	}
 	for _, variant := range r.variants.Get() {
+		if key {
+			out.ResponseVariants = append(out.ResponseVariants, workspace.ResponseVariant{ID: variant.id})
+			continue
+		}
 		out.ResponseVariants = append(out.ResponseVariants, variant.toWorkspace())
 	}
 	return out

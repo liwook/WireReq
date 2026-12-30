@@ -138,6 +138,7 @@ func TestEnvironmentManagerCRUD(t *testing.T) {
 	}
 	tt.Frame()
 
+	app.flushSave()
 	loaded, err := app.store.Load()
 	if err != nil {
 		t.Fatal(err)
@@ -153,10 +154,7 @@ func TestEnvironmentManagerCRUD(t *testing.T) {
 		t.Fatalf("persisted variable = %+v", modelEnv.Variables[0])
 	}
 
-	reloaded, err := New(Options{DataDir: app.store.Dir(), Secrets: store})
-	if err != nil {
-		t.Fatal(err)
-	}
+	reloaded := reopenApp(t, app, store)
 	if reloaded.env.Peek() != active.id {
 		t.Fatalf("reloaded active environment = %q, want %q", reloaded.env.Peek(), active.id)
 	}
@@ -203,6 +201,7 @@ func TestEnvironmentSecretVariableRoundTrip(t *testing.T) {
 		t.Fatal("the workspace file contains the plaintext environment secret")
 	}
 
+	app.flushSave()
 	loaded, err := app.store.Load()
 	if err != nil {
 		t.Fatal(err)
@@ -216,10 +215,7 @@ func TestEnvironmentSecretVariableRoundTrip(t *testing.T) {
 		t.Fatalf("persisted secret variable = %+v", modelVariable)
 	}
 
-	reloaded, err := New(Options{DataDir: app.store.Dir(), Secrets: store})
-	if err != nil {
-		t.Fatal(err)
-	}
+	reloaded := reopenApp(t, app, store)
 	reloadedEnv := reloaded.environmentByID(env.id)
 	if reloadedEnv == nil {
 		t.Fatal("reloaded environment is missing")

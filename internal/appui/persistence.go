@@ -2,13 +2,25 @@ package appui
 
 import (
 	"encoding/json"
-	"github.com/liwook/WireReq/locales"
+	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/liwook/WireReq/internal/store"
 	"github.com/liwook/WireReq/internal/workspace"
+	"github.com/liwook/WireReq/locales"
 )
 
+// autosaveDelay is how long after the last edit the workspace is written.
+const autosaveDelay = 500 * time.Millisecond
+
 func (a *App) snapshotWorkspace() workspace.Workspace {
+	return a.workspaceSnapshot(false)
+}
+
+// workspaceSnapshot builds the persisted model. With key true, editor texts
+// and saved response bodies are replaced by cheap version tokens so change
+// detection can run on every edit without encoding the whole workspace.
+func (a *App) workspaceSnapshot(key bool) workspace.Workspace {
 	// treeRev makes structural changes (new requests, moves, deletions)
 	// part of the watched snapshot even though the tree itself is not encoded.
 	_ = a.treeRev.Get()
@@ -19,7 +31,7 @@ func (a *App) snapshotWorkspace() workspace.Workspace {
 		Preferences:       a.preferencesSnapshot(),
 	}
 	for _, root := range a.collections {
-		ws.Nodes = append(ws.Nodes, nodeFromTree(root))
+		ws.Nodes = append(ws.Nodes, nodeFromTree(root, key))
 	}
 	for _, env := range a.envs.Get() {
 		ws.Environments = append(ws.Environments, env.toWorkspace())
@@ -31,13 +43,13 @@ func (a *App) snapshotWorkspace() workspace.Workspace {
 	return ws
 }
 
-func nodeFromTree(node *treeNode) workspace.Node {
+func nodeFromTree(node *treeNode, key bool) workspace.Node {
 	switch node.kind {
 	case nodeRequest:
 		if node.request == nil {
 			return workspace.Node{}
 		}
-		model := node.request.toWorkspace()
+		model := node.request.toWorkspaceWith(key)
 		return workspace.Node{ID: node.id, Kind: workspace.NodeRequest, Name: model.Name, Request: &model}
 	case nodeCollection, nodeFolder:
 		out := workspace.Node{ID: node.id, Kind: workspace.NodeCollection, Name: node.name.Get()}
@@ -45,7 +57,7 @@ func nodeFromTree(node *treeNode) workspace.Node {
 			out.Kind = workspace.NodeFolder
 		}
 		for _, child := range node.children {
-			if converted := nodeFromTree(child); converted.ID != "" {
+			if converted := nodeFromTree(child, key); converted.ID != "" {
 				out.Children = append(out.Children, converted)
 			}
 		}
@@ -102,30 +114,135 @@ func selectedInSession(list []*request, selected int, saved []workspace.SessionT
 }
 
 func (a *App) snapshotJSON() string {
-	raw, err := json.Marshal(a.snapshotWorkspace())
+	raw, err := json.Marshal(a.workspaceSnapshot(false))
 	if err != nil {
 		return ""
 	}
 	return string(raw)
 }
 
+// snapshotKey returns a cheap fingerprint of every persisted field that the
+// autosave watcher follows on each edit.
+func (a *App) snapshotKey() string {
+	raw, err := json.Marshal(a.workspaceSnapshot(true))
+	if err != nil {
+		return ""
+	}
+	return string(raw)
+}
+
+// encodeWorkspaceSnapshot builds the persisted bytes and their change key.
+// Both are captured on the UI thread; the caller writes the bytes away from it.
+func (a *App) encodeWorkspaceSnapshot() (raw []byte, key string, err error) {
+	keyBytes, err := json.Marshal(a.workspaceSnapshot(true))
+	if err != nil {
+		return nil, "", err
+	}
+	raw, err = store.Encode(a.workspaceSnapshot(false))
+	if err != nil {
+		return nil, "", err
+	}
+	return raw, string(keyBytes), nil
+}
+
 func (a *App) installAutosave() {
-	ui.Watch(a.snapshotJSON, func(snapshot, _ string) {
-		if snapshot == "" || snapshot == a.lastSaved {
+	ui.Watch(a.snapshotKey, func(key, _ string) {
+		if key == "" || key == a.savedKey {
 			return
 		}
-		var ws workspace.Workspace
-		if err := json.Unmarshal([]byte(snapshot), &ws); err != nil {
-			a.reportSaveError(err)
-			return
-		}
-		if err := a.store.Save(ws); err != nil {
-			a.reportSaveError(err)
-			return
-		}
-		a.lastSaved = snapshot
-		a.lastSaveError = ""
+		a.scheduleSave()
 	})
+	ui.OnCleanup(func() {
+		if a.saveTimer != nil {
+			a.saveTimer()
+			a.saveTimer = nil
+		}
+		a.flushSave()
+	})
+}
+
+func (a *App) scheduleSave() {
+	if a.saveTimer != nil {
+		a.saveTimer()
+	}
+	ctx := ui.Current()
+	a.saveTimer = ctx.After(autosaveDelay, func() {
+		a.saveTimer = nil
+		a.saveAsync(ctx)
+	})
+}
+
+// saveAsync captures the workspace model on the UI thread and encodes and
+// writes it from a goroutine. Writes are ordered by generation so a
+// synchronous flush always wins over an older write still in flight.
+func (a *App) saveAsync(ctx *ui.Context) {
+	if a.saveWriting {
+		a.saveQueued = true
+		return
+	}
+	key := a.snapshotKey()
+	if key == "" || key == a.savedKey {
+		return
+	}
+	ws := a.workspaceSnapshot(false)
+	a.saveGen++
+	gen := a.saveGen
+	a.saveWriting = true
+	go func() {
+		raw, err := store.Encode(ws)
+		if err == nil {
+			a.saveWriteMu.Lock()
+			if gen > a.writtenGen {
+				err = a.store.SaveRaw(raw)
+				if err == nil {
+					a.writtenGen = gen
+				}
+			}
+			a.saveWriteMu.Unlock()
+		}
+		ctx.Post(func() {
+			a.saveWriting = false
+			if err != nil {
+				a.reportSaveError(err)
+			} else if gen > a.savedGen {
+				a.savedGen = gen
+				a.savedKey = key
+				a.lastSaveError = ""
+			}
+			if a.saveQueued {
+				a.saveQueued = false
+				a.saveAsync(ctx)
+			}
+		})
+	}()
+}
+
+// flushSave writes pending changes synchronously, reporting any error. It runs
+// before the window closes and in tests that reopen the workspace.
+func (a *App) flushSave() {
+	raw, key, err := a.encodeWorkspaceSnapshot()
+	if err != nil {
+		a.reportSaveError(err)
+		return
+	}
+	if key == a.savedKey {
+		return
+	}
+	a.saveGen++
+	gen := a.saveGen
+	a.saveWriteMu.Lock()
+	err = a.store.SaveRaw(raw)
+	if err == nil {
+		a.writtenGen = gen
+	}
+	a.saveWriteMu.Unlock()
+	if err != nil {
+		a.reportSaveError(err)
+		return
+	}
+	a.savedGen = gen
+	a.savedKey = key
+	a.lastSaveError = ""
 }
 
 func (a *App) reportSaveError(err error) {

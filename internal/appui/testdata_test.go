@@ -247,3 +247,18 @@ func workspaceRequest(ws *workspace.Workspace, id string) *workspace.Request {
 	}
 	return walk(ws.Nodes)
 }
+
+// reopenApp flushes pending autosave writes and opens the same data directory
+// again, for tests that reload the persisted workspace.
+func reopenApp(t *testing.T, app *App, store secrets.Store) *App {
+	t.Helper()
+	app.flushSave()
+	if store == nil {
+		store = newMemorySecrets()
+	}
+	reloaded, err := New(Options{DataDir: app.store.Dir(), Secrets: store})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return reloaded
+}

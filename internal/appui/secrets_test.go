@@ -104,6 +104,7 @@ func TestAuthSecretRoundTripAndNoPlaintext(t *testing.T) {
 	if !strings.Contains(string(raw), key) {
 		t.Fatalf("the workspace file does not reference %q", key)
 	}
+	app.flushSave()
 	loaded, err := app.store.Load()
 	if err != nil {
 		t.Fatal(err)
@@ -113,10 +114,7 @@ func TestAuthSecretRoundTripAndNoPlaintext(t *testing.T) {
 		t.Fatalf("persisted auth = %+v", model)
 	}
 
-	reloaded, err := New(Options{DataDir: app.store.Dir(), Secrets: store})
-	if err != nil {
-		t.Fatal(err)
-	}
+	reloaded := reopenApp(t, app, store)
 	got := reloaded.requests[testLoginID]
 	if got == nil || got.authType.Peek() != authBearer || got.authToken.Peek() != token {
 		t.Fatalf("reloaded auth = %+v", got)
@@ -160,6 +158,7 @@ func TestBasicAuthSecretRoundTrip(t *testing.T) {
 	if !strings.Contains(string(raw), key) {
 		t.Fatalf("the workspace file does not reference %q", key)
 	}
+	app.flushSave()
 	loaded, err := app.store.Load()
 	if err != nil {
 		t.Fatal(err)
@@ -169,10 +168,7 @@ func TestBasicAuthSecretRoundTrip(t *testing.T) {
 		t.Fatalf("persisted basic auth = %+v", model)
 	}
 
-	reloaded, err := New(Options{DataDir: app.store.Dir(), Secrets: store})
-	if err != nil {
-		t.Fatal(err)
-	}
+	reloaded := reopenApp(t, app, store)
 	got := reloaded.requests[testLoginID]
 	if got == nil || got.authType.Peek() != authBasic || got.authUsername.Peek() != "Ada" || got.authPassword.Peek() != "basic-secret-password" {
 		t.Fatalf("reloaded basic auth = %+v", got)
@@ -211,6 +207,7 @@ func TestAPIKeyAuthSecretRoundTripAndCleanup(t *testing.T) {
 	if strings.Contains(string(raw), "api-key-value") {
 		t.Fatal("the workspace file contains the plaintext API key")
 	}
+	app.flushSave()
 	loaded, err := app.store.Load()
 	if err != nil {
 		t.Fatal(err)
@@ -221,10 +218,7 @@ func TestAPIKeyAuthSecretRoundTripAndCleanup(t *testing.T) {
 		t.Fatalf("persisted API key auth = %+v", model)
 	}
 
-	reloaded, err := New(Options{DataDir: app.store.Dir(), Secrets: store})
-	if err != nil {
-		t.Fatal(err)
-	}
+	reloaded := reopenApp(t, app, store)
 	got := reloaded.requests[testLoginID]
 	if got == nil || got.authType.Peek() != authAPIKey || got.authAPIKeyName.Peek() != "X-API-Key" ||
 		got.authAPIKeyValue.Peek() != "api-key-value" || got.authAPIKeyIn.Peek() != apiKeyQuery {
@@ -299,6 +293,7 @@ func TestAuthSecretTemplateStaysInWorkspace(t *testing.T) {
 	if strings.Contains(string(raw), key) {
 		t.Fatal("the workspace file contains a secret reference for a template")
 	}
+	app.flushSave()
 	loaded, err := app.store.Load()
 	if err != nil {
 		t.Fatal(err)
@@ -308,10 +303,7 @@ func TestAuthSecretTemplateStaysInWorkspace(t *testing.T) {
 		t.Fatalf("persisted auth = %+v", model)
 	}
 
-	reloaded, err := New(Options{DataDir: app.store.Dir(), Secrets: store})
-	if err != nil {
-		t.Fatal(err)
-	}
+	reloaded := reopenApp(t, app, store)
 	if got := reloaded.requests[testLoginID]; got == nil || got.authToken.Peek() != token || got.authError.Peek() != "" {
 		t.Fatalf("reloaded template auth = %+v", got)
 	}

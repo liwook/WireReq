@@ -1,7 +1,6 @@
 package appui
 
 import (
-	"encoding/json"
 	"strconv"
 	"strings"
 	"time"
@@ -161,18 +160,7 @@ func (a *App) setRequestTimeoutMs(value int64) {
 }
 
 func (a *App) savePreferencesNow() {
-	ws := a.snapshotWorkspace()
-	raw, err := json.Marshal(ws)
-	if err != nil {
-		a.reportSaveError(err)
-		return
-	}
-	if err := a.store.Save(ws); err != nil {
-		a.reportSaveError(err)
-		return
-	}
-	a.lastSaved = string(raw)
-	a.lastSaveError = ""
+	a.flushSave()
 }
 
 func httpOptionsFromPreferences(prefs workspace.Preferences) httpengine.Options {

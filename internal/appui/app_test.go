@@ -103,10 +103,7 @@ func TestSessionRestoresTabsSelectionModeAndSection(t *testing.T) {
 	app.mode.Set(modeWS)
 	tt.Frame()
 
-	reloaded, err := New(Options{DataDir: app.store.Dir()})
-	if err != nil {
-		t.Fatal(err)
-	}
+	reloaded := reopenApp(t, app, nil)
 	if reloaded.mode.Peek() != modeWS {
 		t.Fatalf("restored mode = %d, want WS", reloaded.mode.Peek())
 	}
@@ -123,6 +120,7 @@ func TestSessionRestoresTabsSelectionModeAndSection(t *testing.T) {
 
 func TestSessionSkipsDeletedRequests(t *testing.T) {
 	app, _ := newTestApp(t)
+	app.flushSave()
 	loaded, err := app.store.Load()
 	if err != nil {
 		t.Fatal(err)
@@ -136,10 +134,7 @@ func TestSessionSkipsDeletedRequests(t *testing.T) {
 	if err := app.store.Save(ws); err != nil {
 		t.Fatal(err)
 	}
-	reloaded, err := New(Options{DataDir: app.store.Dir()})
-	if err != nil {
-		t.Fatal(err)
-	}
+	reloaded := reopenApp(t, app, nil)
 	if got := len(reloaded.httpTabs.Peek()); got != 1 {
 		t.Fatalf("restored tabs = %d, want 1 after skipping a missing request", got)
 	}
@@ -410,6 +405,7 @@ func TestFirstRunCreatesDefaultWorkspace(t *testing.T) {
 	if got := len(app.wsTabs.Peek()); got != 0 {
 		t.Errorf("ws tabs = %d, want 0", got)
 	}
+	app.flushSave()
 	res, err := app.store.Load()
 	if err != nil {
 		t.Fatal(err)
@@ -455,10 +451,7 @@ func TestNewRequestAutosavesAndReloads(t *testing.T) {
 	pathRow.value.Set("42")
 	tt.Frame()
 
-	reloaded, err := New(Options{DataDir: app.store.Dir()})
-	if err != nil {
-		t.Fatal(err)
-	}
+	reloaded := reopenApp(t, app, nil)
 	got := reloaded.requests[id]
 	if got == nil {
 		t.Fatalf("request %q was not persisted", id)
@@ -486,10 +479,7 @@ func TestEnvironmentSelectionPersists(t *testing.T) {
 	app.env.Set(testStagingEnvID)
 	tt.Frame()
 
-	reloaded, err := New(Options{DataDir: app.store.Dir()})
-	if err != nil {
-		t.Fatal(err)
-	}
+	reloaded := reopenApp(t, app, nil)
 	if got := reloaded.env.Peek(); got != testStagingEnvID {
 		t.Errorf("reloaded environment = %q, want %s", got, testStagingEnvID)
 	}
@@ -601,10 +591,7 @@ func TestNewCollectionFolderAndRename(t *testing.T) {
 		t.Errorf("folder name = %q, want 接口", folder.nameNow())
 	}
 
-	reloaded, err := New(Options{DataDir: app.store.Dir()})
-	if err != nil {
-		t.Fatal(err)
-	}
+	reloaded := reopenApp(t, app, nil)
 	if len(reloaded.collections) != 2 {
 		t.Fatalf("reloaded collections = %d, want 2", len(reloaded.collections))
 	}
@@ -727,10 +714,7 @@ func TestRenameRequestUpdatesTabAndPersists(t *testing.T) {
 		t.Error("tree row did not follow the new request name")
 	}
 
-	reloaded, err := New(Options{DataDir: app.store.Dir()})
-	if err != nil {
-		t.Fatal(err)
-	}
+	reloaded := reopenApp(t, app, nil)
 	if got := reloaded.requests[testLoginID]; got == nil || got.name.Peek() != "登录 v2" {
 		t.Errorf("reloaded request = %+v", got)
 	}
@@ -747,10 +731,7 @@ func TestMoveRequestFromContextMenu(t *testing.T) {
 		t.Fatalf("moved request parent = %+v", node)
 	}
 
-	reloaded, err := New(Options{DataDir: app.store.Dir()})
-	if err != nil {
-		t.Fatal(err)
-	}
+	reloaded := reopenApp(t, app, nil)
 	if got := reloaded.nodes[testUserID]; got == nil || got.parent == nil || got.parent.id != "collection-sample" {
 		t.Errorf("reloaded moved request parent = %+v", got)
 	}
@@ -794,10 +775,7 @@ func TestDeleteFolderClosesItsTabs(t *testing.T) {
 		t.Errorf("tree selection = %q, want orders", got)
 	}
 
-	reloaded, err := New(Options{DataDir: app.store.Dir()})
-	if err != nil {
-		t.Fatal(err)
-	}
+	reloaded := reopenApp(t, app, nil)
 	if reloaded.requests[testLoginID] != nil || reloaded.nodes["folder-users"] != nil || reloaded.requests[testOrdersID] == nil {
 		t.Error("deleted folder contents were not removed from the workspace file")
 	}
@@ -825,10 +803,7 @@ func TestDeleteRequestFromContextMenu(t *testing.T) {
 		t.Errorf("active tab = %+v, want login", got)
 	}
 
-	reloaded, err := New(Options{DataDir: app.store.Dir()})
-	if err != nil {
-		t.Fatal(err)
-	}
+	reloaded := reopenApp(t, app, nil)
 	if reloaded.requests[testCaptchaID] != nil {
 		t.Error("deleted request was not removed from the workspace file")
 	}

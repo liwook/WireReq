@@ -140,6 +140,7 @@ func TestSaveCurrentResponseAsVariant(t *testing.T) {
 	}
 	tt.Frame()
 
+	app.flushSave()
 	loaded, err := app.store.Load()
 	if err != nil {
 		t.Fatal(err)
@@ -155,10 +156,7 @@ func TestSaveCurrentResponseAsVariant(t *testing.T) {
 		t.Fatalf("persisted variant = %+v", model.ResponseVariants[0])
 	}
 
-	reloaded, err := New(Options{DataDir: app.store.Dir(), Secrets: newMemorySecrets()})
-	if err != nil {
-		t.Fatal(err)
-	}
+	reloaded := reopenApp(t, app, newMemorySecrets())
 	got := reloaded.requests[req.id]
 	if got == nil || len(got.variants.Peek()) != 2 {
 		t.Fatalf("reloaded variants = %+v", got)

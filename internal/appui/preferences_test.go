@@ -71,6 +71,7 @@ func TestPreferencesApplyAndPersist(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	app.flushSave()
 	loaded, err := st.Load()
 	if err != nil {
 		t.Fatal(err)

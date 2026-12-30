@@ -51,6 +51,7 @@ func TestResponseTruncationUI(t *testing.T) {
 		t.Fatalf("saved truncated variant = %+v", saved)
 	}
 	tt.Frame()
+	app.flushSave()
 	loaded, err := app.store.Load()
 	if err != nil {
 		t.Fatal(err)

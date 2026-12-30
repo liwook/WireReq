@@ -55,10 +55,7 @@ func TestGRPCNewRequestAndPersistence(t *testing.T) {
 	req.grpcMetadata.rows.Peek()[0].value.Set("{{TOKEN}}")
 	tt.Frame()
 
-	reloaded, err := New(Options{DataDir: app.store.Dir(), Secrets: newMemorySecrets()})
-	if err != nil {
-		t.Fatal(err)
-	}
+	reloaded := reopenApp(t, app, newMemorySecrets())
 	if reloaded.mode.Peek() != modeGRPC || len(reloaded.grpcTabs.Peek()) != 1 {
 		t.Fatalf("restored mode = %d, tabs = %d", reloaded.mode.Peek(), len(reloaded.grpcTabs.Peek()))
 	}

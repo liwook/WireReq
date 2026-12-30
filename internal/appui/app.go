@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"slices"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -193,8 +194,15 @@ type App struct {
 	filteredTree    *ui.Memo[[]*treeNode]
 	filteredHistory *ui.Memo[[]*historyEntry]
 
-	lastSaved     string
+	saveTimer     func()
+	saveWriting   bool
+	saveQueued    bool
+	saveGen       uint64
+	writtenGen    uint64
+	savedGen      uint64
+	savedKey      string
 	lastSaveError string
+	saveWriteMu   sync.Mutex
 }
 
 // New opens the workspace under opts.DataDir. On first launch it creates a
@@ -447,7 +455,7 @@ func New(opts Options) (*App, error) {
 
 	a.loadAuthSecrets()
 	a.loadEnvSecrets()
-	a.lastSaved = a.snapshotJSON()
+	a.savedKey = a.snapshotKey()
 	return a, nil
 }
 
