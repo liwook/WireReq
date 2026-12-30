@@ -54,11 +54,17 @@ type request struct {
 	name      *ui.Signal[string]
 	ephemeral bool
 
-	method  *ui.Signal[string]
-	url     *ui.Signal[string]
-	params  *kvList
-	headers *kvList
+	requestHTTP
+	requestWS
+	requestGRPC
+}
 
+// requestHTTP holds the HTTP/GraphQL editing, auth and response state.
+type requestHTTP struct {
+	method          *ui.Signal[string]
+	url             *ui.Signal[string]
+	params          *kvList
+	headers         *kvList
 	section         *ui.Signal[int]
 	paramsTab       *ui.Signal[int]
 	pathParams      *kvList
@@ -80,17 +86,19 @@ type request struct {
 	authAPIKeyIn    *ui.Signal[string]
 	authError       *ui.Signal[string]
 	authTimer       func()
+	variants        *ui.Signal[[]*responseVariant]
+	selected        *ui.Signal[*responseVariant]
+	responseTab     *ui.Signal[int]
+	live            *ui.Signal[*responseVariant]
+	sending         *ui.Signal[bool]
+	sendErr         *ui.Signal[string]
+	showLive        *ui.Signal[bool]
+	cancel          context.CancelFunc
+	sendSeq         int
+}
 
-	variants    *ui.Signal[[]*responseVariant]
-	selected    *ui.Signal[*responseVariant]
-	responseTab *ui.Signal[int]
-	live        *ui.Signal[*responseVariant]
-	sending     *ui.Signal[bool]
-	sendErr     *ui.Signal[string]
-	showLive    *ui.Signal[bool]
-	cancel      context.CancelFunc
-	sendSeq     int
-
+// requestWS holds the WebSocket connection and message state.
+type requestWS struct {
 	wsSection     *ui.Signal[int]
 	subprotocol   *ui.Signal[string]
 	messages      *ui.Signal[[]*wsMessage]
@@ -106,7 +114,10 @@ type request struct {
 	wsCtx         context.Context
 	wsCancel      context.CancelFunc
 	wsSeq         int
+}
 
+// requestGRPC holds the gRPC proto, method, call and stream state.
+type requestGRPC struct {
 	grpcSection        *ui.Signal[int]
 	grpcAddress        *ui.Signal[string]
 	grpcReflectionAddr *ui.Signal[string]
@@ -193,71 +204,77 @@ func requestFromModel(m workspace.Request) *request {
 		fullMethod = grpcModel.Service + "/" + grpcModel.Method
 	}
 	req := &request{
-		id:                 m.ID,
-		kind:               kind,
-		name:               ui.NewSignal(name),
-		method:             ui.NewSignal(method),
-		url:                ui.NewSignal(m.URL),
-		params:             newKVList(m.ID+"-param", m.QueryParams),
-		headers:            newKVList(m.ID+"-header", m.Headers),
-		section:            ui.NewSignal(0),
-		paramsTab:          ui.NewSignal(0),
-		pathParams:         newKVList(m.ID+"-path", m.PathParams),
-		bodyMode:           ui.NewSignal(bodyMode),
-		body:               &editor.State{Buffer: bodyBuf, Font: editor.Font{Size: editorFontSize()}, SoftWrap: true, Label: locales.Msg0214()},
-		gqlQuery:           &editor.State{Buffer: gqlQueryBuf, Font: editor.Font{Size: editorFontSize()}, SoftWrap: true, Label: locales.Msg0513(), Placeholder: locales.Msg0519()},
-		gqlVariables:       &editor.State{Buffer: gqlVarsBuf, Font: editor.Font{Size: editorFontSize()}, SoftWrap: true, Label: locales.Msg0514(), Placeholder: locales.Msg0520()},
-		gqlOperation:       ui.NewSignal(gql.Operation),
-		gqlSplit:           ui.NewSignal(float32(65)),
-		form:               newKVList(m.ID+"-form", m.Body.Form),
-		multipart:          newMultipartList(m.ID+"-multipart", m.Body.Multipart),
-		binaryPath:         ui.NewSignal(m.Body.FilePath),
-		authType:           ui.NewSignal(authTypeFromWorkspace(m.Auth.Type)),
-		authToken:          ui.NewSignal(m.Auth.Token.Value),
-		authUsername:       ui.NewSignal(m.Auth.Username),
-		authPassword:       ui.NewSignal(m.Auth.Password.Value),
-		authAPIKeyName:     ui.NewSignal(m.Auth.APIKeyName),
-		authAPIKeyValue:    ui.NewSignal(m.Auth.APIKeyValue.Value),
-		authAPIKeyIn:       ui.NewSignal(apiKeyLocationFromWorkspace(m.Auth.APIKeyIn)),
-		authError:          ui.NewSignal(""),
-		responseTab:        ui.NewSignal(0),
-		live:               ui.NewSignal[*responseVariant](nil),
-		sending:            ui.NewSignal(false),
-		sendErr:            ui.NewSignal(""),
-		showLive:           ui.NewSignal(false),
-		wsSection:          ui.NewSignal(0),
-		subprotocol:        ui.NewSignal(m.Subprotocol),
-		messages:           ui.NewSignalFunc([]*wsMessage{}, nil),
-		compose:            ui.NewSignal(""),
-		composeType:        ui.NewSignal(composeText),
-		wsBinaryPath:       ui.NewSignal(""),
-		wsState:            ui.NewSignal(wsDisconnected),
-		wsError:            ui.NewSignal(""),
-		wsCloseCode:        ui.NewSignal(0),
-		wsCloseReason:      ui.NewSignal(""),
-		wsSending:          ui.NewSignal(false),
-		grpcSection:        ui.NewSignal(0),
-		grpcAddress:        ui.NewSignal(grpcModel.Address),
-		grpcReflectionAddr: ui.NewSignal(grpcModel.ReflectionAddress),
-		grpcSecurity:       ui.NewSignal(securityMode(grpcModel.TLS)),
-		grpcTLS:            ui.NewSignal(grpcModel.TLS),
-		grpcSkipTLS:        ui.NewSignal(grpcModel.SkipTLSVerify),
-		grpcCACert:         ui.NewSignal(grpcModel.CACertPath),
-		grpcProtoSrc:       ui.NewSignal(protoSrc),
-		grpcProtoFiles:     ui.NewSignal(strings.Join(grpcModel.ProtoFiles, ", ")),
-		grpcImportPaths:    ui.NewSignal(strings.Join(grpcModel.ProtoImportPaths, ", ")),
-		grpcService:        ui.NewSignal(grpcModel.Service),
-		grpcMethod:         ui.NewSignal(grpcModel.Method),
-		grpcFullMethod:     ui.NewSignal(fullMethod),
-		grpcMessage:        &editor.State{Buffer: grpcMsgBuf, Font: editor.Font{Size: editorFontSize()}, SoftWrap: true, Label: locales.Msg0532(), Placeholder: "{}"},
-		grpcMetadata:       newKVList(m.ID+"-grpc-md", grpcModel.Metadata),
-		grpcMethods:        ui.NewSignalFunc([]grpcengine.Method{}, nil),
-		grpcLoadErr:        ui.NewSignal(""),
-		grpcLoading:        ui.NewSignal(false),
-		grpcCalling:        ui.NewSignal(false),
-		grpcStreaming:      ui.NewSignal(false),
-		grpcStreamEnding:   ui.NewSignal(false),
-		grpcClearAfterSend: ui.NewSignal(true),
+		id:   m.ID,
+		kind: kind,
+		name: ui.NewSignal(name),
+		requestHTTP: requestHTTP{
+			method:          ui.NewSignal(method),
+			url:             ui.NewSignal(m.URL),
+			params:          newKVList(m.ID+"-param", m.QueryParams),
+			headers:         newKVList(m.ID+"-header", m.Headers),
+			section:         ui.NewSignal(0),
+			paramsTab:       ui.NewSignal(0),
+			pathParams:      newKVList(m.ID+"-path", m.PathParams),
+			bodyMode:        ui.NewSignal(bodyMode),
+			body:            &editor.State{Buffer: bodyBuf, Font: editor.Font{Size: editorFontSize()}, SoftWrap: true, Label: locales.Msg0214()},
+			gqlQuery:        &editor.State{Buffer: gqlQueryBuf, Font: editor.Font{Size: editorFontSize()}, SoftWrap: true, Label: locales.Msg0513(), Placeholder: locales.Msg0519()},
+			gqlVariables:    &editor.State{Buffer: gqlVarsBuf, Font: editor.Font{Size: editorFontSize()}, SoftWrap: true, Label: locales.Msg0514(), Placeholder: locales.Msg0520()},
+			gqlOperation:    ui.NewSignal(gql.Operation),
+			gqlSplit:        ui.NewSignal(float32(65)),
+			form:            newKVList(m.ID+"-form", m.Body.Form),
+			multipart:       newMultipartList(m.ID+"-multipart", m.Body.Multipart),
+			binaryPath:      ui.NewSignal(m.Body.FilePath),
+			authType:        ui.NewSignal(authTypeFromWorkspace(m.Auth.Type)),
+			authToken:       ui.NewSignal(m.Auth.Token.Value),
+			authUsername:    ui.NewSignal(m.Auth.Username),
+			authPassword:    ui.NewSignal(m.Auth.Password.Value),
+			authAPIKeyName:  ui.NewSignal(m.Auth.APIKeyName),
+			authAPIKeyValue: ui.NewSignal(m.Auth.APIKeyValue.Value),
+			authAPIKeyIn:    ui.NewSignal(apiKeyLocationFromWorkspace(m.Auth.APIKeyIn)),
+			authError:       ui.NewSignal(""),
+			responseTab:     ui.NewSignal(0),
+			live:            ui.NewSignal[*responseVariant](nil),
+			sending:         ui.NewSignal(false),
+			sendErr:         ui.NewSignal(""),
+			showLive:        ui.NewSignal(false),
+		},
+		requestWS: requestWS{
+			wsSection:     ui.NewSignal(0),
+			subprotocol:   ui.NewSignal(m.Subprotocol),
+			messages:      ui.NewSignalFunc([]*wsMessage{}, nil),
+			compose:       ui.NewSignal(""),
+			composeType:   ui.NewSignal(composeText),
+			wsBinaryPath:  ui.NewSignal(""),
+			wsState:       ui.NewSignal(wsDisconnected),
+			wsError:       ui.NewSignal(""),
+			wsCloseCode:   ui.NewSignal(0),
+			wsCloseReason: ui.NewSignal(""),
+			wsSending:     ui.NewSignal(false),
+		},
+		requestGRPC: requestGRPC{
+			grpcSection:        ui.NewSignal(0),
+			grpcAddress:        ui.NewSignal(grpcModel.Address),
+			grpcReflectionAddr: ui.NewSignal(grpcModel.ReflectionAddress),
+			grpcSecurity:       ui.NewSignal(securityMode(grpcModel.TLS)),
+			grpcTLS:            ui.NewSignal(grpcModel.TLS),
+			grpcSkipTLS:        ui.NewSignal(grpcModel.SkipTLSVerify),
+			grpcCACert:         ui.NewSignal(grpcModel.CACertPath),
+			grpcProtoSrc:       ui.NewSignal(protoSrc),
+			grpcProtoFiles:     ui.NewSignal(strings.Join(grpcModel.ProtoFiles, ", ")),
+			grpcImportPaths:    ui.NewSignal(strings.Join(grpcModel.ProtoImportPaths, ", ")),
+			grpcService:        ui.NewSignal(grpcModel.Service),
+			grpcMethod:         ui.NewSignal(grpcModel.Method),
+			grpcFullMethod:     ui.NewSignal(fullMethod),
+			grpcMessage:        &editor.State{Buffer: grpcMsgBuf, Font: editor.Font{Size: editorFontSize()}, SoftWrap: true, Label: locales.Msg0532(), Placeholder: "{}"},
+			grpcMetadata:       newKVList(m.ID+"-grpc-md", grpcModel.Metadata),
+			grpcMethods:        ui.NewSignalFunc([]grpcengine.Method{}, nil),
+			grpcLoadErr:        ui.NewSignal(""),
+			grpcLoading:        ui.NewSignal(false),
+			grpcCalling:        ui.NewSignal(false),
+			grpcStreaming:      ui.NewSignal(false),
+			grpcStreamEnding:   ui.NewSignal(false),
+			grpcClearAfterSend: ui.NewSignal(true),
+		},
 	}
 	if kind == modeWS {
 		req.bodyMode.Set(bodyNone)
