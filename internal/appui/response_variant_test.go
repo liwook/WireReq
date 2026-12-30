@@ -1,11 +1,17 @@
 package appui
 
 import (
+	"bytes"
+	"image"
+	"image/color"
+	"image/png"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/liwook/WireReq/internal/workspace"
 )
 
 func TestCanSaveCurrentResponseStates(t *testing.T) {
@@ -166,5 +172,180 @@ func TestSaveCurrentResponseAsVariant(t *testing.T) {
 	}
 	if got.variants.Peek()[1].name != "201 Created (2)" || got.variants.Peek()[1].status != http.StatusCreated {
 		t.Fatalf("reloaded second variant = %+v", got.variants.Peek()[1])
+	}
+}
+func TestFormatBodyByKind(t *testing.T) {
+	jsonBody := `{"a":1,"b":[2,3]}`
+	got, ok := formatBodyByKind(jsonBody, "json")
+	if !ok || !strings.Contains(got, "\n") || !strings.Contains(got, `"a": 1`) {
+		t.Fatalf("json formatting = %q, ok=%v", got, ok)
+	}
+
+	htmlBody := `<html><body><p>hi</p></body></html>`
+	got, ok = formatBodyByKind(htmlBody, "html")
+	if !ok || !strings.Contains(got, "\n  <body>") || !strings.Contains(got, "<p>") || !strings.Contains(got, "hi") {
+		t.Fatalf("html formatting = %q, ok=%v", got, ok)
+	}
+
+	text := "line1\nline2"
+	got, ok = formatBodyByKind(text, "text")
+	if !ok || got != text {
+		t.Fatalf("text formatting = %q, ok=%v", got, ok)
+	}
+
+	if _, ok := formatBodyByKind(jsonBody, "auto"); ok {
+		t.Fatal("auto must be resolved before formatting")
+	}
+}
+
+func TestFormatHTMLMalformedFallsBack(t *testing.T) {
+	if _, ok := formatBodyByKind("just plain text", "html"); ok {
+		t.Fatal("plain text should not be reported as formatted HTML")
+	}
+}
+
+func TestTextResponseNeedsNoBackgroundFormat(t *testing.T) {
+	v := &responseVariant{
+		contentType: "text/plain",
+		body:        strings.Repeat("x", asyncFormatThresholdBytes+1),
+		formatKind:  ui.NewSignal("auto"),
+		formatBusy:  ui.NewSignal(false),
+	}
+	if got := v.effectiveFormat(); got != "text" {
+		t.Fatalf("effective format = %q, want text", got)
+	}
+	if v.formatBusy.Peek() {
+		t.Fatal("text response must not enter the formatting busy state")
+	}
+}
+
+func TestSetFormattedEditorClearsBusyOnFailure(t *testing.T) {
+	v := &responseVariant{
+		contentType: "application/json",
+		formatKind:  ui.NewSignal("json"),
+		formatBusy:  ui.NewSignal(true),
+	}
+	v.setFormattedEditor("", "json", false)
+	if v.formatBusy.Peek() {
+		t.Fatal("busy state was not cleared when formatting failed")
+	}
+}
+func testPNG(t *testing.T) []byte {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, 2, 2))
+	img.Set(0, 0, color.RGBA{R: 255, A: 255})
+	img.Set(1, 0, color.RGBA{G: 255, A: 255})
+	img.Set(0, 1, color.RGBA{B: 255, A: 255})
+	img.Set(1, 1, color.RGBA{R: 255, G: 255, A: 255})
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func TestImagePreviewDecodeAndCache(t *testing.T) {
+	payload := testPNG(t)
+	variant := newResponseVariant(workspace.ResponseVariant{
+		ID:          "image",
+		Status:      http.StatusOK,
+		ContentType: "image/png",
+		Body:        string(payload),
+	})
+	if !variant.canPreviewImage {
+		t.Fatal("PNG response was not marked previewable")
+	}
+	src, err := variant.imagePreview()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if src == nil {
+		t.Fatal("imagePreview returned nil source")
+	}
+	cached, err := variant.imagePreview()
+	if err != nil || cached != src {
+		t.Fatalf("cached preview = %v, %v; want the same source", cached, err)
+	}
+}
+
+func TestImagePreviewInvalidDataFallsBack(t *testing.T) {
+	variant := newResponseVariant(workspace.ResponseVariant{
+		ID:          "broken-image",
+		Status:      http.StatusOK,
+		ContentType: "image/png",
+		Body:        "not an image",
+	})
+	if !variant.canPreviewImage {
+		t.Fatal("image content type was not marked previewable")
+	}
+	if _, err := variant.imagePreview(); err == nil {
+		t.Fatal("imagePreview accepted invalid image data")
+	}
+	if !variant.imageTried {
+		t.Fatal("failed decode was not cached")
+	}
+}
+
+func TestSVGPreview(t *testing.T) {
+	svg := `<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="red"/></svg>`
+	variant := newResponseVariant(workspace.ResponseVariant{
+		ID:          "svg",
+		Status:      http.StatusOK,
+		ContentType: "image/svg+xml",
+		Body:        svg,
+	})
+	if variant.binary {
+		t.Fatal("SVG should remain text-editable")
+	}
+	if !variant.canPreviewImage {
+		t.Fatal("SVG response was not marked previewable")
+	}
+	src, err := variant.imagePreview()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if src == nil {
+		t.Fatal("SVG preview returned nil source")
+	}
+}
+
+func TestImagePreviewUIAndHexToggle(t *testing.T) {
+	payload := testPNG(t)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "image/png")
+		_, _ = w.Write(payload)
+	}))
+	t.Cleanup(server.Close)
+
+	app, tt := newEmptyTestApp(t)
+	newHTTPRequest(t, tt)
+	req := app.httpActive.Peek()
+	req.url.Set(server.URL)
+	tt.Frame()
+	if err := tt.Click("发送"); err != nil {
+		t.Fatal(err)
+	}
+	waitForUI(t, tt, "image response", func() bool {
+		return !req.sending.Peek() && req.live.Peek() != nil
+	})
+	live := req.live.Peek()
+	if !live.canPreviewImage {
+		t.Fatal("live image response is not previewable")
+	}
+
+	if err := tt.Click("Hex"); err != nil {
+		t.Fatal(err)
+	}
+	if !live.showHex.Get() {
+		t.Fatal("Hex toggle did not switch to hexadecimal view")
+	}
+	if !tt.HasText("十六进制预览") {
+		t.Fatal("hexadecimal preview is not shown")
+	}
+	if err := tt.Click("图片"); err != nil {
+		t.Fatal(err)
+	}
+	if live.showHex.Get() {
+		t.Fatal("image toggle did not switch back to image view")
 	}
 }

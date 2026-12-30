@@ -2,8 +2,11 @@ package appui
 
 import (
 	"bytes"
+	"errors"
+	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -37,4 +40,16 @@ func TestAutosaveDebouncesAndWritesAsync(t *testing.T) {
 		raw, err := os.ReadFile(path)
 		return err == nil && bytes.Contains(raw, []byte("debounced"))
 	})
+}
+func TestLogSaveError(t *testing.T) {
+	app, _ := newTestApp(t)
+	var buf bytes.Buffer
+	app.logger = slog.New(slog.NewTextHandler(&buf, nil))
+
+	app.logSaveError(errors.New("disk full"))
+
+	text := buf.String()
+	if !strings.Contains(text, "save workspace failed") || !strings.Contains(text, "disk full") {
+		t.Fatalf("log = %q", text)
+	}
 }
