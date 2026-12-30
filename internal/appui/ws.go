@@ -515,3 +515,19 @@ func formatWSError(err error) string {
 		return detail
 	}
 }
+
+type wsDirection int
+
+const (
+	wsSent wsDirection = iota
+	wsReceived
+)
+
+type wsMessage struct {
+	id        string
+	direction wsDirection
+	kind      string
+	size      int
+	at        string
+	content   string
+}

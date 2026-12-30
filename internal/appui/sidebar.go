@@ -2,11 +2,15 @@ package appui
 
 import (
 	"fmt"
-	"github.com/liwook/WireReq/locales"
+	"net/url"
 	"strings"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/liwook/WireReq/internal/httpengine"
+	"github.com/liwook/WireReq/internal/workspace"
+	"github.com/liwook/WireReq/locales"
 )
 
 func (a *App) sidebar() {
@@ -164,4 +168,240 @@ func (a *App) historyList() {
 			})
 		})
 	})
+}
+
+const maxHistoryEntries = 100
+
+func sanitizeHistoryURL(raw string) string {
+	if raw == "" {
+		return ""
+	}
+	parsed, err := url.Parse(raw)
+	if err == nil && (parsed.Scheme != "" || parsed.Host != "") {
+		parsed.User = nil
+		parsed.RawQuery = ""
+		parsed.ForceQuery = false
+		parsed.Fragment = ""
+		parsed.RawFragment = ""
+		return parsed.String()
+	}
+	if i := strings.IndexAny(raw, "?#"); i >= 0 {
+		return raw[:i]
+	}
+	return raw
+}
+
+type historySnapshot struct {
+	requestID string
+	name      string
+	method    string
+	url       string
+	at        time.Time
+}
+
+func buildRuntimeHistory(entries []workspace.HistoryEntry, requests map[string]*request) []*historyEntry {
+	if len(entries) > maxHistoryEntries {
+		entries = entries[:maxHistoryEntries]
+	}
+	out := make([]*historyEntry, 0, len(entries))
+	for _, entry := range entries {
+		if entry.ID == "" {
+			entry.ID = workspace.NewID("history")
+		}
+		out = append(out, &historyEntry{
+			HistoryEntry: entry,
+			req:          requests[entry.RequestID],
+		})
+	}
+	return out
+}
+
+func (a *App) recordHistory(snapshot historySnapshot, resp *httpengine.Response) {
+	if resp == nil {
+		return
+	}
+	entry := &historyEntry{
+		HistoryEntry: workspace.HistoryEntry{
+			ID:         workspace.NewID("history"),
+			RequestID:  snapshot.requestID,
+			Name:       snapshot.name,
+			Method:     snapshot.method,
+			URL:        sanitizeHistoryURL(snapshot.url),
+			Status:     resp.StatusCode,
+			DurationMS: int(resp.Duration / time.Millisecond),
+			At:         snapshot.at,
+		},
+		req: a.requests[snapshot.requestID],
+	}
+	entries := append([]*historyEntry{entry}, a.history.Peek()...)
+	if len(entries) > maxHistoryEntries {
+		entries = entries[:maxHistoryEntries]
+	}
+	a.history.Set(entries)
+}
+
+func (a *App) openHistoryEntry(entry *historyEntry) {
+	if entry == nil {
+		return
+	}
+	if entry.req == nil || a.requests[entry.req.id] != entry.req {
+		a.notice.Set(locales.Msg0068())
+		return
+	}
+	clone := entry.req.cloneForEphemeral()
+	clone.name.Set(entry.Name)
+	a.openRequest(clone)
+}
+
+func formatHistoryTime(at time.Time) string {
+	if at.IsZero() {
+		return ""
+	}
+	return at.Local().Format("01-02 15:04:05")
+}
+
+type nodeKind uint8
+
+const (
+	nodeCollection nodeKind = iota + 1
+	nodeFolder
+	nodeRequest
+)
+
+type historyEntry struct {
+	workspace.HistoryEntry
+	req *request
+}
+
+type treeNode struct {
+	id       string
+	kind     nodeKind
+	name     *ui.Signal[string]
+	request  *request
+	parent   *treeNode
+	children []*treeNode
+}
+
+func requestNode(req *request) *treeNode {
+	return &treeNode{id: req.id, kind: nodeRequest, name: req.name, request: req}
+}
+
+func containerNode(kind nodeKind, id, name string) *treeNode {
+	return &treeNode{id: id, kind: kind, name: ui.NewSignal(name)}
+}
+
+func (n *treeNode) nameNow() string {
+	if n == nil || n.name == nil {
+		return ""
+	}
+	return n.name.Peek()
+}
+
+// appendChild links child under parent and returns child.
+func appendChild(parent, child *treeNode) *treeNode {
+	child.parent = parent
+	parent.children = append(parent.children, child)
+	return child
+}
+
+func matchesRequest(req *request, query string) bool {
+	if req == nil {
+		return false
+	}
+	q := strings.ToLower(strings.TrimSpace(query))
+	if q == "" {
+		return true
+	}
+	if strings.Contains(strings.ToLower(req.name.Get()), q) ||
+		strings.Contains(strings.ToLower(req.method.Get()), q) ||
+		strings.Contains(strings.ToLower(req.url.Get()), q) {
+		return true
+	}
+	if req.bodyMode.Peek() == bodyGraphQL && strings.Contains("gql", q) {
+		return true
+	}
+	return req.kind == modeGRPC && strings.Contains("grpc", q)
+}
+
+func filterTree(nodes []*treeNode, query string) []*treeNode {
+	if strings.TrimSpace(query) == "" {
+		return nodes
+	}
+	out := make([]*treeNode, 0, len(nodes))
+	for _, n := range nodes {
+		if n.request != nil {
+			if matchesRequest(n.request, query) {
+				out = append(out, n)
+			}
+			continue
+		}
+		kids := filterTree(n.children, query)
+		if len(kids) == 0 {
+			continue
+		}
+		clone := *n
+		clone.children = kids
+		out = append(out, &clone)
+	}
+	return out
+}
+
+func filterHistory(entries []*historyEntry, query string) []*historyEntry {
+	q := strings.ToLower(strings.TrimSpace(query))
+	if q == "" {
+		return entries
+	}
+	out := make([]*historyEntry, 0, len(entries))
+	for _, entry := range entries {
+		if strings.Contains(strings.ToLower(entry.Name), q) ||
+			strings.Contains(strings.ToLower(entry.Method), q) ||
+			strings.Contains(strings.ToLower(entry.URL), q) {
+			out = append(out, entry)
+		}
+	}
+	return out
+}
+
+func countRequests(n *treeNode) int {
+	if n.request != nil {
+		return 1
+	}
+	total := 0
+	for _, child := range n.children {
+		total += countRequests(child)
+	}
+	return total
+}
+
+func buildRuntimeWorkspace(nodes []workspace.Node) ([]*treeNode, map[string]*request, []string) {
+	requests := make(map[string]*request)
+	expanded := make([]string, 0)
+	return buildRuntimeNodes(nodes, requests, &expanded), requests, expanded
+}
+
+func buildRuntimeNodes(nodes []workspace.Node, requests map[string]*request, expanded *[]string) []*treeNode {
+	out := make([]*treeNode, 0, len(nodes))
+	for _, value := range nodes {
+		switch value.Kind {
+		case workspace.NodeRequest:
+			if value.Request == nil {
+				continue
+			}
+			req := requestFromModel(*value.Request)
+			requests[req.id] = req
+			out = append(out, requestNode(req))
+		case workspace.NodeFolder, workspace.NodeCollection:
+			kind := nodeFolder
+			if value.Kind == workspace.NodeCollection {
+				kind = nodeCollection
+			}
+			node := containerNode(kind, value.ID, value.Name)
+			*expanded = append(*expanded, value.ID)
+			for _, child := range buildRuntimeNodes(value.Children, requests, expanded) {
+				appendChild(node, child)
+			}
+			out = append(out, node)
+		}
+	}
+	return out
 }

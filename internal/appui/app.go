@@ -485,47 +485,6 @@ func findEnvironment(environments []workspace.Environment, id string) (workspace
 	return workspace.Environment{}, false
 }
 
-func buildRuntimeEnvironments(values []workspace.Environment) []*environment {
-	out := make([]*environment, 0, len(values))
-	for _, value := range values {
-		out = append(out, environmentFromModel(value))
-	}
-	return out
-}
-
-func buildRuntimeWorkspace(nodes []workspace.Node) ([]*treeNode, map[string]*request, []string) {
-	requests := make(map[string]*request)
-	expanded := make([]string, 0)
-	return buildRuntimeNodes(nodes, requests, &expanded), requests, expanded
-}
-
-func buildRuntimeNodes(nodes []workspace.Node, requests map[string]*request, expanded *[]string) []*treeNode {
-	out := make([]*treeNode, 0, len(nodes))
-	for _, value := range nodes {
-		switch value.Kind {
-		case workspace.NodeRequest:
-			if value.Request == nil {
-				continue
-			}
-			req := requestFromModel(*value.Request)
-			requests[req.id] = req
-			out = append(out, requestNode(req))
-		case workspace.NodeFolder, workspace.NodeCollection:
-			kind := nodeFolder
-			if value.Kind == workspace.NodeCollection {
-				kind = nodeCollection
-			}
-			node := containerNode(kind, value.ID, value.Name)
-			*expanded = append(*expanded, value.ID)
-			for _, child := range buildRuntimeNodes(value.Children, requests, expanded) {
-				appendChild(node, child)
-			}
-			out = append(out, node)
-		}
-	}
-	return out
-}
-
 func (a *App) indexTree() {
 	clear(a.nodes)
 	var walk func(*treeNode)

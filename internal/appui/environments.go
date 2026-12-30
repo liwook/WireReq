@@ -2,7 +2,7 @@ package appui
 
 import (
 	"errors"
-	"github.com/liwook/WireReq/locales"
+	"regexp"
 	"strings"
 	"time"
 
@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/liwook/WireReq/internal/secrets"
 	"github.com/liwook/WireReq/internal/workspace"
+	"github.com/liwook/WireReq/locales"
 )
 
 const envSecretDebounce = 400 * time.Millisecond
@@ -283,4 +284,257 @@ func (a *App) envVariableView(env *environment, variable *envVariable) {
 		value.Placeholder(locales.Msg0036()).Password(variable.secret).Label(locales.Msg0036()).
 			Style(s.Width(s.Fill))
 	})
+}
+
+const authSecretDebounce = 400 * time.Millisecond
+
+// secretTemplatePattern matches values made only of {{variable}} expressions.
+// Such values are configuration, not credentials, and stay in the workspace
+// file. A secret with any literal text around the expression stays a secret.
+var secretTemplatePattern = regexp.MustCompile(`^\s*(?:\{\{[^{}]+\}\}\s*)+$`)
+
+func isSecretTemplate(value string) bool {
+	return secretTemplatePattern.MatchString(value)
+}
+
+func (a *App) installSecretNotice() {
+	ui.Effect(func() {
+		if msg := a.notice.Get(); msg != "" {
+			ui.Current().Toast(msg)
+		}
+	})
+}
+
+func (a *App) loadAuthSecrets() {
+	failed := 0
+	for _, req := range a.requests {
+		var field string
+		var target *ui.Signal[string]
+		switch req.authType.Peek() {
+		case authBearer:
+			field, target = secrets.AuthTokenField, req.authToken
+		case authBasic:
+			field, target = secrets.AuthPasswordField, req.authPassword
+		case authAPIKey:
+			field, target = secrets.AuthAPIKeyField, req.authAPIKeyValue
+		default:
+			continue
+		}
+		if target.Peek() != "" {
+			continue
+		}
+		value, err := a.secretStore.Get(secrets.AuthKey(req.id, field))
+		switch {
+		case errors.Is(err, secrets.ErrNotFound):
+			req.authError.Set("")
+		case err != nil:
+			req.authError.Set(locales.Msg0007() + err.Error())
+			failed++
+		default:
+			target.Set(value)
+			req.authError.Set("")
+		}
+	}
+	if failed > 0 {
+		a.logger.Warn("load auth secrets failed", "count", failed)
+		a.notice.Set(locales.Msg0008(failed))
+	}
+}
+
+func (a *App) authTypeChanged(req *request) {
+	a.flushAuthSecrets(req)
+}
+
+func (a *App) authSecretChanged(req *request) {
+	if req.authTimer != nil {
+		req.authTimer()
+		req.authTimer = nil
+	}
+	c := ui.Current()
+	req.authTimer = c.After(authSecretDebounce, func() {
+		req.authTimer = nil
+		a.saveAuthSecrets(req)
+	})
+}
+
+func (a *App) flushAuthSecrets(req *request) {
+	if req.authTimer != nil {
+		req.authTimer()
+		req.authTimer = nil
+	}
+	a.saveAuthSecrets(req)
+}
+
+func (a *App) saveAuthSecrets(req *request) {
+	if err := a.writeAuthSecrets(req); err != nil {
+		a.logger.Error("save auth secret failed", "requestID", req.id, "err", err)
+		msg := locales.Msg0009() + err.Error()
+		req.authError.Set(msg)
+		a.notice.Set(msg)
+		return
+	}
+	req.authError.Set("")
+}
+
+func (a *App) writeAuthSecrets(req *request) error {
+	var firstErr error
+	update := func(field, value string, active bool) {
+		key := secrets.AuthKey(req.id, field)
+		var err error
+		if active && strings.TrimSpace(value) != "" && !isSecretTemplate(value) {
+			err = a.secretStore.Set(key, value)
+		} else {
+			err = a.secretStore.Delete(key)
+		}
+		if err != nil && firstErr == nil {
+			firstErr = err
+		}
+	}
+	kind := req.authType.Peek()
+	update(secrets.AuthTokenField, req.authToken.Peek(), kind == authBearer)
+	update(secrets.AuthPasswordField, req.authPassword.Peek(), kind == authBasic)
+	update(secrets.AuthAPIKeyField, req.authAPIKeyValue.Peek(), kind == authAPIKey)
+	return firstErr
+}
+
+func (a *App) flushPendingAuthSecrets() {
+	for _, req := range a.requests {
+		if req.authTimer == nil {
+			continue
+		}
+		req.authTimer()
+		req.authTimer = nil
+		if err := a.writeAuthSecrets(req); err != nil {
+			a.logger.Error("flush auth secrets failed", "requestID", req.id, "err", err)
+		}
+	}
+}
+
+func (a *App) forgetRequestSecrets(requestIDs map[string]bool) {
+	var firstErr error
+	for id := range requestIDs {
+		req := a.requests[id]
+		if req == nil {
+			continue
+		}
+		if req.authTimer != nil {
+			req.authTimer()
+			req.authTimer = nil
+		}
+		for _, field := range []string{secrets.AuthTokenField, secrets.AuthPasswordField, secrets.AuthAPIKeyField} {
+			if err := a.secretStore.Delete(secrets.AuthKey(id, field)); err != nil && firstErr == nil {
+				firstErr = err
+			}
+		}
+	}
+	if firstErr != nil {
+		a.logger.Warn("delete auth secrets failed", "err", firstErr)
+		a.notice.Set(locales.Msg0010() + firstErr.Error())
+	}
+}
+
+type environment struct {
+	id          string
+	name        *ui.Signal[string]
+	variables   *ui.Signal[[]*envVariable]
+	secretTimer func()
+	secretError *ui.Signal[string]
+}
+
+type envVariable struct {
+	id     string
+	name   *ui.Signal[string]
+	value  *ui.Signal[string]
+	secret *ui.Signal[bool]
+}
+
+func environmentFromModel(m workspace.Environment) *environment {
+	env := &environment{
+		id:          m.ID,
+		name:        ui.NewSignal(m.Name),
+		secretError: ui.NewSignal(""),
+	}
+	variables := make([]*envVariable, 0, len(m.Variables))
+	for _, variable := range m.Variables {
+		variables = append(variables, envVariableFromModel(variable))
+	}
+	env.variables = ui.NewSignalFunc(variables, nil)
+	return env
+}
+
+func envVariableFromModel(m workspace.Variable) *envVariable {
+	id := m.ID
+	if id == "" {
+		id = workspace.NewID("var")
+	}
+	return &envVariable{
+		id:     id,
+		name:   ui.NewSignal(m.Name),
+		value:  ui.NewSignal(m.Value),
+		secret: ui.NewSignal(m.Secret),
+	}
+}
+
+func (e *environment) addVariable() *envVariable {
+	variable := &envVariable{
+		id:     workspace.NewID("var"),
+		name:   ui.NewSignal(""),
+		value:  ui.NewSignal(""),
+		secret: ui.NewSignal(false),
+	}
+	e.variables.Update(func(variables []*envVariable) []*envVariable {
+		return append(variables, variable)
+	})
+	return variable
+}
+
+func (e *environment) removeVariable(id string) {
+	e.variables.Update(func(variables []*envVariable) []*envVariable {
+		out := make([]*envVariable, 0, len(variables))
+		for _, variable := range variables {
+			if variable.id != id {
+				out = append(out, variable)
+			}
+		}
+		return out
+	})
+}
+
+func (e *environment) findVariable(id string) *envVariable {
+	for _, variable := range e.variables.Get() {
+		if variable.id == id {
+			return variable
+		}
+	}
+	return nil
+}
+
+func (e *environment) toWorkspace() workspace.Environment {
+	out := workspace.Environment{ID: e.id, Name: e.name.Get()}
+	for _, variable := range e.variables.Get() {
+		out.Variables = append(out.Variables, variable.toWorkspace(e.id))
+	}
+	return out
+}
+
+func (v *envVariable) toWorkspace(environmentID string) workspace.Variable {
+	out := workspace.Variable{
+		ID:   v.id,
+		Name: v.name.Get(),
+	}
+	if v.secret.Get() {
+		out.Secret = true
+		out.SecretRef = secrets.EnvironmentKey(environmentID, v.id)
+	} else {
+		out.Value = v.value.Get()
+	}
+	return out
+}
+
+func buildRuntimeEnvironments(values []workspace.Environment) []*environment {
+	out := make([]*environment, 0, len(values))
+	for _, value := range values {
+		out = append(out, environmentFromModel(value))
+	}
+	return out
 }
