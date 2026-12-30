@@ -145,21 +145,21 @@ func decodeWorkspace(raw []byte) (workspace.Workspace, error) {
 	if err := json.Unmarshal(raw, &header); err != nil {
 		return workspace.Workspace{}, err
 	}
-	switch {
-	case header.SchemaVersion == 0 || header.SchemaVersion == 1:
+	switch header.SchemaVersion {
+	case 0, 1:
 		return workspace.DecodeV1(raw)
-	case header.SchemaVersion == 2:
+	case 2:
 		return workspace.DecodeV2(raw)
-	case header.SchemaVersion > workspace.SchemaVersion:
-		return workspace.Workspace{}, fmt.Errorf("%w: %d", ErrUnsupportedVersion, header.SchemaVersion)
-	case header.SchemaVersion < workspace.SchemaVersion:
+	case workspace.SchemaVersion:
+		var ws workspace.Workspace
+		if err := json.Unmarshal(raw, &ws); err != nil {
+			return workspace.Workspace{}, err
+		}
+		return ws, nil
+	default:
+		// Newer versions cannot be read safely and older ones have no migration.
 		return workspace.Workspace{}, fmt.Errorf("%w: %d", ErrUnsupportedVersion, header.SchemaVersion)
 	}
-	var ws workspace.Workspace
-	if err := json.Unmarshal(raw, &ws); err != nil {
-		return workspace.Workspace{}, err
-	}
-	return ws, nil
 }
 
 func writeAtomic(path string, data []byte) error {
