@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -22,7 +21,6 @@ import (
 	"github.com/liwook/WireReq/internal/store"
 	"github.com/liwook/WireReq/internal/workspace"
 	"github.com/liwook/WireReq/internal/wsengine"
-	"github.com/liwook/WireReq/locales"
 )
 
 const (
@@ -532,48 +530,6 @@ func (a *App) activeEnvironment() *environment {
 	return a.environmentByID(a.env.Get())
 }
 
-func restoreSessionTabs(saved []workspace.SessionTab, selected int, requests map[string]*request) ([]*request, int) {
-	tabs := make([]*request, 0, len(saved))
-	for _, tab := range saved {
-		req := requests[tab.RequestID]
-		if req == nil {
-			continue
-		}
-		section := tab.Section
-		if section < 0 || section > 3 {
-			section = 0
-		}
-		req.section.Set(section)
-		tabs = append(tabs, req)
-	}
-	return tabs, clampSessionIndex(selected, len(tabs))
-}
-
-func clampSessionIndex(index, length int) int {
-	if length == 0 {
-		return 0
-	}
-	if index < 0 {
-		return 0
-	}
-	if index >= length {
-		return length - 1
-	}
-	return index
-}
-
-func activeTab(tabs *ui.Signal[[]*request], selected *ui.Signal[int]) *ui.Memo[*request] {
-	return ui.NewMemo(func() *request {
-		list := tabs.Get()
-		index := selected.Get()
-		if index < 0 || index >= len(list) {
-			return nil
-		}
-		return list[index]
-	})
-}
-
-// View returns the content of the window. It is called once for the window.
 func (a *App) View() {
 	a.installThemeWatcher()
 	a.installWatchers()
@@ -660,140 +616,4 @@ func (a *App) installWatchers() {
 func (a *App) inTree(id string) bool {
 	_, ok := a.requests[id]
 	return ok
-}
-
-func (a *App) tabsForMode(mode int) (*ui.Signal[[]*request], *ui.Signal[int]) {
-	switch mode {
-	case modeWS:
-		return a.wsTabs, a.wsSelected
-	case modeGRPC:
-		return a.grpcTabs, a.grpcSelected
-	default:
-		return a.httpTabs, a.httpSelected
-	}
-}
-
-func (a *App) openRequest(req *request) {
-	tabs, selected := a.tabsForMode(req.kind)
-	index := -1
-	list := tabs.Peek()
-	for i, tab := range list {
-		if tab.id == req.id {
-			index = i
-			break
-		}
-	}
-	if index < 0 {
-		list = append(slices.Clone(list), req)
-		tabs.Set(list)
-		index = len(list) - 1
-	}
-	if selected.Peek() != index {
-		selected.Set(index)
-	}
-	if a.mode.Peek() != req.kind {
-		a.mode.Set(req.kind)
-	}
-	if node := a.nodes[req.id]; node != nil {
-		a.expandTo(node)
-		if a.treeSelected.Peek() != req.id {
-			a.treeSelected.Set(req.id)
-		}
-	}
-}
-
-// newRequest creates a persisted request under the selected container (or in
-// the first collection when nothing suitable is selected) and opens it.
-func (a *App) newRequest(mode int) {
-	a.newRequestIn(a.requestTarget(), mode)
-}
-
-func (a *App) closeTab(mode, index int) {
-	tabs, _ := a.tabsForMode(mode)
-	list := tabs.Peek()
-	if index < 0 || index >= len(list) {
-		return
-	}
-	req := list[index]
-	tabs.Set(slices.Delete(slices.Clone(list), index, index+1))
-	if req != nil && req.ephemeral {
-		a.releaseEphemeral(req)
-	}
-}
-
-// releaseEphemeral cancels in-flight work and removes credentials a history
-// tab may have written under its temporary ID.
-func (a *App) releaseEphemeral(req *request) {
-	if req.authTimer != nil {
-		req.authTimer()
-		req.authTimer = nil
-	}
-	if req.cancel != nil {
-		req.cancel()
-		req.cancel = nil
-	}
-	if req.wsConn != nil || req.wsState.Peek() != wsDisconnected {
-		a.disconnectWebSocket(req)
-	}
-	if req.wsCancel != nil {
-		req.wsCancel()
-		req.wsCancel = nil
-	}
-	if req.grpcCancel != nil {
-		req.grpcCancel()
-		req.grpcCancel = nil
-	}
-	for _, field := range []string{secrets.AuthTokenField, secrets.AuthPasswordField, secrets.AuthAPIKeyField} {
-		_ = a.secretStore.Delete(secrets.AuthKey(req.id, field))
-	}
-}
-
-func (a *App) activeKey() string {
-	switch a.mode.Get() {
-	case modeWS:
-		if req := a.wsActive.Get(); req != nil {
-			return "ws:" + req.id
-		}
-		return "ws:"
-	case modeGRPC:
-		if req := a.grpcActive.Get(); req != nil {
-			return "grpc:" + req.id
-		}
-		return "grpc:"
-	default:
-		if req := a.httpActive.Get(); req != nil {
-			return "http:" + req.id
-		}
-		return "http:"
-	}
-}
-
-func (a *App) workbench() {
-	ui.Column().Style(workbenchStyle).Children(func() {
-		a.topBar()
-		ui.Box().Style(workbenchContentStyle).Children(func() {
-			ui.DynamicOn(a.activeKey, func(_ string) {
-				switch a.mode.Peek() {
-				case modeWS:
-					if req := a.wsActive.Peek(); req != nil {
-						a.wsWorkspace(req)
-					} else {
-						emptyState("⇆", locales.Msg0005, locales.Msg0006)
-					}
-				case modeGRPC:
-					if req := a.grpcActive.Peek(); req != nil {
-						a.grpcWorkspace(req)
-					} else {
-						emptyState("⚡", locales.Msg0521(), locales.Msg0004)
-					}
-				default:
-					if req := a.httpActive.Peek(); req != nil {
-						a.httpWorkspace(req)
-					} else {
-						emptyState("⇄", locales.Msg0003, locales.Msg0004)
-					}
-				}
-			})
-		})
-	})
 }

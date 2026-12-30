@@ -1,8 +1,12 @@
 package appui
 
 import (
+	"slices"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/liwook/WireReq/internal/secrets"
+	"github.com/liwook/WireReq/internal/workspace"
 	"github.com/liwook/WireReq/locales"
 )
 
@@ -152,5 +156,404 @@ func (a *App) tabStrip() {
 			Style(newTabButtonStyle).
 			Menu(a.newItemMenu)
 		ui.Spacer()
+	})
+}
+func restoreSessionTabs(saved []workspace.SessionTab, selected int, requests map[string]*request) ([]*request, int) {
+	tabs := make([]*request, 0, len(saved))
+	for _, tab := range saved {
+		req := requests[tab.RequestID]
+		if req == nil {
+			continue
+		}
+		section := tab.Section
+		if section < 0 || section > 3 {
+			section = 0
+		}
+		req.section.Set(section)
+		tabs = append(tabs, req)
+	}
+	return tabs, clampSessionIndex(selected, len(tabs))
+}
+
+func clampSessionIndex(index, length int) int {
+	if length == 0 {
+		return 0
+	}
+	if index < 0 {
+		return 0
+	}
+	if index >= length {
+		return length - 1
+	}
+	return index
+}
+
+func activeTab(tabs *ui.Signal[[]*request], selected *ui.Signal[int]) *ui.Memo[*request] {
+	return ui.NewMemo(func() *request {
+		list := tabs.Get()
+		index := selected.Get()
+		if index < 0 || index >= len(list) {
+			return nil
+		}
+		return list[index]
+	})
+}
+
+// View returns the content of the window. It is called once for the window.
+
+func (a *App) tabsForMode(mode int) (*ui.Signal[[]*request], *ui.Signal[int]) {
+	switch mode {
+	case modeWS:
+		return a.wsTabs, a.wsSelected
+	case modeGRPC:
+		return a.grpcTabs, a.grpcSelected
+	default:
+		return a.httpTabs, a.httpSelected
+	}
+}
+
+func (a *App) openRequest(req *request) {
+	tabs, selected := a.tabsForMode(req.kind)
+	index := -1
+	list := tabs.Peek()
+	for i, tab := range list {
+		if tab.id == req.id {
+			index = i
+			break
+		}
+	}
+	if index < 0 {
+		list = append(slices.Clone(list), req)
+		tabs.Set(list)
+		index = len(list) - 1
+	}
+	if selected.Peek() != index {
+		selected.Set(index)
+	}
+	if a.mode.Peek() != req.kind {
+		a.mode.Set(req.kind)
+	}
+	if node := a.nodes[req.id]; node != nil {
+		a.expandTo(node)
+		if a.treeSelected.Peek() != req.id {
+			a.treeSelected.Set(req.id)
+		}
+	}
+}
+
+// newRequest creates a persisted request under the selected container (or in
+// the first collection when nothing suitable is selected) and opens it.
+func (a *App) newRequest(mode int) {
+	a.newRequestIn(a.requestTarget(), mode)
+}
+
+func (a *App) closeTab(mode, index int) {
+	tabs, _ := a.tabsForMode(mode)
+	list := tabs.Peek()
+	if index < 0 || index >= len(list) {
+		return
+	}
+	req := list[index]
+	tabs.Set(slices.Delete(slices.Clone(list), index, index+1))
+	if req != nil && req.ephemeral {
+		a.releaseEphemeral(req)
+	}
+}
+
+// releaseEphemeral cancels in-flight work and removes credentials a history
+// tab may have written under its temporary ID.
+func (a *App) releaseEphemeral(req *request) {
+	if req.authTimer != nil {
+		req.authTimer()
+		req.authTimer = nil
+	}
+	if req.cancel != nil {
+		req.cancel()
+		req.cancel = nil
+	}
+	if req.wsConn != nil || req.wsState.Peek() != wsDisconnected {
+		a.disconnectWebSocket(req)
+	}
+	if req.wsCancel != nil {
+		req.wsCancel()
+		req.wsCancel = nil
+	}
+	if req.grpcCancel != nil {
+		req.grpcCancel()
+		req.grpcCancel = nil
+	}
+	for _, field := range []string{secrets.AuthTokenField, secrets.AuthPasswordField, secrets.AuthAPIKeyField} {
+		_ = a.secretStore.Delete(secrets.AuthKey(req.id, field))
+	}
+}
+
+func (a *App) activeKey() string {
+	switch a.mode.Get() {
+	case modeWS:
+		if req := a.wsActive.Get(); req != nil {
+			return "ws:" + req.id
+		}
+		return "ws:"
+	case modeGRPC:
+		if req := a.grpcActive.Get(); req != nil {
+			return "grpc:" + req.id
+		}
+		return "grpc:"
+	default:
+		if req := a.httpActive.Get(); req != nil {
+			return "http:" + req.id
+		}
+		return "http:"
+	}
+}
+
+func (a *App) workbench() {
+	ui.Column().Style(workbenchStyle).Children(func() {
+		a.topBar()
+		ui.Box().Style(workbenchContentStyle).Children(func() {
+			ui.DynamicOn(a.activeKey, func(_ string) {
+				switch a.mode.Peek() {
+				case modeWS:
+					if req := a.wsActive.Peek(); req != nil {
+						a.wsWorkspace(req)
+					} else {
+						emptyState("⇆", locales.Msg0005, locales.Msg0006)
+					}
+				case modeGRPC:
+					if req := a.grpcActive.Peek(); req != nil {
+						a.grpcWorkspace(req)
+					} else {
+						emptyState("⚡", locales.Msg0521(), locales.Msg0004)
+					}
+				default:
+					if req := a.httpActive.Peek(); req != nil {
+						a.httpWorkspace(req)
+					} else {
+						emptyState("⇄", locales.Msg0003, locales.Msg0004)
+					}
+				}
+			})
+		})
+	})
+}
+
+const (
+	shellCornerRadius = 10
+	shellInset        = 6
+)
+
+// WindowControls connects the custom title bar buttons to the native window.
+type WindowControls struct {
+	Minimize       func()
+	ToggleMaximize func()
+	Close          func()
+	IsMaximized    func() bool
+	OnMaximize     func(func())
+	OnUnmaximize   func(func())
+}
+
+// SetWindowControls wires the native window operations into the title bar.
+func (a *App) SetWindowControls(controls WindowControls) {
+	a.windowControls = controls
+	if controls.IsMaximized != nil {
+		a.windowMaximized.Set(controls.IsMaximized())
+	}
+	if controls.OnMaximize != nil {
+		controls.OnMaximize(func() { a.windowMaximized.Set(true) })
+	}
+	if controls.OnUnmaximize != nil {
+		controls.OnUnmaximize(func() { a.windowMaximized.Set(false) })
+	}
+}
+
+func (a *App) shellRadius() float32 {
+	if a.windowMaximizedSignal().Peek() {
+		return 0
+	}
+	return shellCornerRadius
+}
+
+func (a *App) shellPadding() float32 {
+	if a.windowMaximizedSignal().Peek() {
+		return 0
+	}
+	return shellInset
+}
+
+func (a *App) minimizeWindow() {
+	if a.windowControls.Minimize != nil {
+		a.windowControls.Minimize()
+	}
+}
+
+func (a *App) toggleMaximizeWindow() {
+	if a.windowControls.ToggleMaximize != nil {
+		a.windowControls.ToggleMaximize()
+	}
+}
+
+func (a *App) closeWindow() {
+	if a.windowControls.Close != nil {
+		a.windowControls.Close()
+	}
+}
+
+func (a *App) windowMaximizedSignal() *ui.Signal[bool] {
+	if a.windowMaximized == nil {
+		a.windowMaximized = ui.NewSignal(false)
+	}
+	return a.windowMaximized
+}
+func (a *App) installShortcuts() {
+	ui.Shortcut(ui.Cmd, ui.KeyN, func() {
+		a.newRequest(a.mode.Peek())
+	})
+	ui.Shortcut(ui.Cmd, ui.KeyEnter, func() {
+		a.sendActiveRequest()
+	})
+	ui.Shortcut(ui.Cmd, ui.KeyPeriod, func() {
+		a.cancelActiveRequest()
+	})
+	ui.Shortcut(0, ui.KeyEscape, func() {
+		a.cancelActiveRequest()
+	})
+	ui.Shortcut(ui.Cmd, ui.Key1, func() {
+		a.sidebarTab.Set(sidebarCollections)
+	})
+	ui.Shortcut(ui.Cmd, ui.Key2, func() {
+		a.sidebarTab.Set(sidebarHistory)
+	})
+	ui.Shortcut(ui.Cmd, ui.Key3, func() {
+		a.envManagerOpen.Set(true)
+	})
+	ui.Shortcut(ui.Cmd, ui.KeyI, func() {
+		a.openImportDialog()
+	})
+}
+
+func (a *App) activeRequest() *request {
+	switch a.mode.Peek() {
+	case modeWS:
+		return a.wsActive.Peek()
+	case modeGRPC:
+		return a.grpcActive.Peek()
+	default:
+		return a.httpActive.Peek()
+	}
+}
+
+func (a *App) sendActiveRequest() {
+	req := a.activeRequest()
+	if req == nil {
+		return
+	}
+	switch req.kind {
+	case modeWS:
+		if req.wsState.Peek() == wsConnected {
+			a.sendWebSocket(req)
+		}
+		return
+	case modeGRPC:
+		if req.grpcStreaming.Peek() {
+			a.sendGRPCStreamMessage(req)
+		} else {
+			a.invokeGRPC(req)
+		}
+		return
+	}
+	if req.sending.Peek() {
+		return
+	}
+	a.sendRequest(req)
+}
+
+func (a *App) cancelActiveRequest() {
+	req := a.activeRequest()
+	if req == nil {
+		return
+	}
+	switch req.kind {
+	case modeWS:
+		if req.wsState.Peek() == wsConnecting {
+			a.disconnectWebSocket(req)
+		}
+		return
+	case modeGRPC:
+		a.cancelGRPC(req)
+		return
+	}
+	if !req.sending.Peek() {
+		return
+	}
+	a.cancelRequest(req)
+}
+
+// shortcutTooltip appends a shortcut hint to a tooltip label.
+func shortcutTooltip(label string, mods ui.Modifiers, key ui.Key) string {
+	return label + " (" + ui.ShortcutText(mods, key) + ")"
+}
+
+type shortcutRow struct {
+	keys   string
+	action string
+}
+
+var shortcutGroups = []struct {
+	title string
+	rows  []shortcutRow
+}{
+	{
+		title: locales.Msg0252(),
+		rows: []shortcutRow{
+			{"Ctrl/Cmd + N", locales.Msg0197()},
+			{"Ctrl/Cmd + Enter", locales.Msg0253()},
+			{locales.Msg0254(), locales.Msg0255()},
+		},
+	},
+	{
+		title: locales.Msg0256(),
+		rows: []shortcutRow{
+			{"Ctrl/Cmd + 1", locales.Msg0257()},
+			{"Ctrl/Cmd + 2", locales.Msg0258()},
+			{"Ctrl/Cmd + 3", locales.Msg0259()},
+			{"Ctrl/Cmd + I", locales.Msg0260()},
+		},
+	},
+}
+
+var (
+	shortcutsDialogStyle = s.Of(s.Width(460), s.Height(360), s.Gap(10))
+	shortcutGroupStyle   = s.Of(s.Width(s.Fill), s.Gap(4))
+	shortcutRowStyle     = s.Of(
+		s.Width(s.Fill), s.Padding(4, 8), s.Align(s.Center), s.Gap(12),
+		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border),
+	)
+	shortcutKeyStyle = s.Of(s.Width(150), fontSize(12), s.Font("monospace"), s.NoShrink(true))
+)
+
+func (a *App) shortcutsDialog() {
+	ui.Dialog(a.shortcutsOpen, func(_ ui.Element) {
+		ui.Column().Style(shortcutsDialogStyle).Children(func() {
+			ui.Text(locales.Msg0261).Style(envManagerTitleStyle)
+			ui.Text(locales.Msg0262).Style(paramsHintStyle)
+			for _, group := range shortcutGroups {
+				ui.Column().Style(shortcutGroupStyle).Children(func() {
+					ui.Text(group.title).Style(fieldLabelStyle)
+					for _, row := range group.rows {
+						r := row
+						ui.Row().Style(shortcutRowStyle).Children(func() {
+							ui.Text(r.keys).Style(shortcutKeyStyle)
+							ui.Text(r.action).Style(s.Grow(1), s.MinWidth(0), fontSize(12))
+						})
+					}
+				})
+			}
+			ui.Row().Style(bodyToolbarStyle).Children(func() {
+				ui.Spacer()
+				ui.Button(locales.Msg0021).Label(locales.Msg0263()).
+					OnClick(func() { a.shortcutsOpen.Set(false) }).
+					Style(responseLiveButtonStyle)
+			})
+		})
 	})
 }
