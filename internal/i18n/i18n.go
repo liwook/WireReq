@@ -6,6 +6,7 @@ import (
 	"sync/atomic"
 
 	"github.com/egoist/mygo"
+	mygoi18n "github.com/egoist/mygo/i18n"
 )
 
 // Language identifies a UI language stored in workspace preferences.
@@ -20,9 +21,12 @@ var current atomic.Value
 
 func init() {
 	current.Store(Chinese)
-	// The catalog locale follows mygo.App.Locale, which SetLanguage sets
-	// through mygo.App.SetLocale. Do not override mygo/i18n.SetLocaleFunc
-	// here: it would freeze catalog lookups to one language.
+	// WireReq chooses its language explicitly from the persisted preference.
+	// Keep catalog lookups on that chosen language even before the native
+	// event loop applies mygo.App.SetLocale (headless tests, startup), while
+	// SetLanguage still calls mygo.App.SetLocale so native controls and UI
+	// bindings follow the change.
+	mygoi18n.SetLocaleFunc(func() string { return ToTag(Current()) })
 }
 
 // Current returns the language last applied by SetLanguage.
